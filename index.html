@@ -411,6 +411,11 @@ html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition
 .sec{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;background:var(--card)}
 .sec h4{margin:0 0 4px;font-size:15px;color:var(--text)}
 .sec .btn{margin-top:10px}
+.sec.acc>h4{cursor:pointer;display:flex;align-items:center;justify-content:space-between;margin:0;padding:4px 0;-webkit-user-select:none;user-select:none}
+.sec.acc>h4::after{content:"‹";font-size:20px;color:var(--muted);transition:transform .2s}
+.sec.acc.open>h4{margin-bottom:6px}
+.sec.acc.open>h4::after{transform:rotate(-90deg)}
+.sec.acc:not(.open)>*:not(h4){display:none}
 .lnk{background:none;border:0;color:var(--brand);font-weight:700;cursor:pointer;padding:6px 0;font-size:13px}
 .seg4{display:grid;grid-template-columns:repeat(4,1fr);background:var(--line);border-radius:12px;padding:4px;gap:4px;margin:6px 0 10px}
 .seg4 button{border:0;background:transparent;padding:9px 2px;border-radius:9px;cursor:pointer;font-weight:700;color:var(--muted);font-size:13px}
@@ -692,7 +697,7 @@ function fireErr(e){
 }
 /* ===== زر الرجوع في الهاتف: كل شاشة أو نافذة تُسجَّل في History ===== */
 const LAYERS=[]; let _pend=false, _sup=0;
-const _hu=st=>"#"+(st.tab?st.tab:"v"+st.ov);   // رابط مختلف لكل شاشة ليعدّها تطبيق الهاتف خطوة رجوع حقيقية
+const _hu=st=>st.tab==="home"?(location.pathname+location.search):"#"+(st.tab?st.tab:"v"+st.ov);   // الرئيسية بدون #home   // رابط مختلف لكل شاشة ليعدّها تطبيق الهاتف خطوة رجوع حقيقية
 function _histPush(state){ try{ if(_pend){ _pend=false; history.replaceState(state,"",_hu(state)); } else history.pushState(state,"",_hu(state)); }catch{} }
 function _schedBack(){ _pend=true; setTimeout(()=>{ if(_pend){ _pend=false; _sup++; try{history.back()}catch{ _sup--; } } },0); }
 function pushLayer(cleanup){
@@ -1221,7 +1226,8 @@ function renderMe(){
     <div class="box"><div class="profile">
       <div class="avatar">${u.photoURL?`<img src="${esc(u.photoURL)}" alt="">`:esc(name[0]||"م")}</div>
       <div><b style="font-size:18px">${esc(name)}</b>${orgOf()?`<div class="hint">🏢 ${esc(orgOf())}</div>`:""}<div class="hint" dir="ltr" style="text-align:right">${esc(u.email)}</div>
-      ${S.isAdmin?`<span class="tag feat">مشرف</span>`:""}</div></div></div>
+      ${S.isAdmin?`<span class="tag feat">مشرف</span>`:""}</div></div>
+      <button class="btn alt full" id="edp" style="margin-top:12px">✏️ تعديل بياناتي (الاسم، البريد، كلمة المرور)</button></div>
     <div class="stats">
       <div class="stat"><b>${S.jobs.filter(j=>j.uid===u.uid).length}</b><small>إعلاناتي</small></div>
       <div class="stat"><b>${S.favs.size}</b><small>المفضلة</small></div>
@@ -1229,8 +1235,7 @@ function renderMe(){
     </div>
     <div class="menu">
       <button id="myads"><span class="mi">📋</span><span class="mt">إعلاناتي</span><span class="mc">${S.jobs.filter(j=>j.uid===u.uid).length} ‹</span></button>
-      <button id="mkpost"><span class="mi">＋</span><span class="mt">نشر إعلان جديد</span><span class="mc">‹</span></button>
-      <button id="edp"><span class="mi">✏️</span><span class="mt">تعديل بياناتي (الاسم، البريد، كلمة المرور)</span><span class="mc">‹</span></button></div>
+      <button id="mkpost"><span class="mi">＋</span><span class="mt">نشر إعلان جديد</span><span class="mc">‹</span></button></div>
     ${appearanceBox()}
     ${settingsBox()}
     ${S.isAdmin?`<div class="box"><h4>لوحة المشرف</h4><p>كمشرف يمكنك حذف أي إعلان وتمييزه (⭐) وعرض البلاغات من داخل تفاصيل الإعلان.</p>
@@ -1704,6 +1709,7 @@ function accountModal(done){
       <label>كلمة المرور الحالية</label><input id="dp" type="password" dir="ltr" autocomplete="current-password">
       <div class="err" id="derr"></div><button type="button" class="btn danger full" id="delAcc">حذف حسابي نهائياً</button></div>`,
   sh=>{
+    sh.querySelectorAll(".sec").forEach(sec=>{ sec.classList.add("acc"); const h=sec.querySelector("h4"); if(h) h.onclick=()=>sec.classList.toggle("open"); });
     $("#nf",sh).onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target), v=fd.get("n").trim(), o=String(fd.get("o")||"").trim(), er=$("#nerr",sh);
       if(v.length<2) return er.textContent="اكتب اسمك";
       try{ await saveProfile(v,o); toast("تم حفظ البيانات ✅"); done&&done(); }catch(x){ er.textContent=fireErr(x); } };
@@ -2136,7 +2142,7 @@ if(UI&&!new URLSearchParams(location.search).get("job")){
 }
 try{
   history.replaceState({root:true},"","#app-root");
-  history.pushState({tab:S.tab},"","#"+S.tab);
+  history.pushState({tab:S.tab},"",_hu({tab:S.tab}));
 }catch{}
 /* حفظ آخر تحديث عند الخروج + مؤشر الاتصال */
 /* حفظ حالة الشاشة (التبويب، الفلاتر، موضع التمرير، الإعلان أو المحادثة المفتوحة) لاستعادتها إن أُعيد تشغيل الصفحة */
