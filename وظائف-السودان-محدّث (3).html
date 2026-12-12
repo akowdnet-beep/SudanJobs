@@ -1,0 +1,2285 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6b4f">
+<title>وظائف السودان | Sudan Jobs</title>
+<meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+
+<!--
+=====================================================================
+ وظائف السودان — ملف واحد مستقل (HTML + CSS + JS) متصل بـ Firebase
+=====================================================================
+ خطوات التشغيل:
+ 1) Firebase Console > Authentication > Sign-in method:
+      فعّل "Email/Password" فقط (التسجيل بالبريد الإلكتروني).
+ 2) Authentication > Settings > Authorized domains:
+      أضف الدومين الذي سترفع عليه الملف (مثل localhost أو دومينك).
+ 3) Firestore Database > Create database (production mode).
+ 4) Firestore > Rules: الصق القواعد الموجودة في آخر هذا الملف.
+ 5) افتح الملف عبر خادم (مثل Firebase Hosting أو VS Code Live Server).
+    لا يعمل تسجيل الدخول عند فتحه مباشرة بـ file://
+
+ 6) السيرة الذاتية PDF تحتاج Firebase Storage: Build > Storage > Get started،
+    ثم الصق قواعد Storage الموجودة في آخر الملف (قد يطلب Firebase ترقية الخطة لإنشاء الـ bucket).
+    (Storage اختياري الآن: إن تعطل لا يتوقف التطبيق)
+
+ الكولكشنات المستخدمة:
+   jobs      : الإعلانات
+   favorites : المفضلة  (docId = uid_jobId)
+   reports   : البلاغات عن الإعلانات
+   chats     : المحادثات (docId = jobId_uidالمتقدم) وتحتها messages
+   cvRequests: طلبات عرض السيرة (docId = jobId_uidالطالب)
+   admins    : لإضافة مشرف أنشئ وثيقة docId = uid المشرف
+=====================================================================
+-->
+
+<style>
+:root{
+  --brand:#0b6b4f; --brand-2:#0e8a65; --accent:#f5a524; --danger:#d64545;
+  --brand-rgb:11,107,79; --brand2-rgb:14,138,101; --brand-l:#6fe0b6;
+  --bg:#f3f6f5; --card:#ffffff; --text:#14231d; --muted:#6a7a73; --line:#e3ebe8;
+  --shadow:0 2px 10px rgba(11,60,45,.08); --radius:16px;
+}
+[data-theme="dark"]{
+  --bg:#0e1714; --card:#16221d; --text:#e8f1ed; --muted:#93a59d; --line:#243630;
+  --shadow:0 2px 10px rgba(0,0,0,.4);
+}
+/* ألوان المظهر (حسابي > المظهر) */
+[data-accent="blue"]{--brand:#1d5fd1;--brand-2:#3b82f6;--brand-rgb:29,95,209;--brand2-rgb:59,130,246;--brand-l:#8ab4ff;--bg:#f1f5fb;--line:#e0e8f3;--text:#12203a;--muted:#667794}
+[data-accent="purple"]{--brand:#6a3fc8;--brand-2:#8b5cf6;--brand-rgb:106,63,200;--brand2-rgb:139,92,246;--brand-l:#c0a6ff;--bg:#f5f3fb;--line:#e6e1f3;--text:#1e1636;--muted:#7a7194}
+[data-accent="rose"]{--brand:#c2255c;--brand-2:#e8497f;--brand-rgb:194,37,92;--brand2-rgb:232,73,127;--brand-l:#ff9ebe;--bg:#fbf3f6;--line:#f1dfe6;--text:#2e1420;--muted:#8f6b79}
+[data-accent="gold"]{--brand:#a86a06;--brand-2:#d9951c;--brand-rgb:168,106,6;--brand2-rgb:217,149,28;--brand-l:#f3c46a;--bg:#faf6ee;--line:#efe5d2;--text:#2b2210;--muted:#8a7a58}
+[data-accent="slate"]{--brand:#334155;--brand-2:#52627a;--brand-rgb:51,65,85;--brand2-rgb:82,98,122;--brand-l:#a9b8cf;--bg:#f2f4f7;--line:#e2e6ec;--text:#161c27;--muted:#697386}
+[data-theme="dark"][data-accent="blue"]{--bg:#0b111d;--card:#131b2b;--line:#222f47;--text:#e8eefb;--muted:#92a0bd}
+[data-theme="dark"][data-accent="purple"]{--brand:#7c52dc;--brand-rgb:124,82,220;--bg:#110d1b;--card:#1a1426;--line:#2c2342;--text:#efe9fb;--muted:#a197bd}
+[data-theme="dark"][data-accent="rose"]{--brand:#d63a73;--brand-rgb:214,58,115;--bg:#1a0e13;--card:#24151b;--line:#3a2430;--text:#fbe9f0;--muted:#bd97a6}
+[data-theme="dark"][data-accent="gold"]{--bg:#17130a;--card:#211b0e;--line:#382e18;--text:#faf1da;--muted:#bba982}
+[data-theme="dark"][data-accent="slate"]{--brand:#5b6f8c;--brand-2:#7387a6;--brand-rgb:91,111,140;--brand2-rgb:115,135,166;--bg:#0e1218;--card:#161c25;--line:#252e3b;--text:#e8edf5;--muted:#97a3b6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0}
+#scroller{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;-webkit-overflow-scrolling:touch;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.sheet,.chat-body,.pdfv-body{overscroll-behavior:contain}
+.svg-share{display:inline-block;vertical-align:-3px;margin-inline-end:4px}
+/* منع تحديد النصوص بالضغط المطول (حقول الكتابة تبقى قابلة للتحديد، والصور تبقى قابلة للحفظ) */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img{-webkit-touch-callout:default}
+body{font-family:'Cairo',system-ui,sans-serif;background:var(--bg);color:var(--text);
+  }
+button,input,select,textarea{font-family:inherit;font-size:15px;color:inherit}
+a{color:inherit;text-decoration:none}
+.hidden{display:none!important}
+
+/* Header */
+.hero{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;
+  padding:14px 16px 64px;position:relative;overflow:hidden}
+.topbar{display:flex;align-items:center;justify-content:space-between;max-width:900px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
+.logo i{width:38px;height:38px;border-radius:12px;background:#fff;color:var(--brand);
+  display:grid;place-items:center;font-style:normal;font-size:20px}
+.icon-btn{background:rgba(255,255,255,.18);border:0;color:#fff;width:42px;height:42px;display:grid;place-items:center;
+  border-radius:13px;cursor:pointer;transition:background .15s,transform .15s;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.icon-btn:active{transform:scale(.9);background:rgba(255,255,255,.3)}
+.hero h1{max-width:900px;margin:18px auto 0;font-size:clamp(13px,4.7vw,22px);line-height:1.6;white-space:nowrap}
+.hero p{max-width:900px;margin:6px auto 0;font-size:clamp(11.5px,3.6vw,14px);line-height:1.8;white-space:nowrap;text-align:center;font-weight:600;
+  color:transparent;
+  background:
+    linear-gradient(100deg,transparent 0%,transparent 41%,#ffc800 47%,#fff27a 50%,#ffc800 53%,transparent 59%,transparent 100%),
+    linear-gradient(100deg,transparent 0%,transparent 41%,#ff2d2d 47%,#ff7a70 50%,#ff2d2d 53%,transparent 59%,transparent 100%),
+    linear-gradient(rgba(255,255,255,.86),rgba(255,255,255,.86));
+  background-size:260% 100%,260% 100%,100% 100%;background-repeat:no-repeat;background-position:0% 0,0% 0,0 0;
+  -webkit-background-clip:text;background-clip:text;animation:heroShine 8s ease-in-out infinite}
+/* لمعة صفراء ثم حمراء بالتناوب، كل واحدة تعبر من اليمين لليسار */
+@keyframes heroShine{
+  0%{background-position:0% 0,0% 0,0 0}
+  28%,50%{background-position:100% 0,0% 0,0 0}
+  78%,100%{background-position:100% 0,100% 0,0 0}}
+.searchbox{max-width:900px;margin:-30px auto 0;padding:0 16px;position:relative}
+.searchbox form{background:var(--card);border-radius:18px;box-shadow:var(--shadow);
+  display:flex;gap:8px;padding:8px}
+.searchbox input{flex:1;border:0;background:transparent;padding:10px 12px;outline:none;min-width:0}
+.btn{border:0;border-radius:12px;padding:10px 18px;font-weight:700;cursor:pointer;
+  background:var(--brand);color:#fff;transition:.15s}
+.btn:active{transform:scale(.97)}
+.btn.alt{background:var(--card);color:var(--brand);border:1.5px solid var(--brand)}
+.btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.btn.danger{background:var(--danger)}
+.btn.wa{background:#25d366}
+.btn.full{width:100%}
+.btn[disabled]{opacity:.6;pointer-events:none}
+
+main{max-width:900px;margin:0 auto;padding:16px}
+.filters{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filters select{background:var(--card);border:1px solid var(--line);border-radius:999px;
+  padding:8px 14px;min-width:max-content;cursor:pointer;max-width:170px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:7px 14px;border-radius:999px;background:var(--card);
+  border:1px solid var(--line);cursor:pointer;font-size:14px;white-space:nowrap}
+.chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.meta{display:flex;justify-content:space-between;align-items:center;margin:6px 2px 10px;
+  color:var(--muted);font-size:13px}
+
+/* Cards */
+.list{display:grid;gap:12px}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:14px;border:1px solid var(--line);cursor:pointer;position:relative;
+  animation:up .25s ease both}
+@keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card h3{margin:0 0 6px;font-size:17px;line-height:1.5;padding-inline-end:38px}
+.row{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--muted);font-size:13px;margin:4px 0}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(var(--brand-rgb),.1);color:var(--brand);font-weight:600}
+[data-theme="dark"] .tag{background:rgba(var(--brand2-rgb),.2);color:var(--brand-l)}
+.tag.seek{background:rgba(245,165,36,.18);color:#b8730a}
+.ann{margin:10px auto 0;width:calc(100% - 28px);max-width:1072px;padding:10px 14px;border-radius:14px;font-weight:700;font-size:14px;line-height:1.7;border:1px solid transparent}
+.ann.info{background:rgba(43,125,233,.12);color:#2b7de9;border-color:rgba(43,125,233,.3)}
+.ann.warn{background:rgba(245,165,36,.16);color:#a86a08;border-color:rgba(245,165,36,.4)}
+.ann.ok{background:rgba(var(--brand-rgb),.12);color:var(--brand);border-color:rgba(var(--brand-rgb),.3)}
+.ann.bad{background:rgba(214,69,69,.12);color:#d64545;border-color:rgba(214,69,69,.3)}
+.pub{display:flex;align-items:center;gap:9px;margin:2px 0 8px;padding:6px 12px 6px 7px;width:fit-content;max-width:100%;border-radius:14px;background:linear-gradient(135deg,rgba(var(--brand-rgb),.14),rgba(var(--brand-rgb),.04));border:1px solid rgba(var(--brand-rgb),.28)}
+.pub .pav{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+.pub .pn{font-weight:800;font-size:13px;color:var(--brand);white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+.pub .ptx{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;line-height:1.5}
+.shw{display:flex;align-items:flex-start;gap:10px;margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font-size:14px}
+.shw input{width:auto;margin-top:4px}
+.pub .po{font-size:11.5px;font-weight:700;color:var(--muted);white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+.pub .pk{font-size:11px;color:var(--muted)}
+.pub.big{padding:8px 16px 8px 8px;border-radius:16px}.pub.big .pav{width:36px;height:36px;font-size:17px}.pub.big .pn{font-size:15px}
+[data-theme="dark"] .pub .pn{color:var(--brand-l)}
+.tag.feat{background:var(--accent);color:#3a2500}
+.fav{position:absolute;top:10px;inset-inline-end:10px;border:0;background:transparent;
+  font-size:22px;cursor:pointer;color:var(--muted);line-height:1}
+.fav.on{color:var(--danger)}
+.empty{text-align:center;color:var(--muted);padding:50px 10px}
+.empty b{display:block;font-size:42px;margin-bottom:6px}
+.skeleton{height:110px;border-radius:var(--radius);
+  background:linear-gradient(90deg,var(--card),var(--line),var(--card));
+  background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+
+/* Bottom nav */
+nav.bottom{position:fixed;bottom:0;left:0;right:0;width:100%;background:var(--card);
+  box-shadow:0 -6px 20px rgba(11,60,45,.07);border-top:1px solid var(--line);display:flex;justify-content:space-around;
+  padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:20}
+nav.bottom button{flex:1;background:none;border:0;color:var(--muted);display:flex;
+  flex-direction:column;align-items:center;gap:2px;font-size:11px;cursor:pointer;padding:4px}
+nav.bottom button span{font-size:21px;line-height:1}
+nav.bottom button.on{color:var(--brand);font-weight:700}
+
+nav.bottom .plus{position:relative;justify-content:center;pointer-events:none}
+/* الخلفية: دائرة بنفس لون القائمة تحتضن الزر بالكامل وتبرز فوق القائمة كحدبة */
+nav.bottom .plus::before{content:"";position:absolute;left:50%;top:50%;width:80px;height:80px;border-radius:50%;
+  transform:translate(-50%,calc(-50% + 2px));background:var(--card);z-index:-1;pointer-events:none;
+  box-shadow:0 -1px 0 var(--line),0 -6px 14px rgba(11,60,45,.08)}
+/* الزر: داخل الدائرة تماماً وفي مركزها */
+nav.bottom .plus span{pointer-events:auto;position:relative;width:58px;height:58px;border-radius:50%;
+  background:linear-gradient(145deg,var(--brand-2),var(--brand));color:#fff;
+  display:grid;place-items:center;margin:4px auto 0;font-size:0;
+  box-shadow:0 6px 14px rgba(var(--brand-rgb),.4);transition:transform .2s}
+/* موجة خفيفة تبقى داخل الدائرة */
+nav.bottom .plus span::after{content:"";position:absolute;inset:0;border-radius:50%;
+  border:2px solid var(--brand-2);opacity:0;pointer-events:none;animation:ring 2.8s ease-out infinite}
+nav.bottom .plus:active span{transform:scale(.92) rotate(90deg)}
+nav.bottom .plus.on span{background:linear-gradient(145deg,var(--accent),#e08e0b);color:#3a2500}
+nav.bottom .plus.on span::after{border-color:var(--accent)}
+@keyframes ring{0%{transform:scale(1);opacity:.6}80%,100%{transform:scale(1.28);opacity:0}}
+
+/* أيقونات القائمة: لون واحد موحّد بنفس درجة زر الإضافة */
+nav.bottom button i.ic{display:grid;place-items:center;width:28px;height:28px;color:var(--brand);
+  border-radius:15px;transition:.2s}
+[data-theme="dark"] nav.bottom button i.ic{color:var(--brand-l)}
+nav.bottom button.on i.ic{width:54px;background:rgba(var(--brand-rgb),.14)}
+[data-theme="dark"] nav.bottom button.on i.ic{background:rgba(var(--brand2-rgb),.28)}
+nav.bottom button.on svg{fill:rgba(var(--brand2-rgb),.18)}
+nav.bottom button.plus i.ic{display:none}
+
+/* قائمة سفلية احترافية (زر النشر + لم يُغيَّر) */
+nav.bottom{border-radius:22px 22px 0 0;box-shadow:0 -8px 26px rgba(11,60,45,.10)}
+nav.bottom button:not(.plus){gap:3px;font-size:11.5px;font-weight:600;transition:color .2s,transform .15s}
+nav.bottom button:not(.plus):active{transform:scale(.93)}
+nav.bottom button:not(.plus) i.ic{width:58px;height:32px;border-radius:16px;position:relative;opacity:.7;
+  transition:background .25s,opacity .2s,transform .25s}
+nav.bottom button:not(.plus).on i.ic,[data-theme="dark"] nav.bottom button:not(.plus).on i.ic{background:transparent;opacity:1;transform:translateY(-1px)}
+nav.bottom button:not(.plus){margin:0 3px;padding:7px 4px;border-radius:18px;transition:background .25s,color .2s,transform .15s}
+nav.bottom button:not(.plus).on{font-weight:800;background:rgba(var(--brand-rgb),.14)}
+[data-theme="dark"] nav.bottom button:not(.plus).on{background:rgba(var(--brand2-rgb),.28)}
+/* المفضلة: أحمر عند فتحها (القلب والكتابة والتظليل) */
+nav.bottom button[data-tab="fav"].on{color:var(--danger);background:rgba(214,69,69,.12)}
+nav.bottom button[data-tab="fav"].on i.ic{color:var(--danger)}
+nav.bottom button[data-tab="fav"].on svg{fill:currentColor;fill-opacity:.95;stroke-width:2}
+[data-theme="dark"] nav.bottom button[data-tab="fav"].on{color:#ff7b7b;background:rgba(214,69,69,.22)}
+[data-theme="dark"] nav.bottom button[data-tab="fav"].on i.ic{color:#ff7b7b}
+nav.bottom button:not(.plus).on svg{stroke-width:2.3;fill:rgba(var(--brand2-rgb),.2)}
+[data-theme="dark"] nav.bottom button.on{color:var(--brand-l)}
+.nbadge{top:-5px;left:calc(50% + 2px);box-shadow:0 0 0 2px var(--card)}
+nav.bottom i.ic .nbadge{position:absolute}
+/* قائمة الحساب */
+.menu{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:12px;box-shadow:var(--shadow)}
+.menu button{width:100%;display:flex;align-items:center;gap:12px;padding:13px 14px;background:none;border:0;
+  border-bottom:1px solid var(--line);cursor:pointer;text-align:start;font-weight:600;font-size:15px}
+.menu button:last-child{border-bottom:0}
+.menu button:active{background:var(--bg)}
+.menu .mi{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:rgba(var(--brand-rgb),.1);font-size:18px;flex:none}
+.menu .mt{flex:1}
+.menu .mc{color:var(--muted);font-size:14px}
+.menu .dng{color:var(--danger)}
+.menu .dng .mi{background:rgba(214,69,69,.12)}
+.pg-h{display:flex;align-items:center;gap:10px;margin:6px 2px 12px}
+.pg-h h2{margin:0}
+
+
+.card-foot{align-items:center;margin-top:8px}
+.card-foot .acts{margin-inline-start:auto;display:flex;gap:8px}
+.mini{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--brand);
+  display:grid;place-items:center;cursor:pointer;transition:.15s}
+.mini:active{transform:scale(.9)}
+.mini.warn{color:var(--danger)}
+[data-theme="dark"] .mini{color:var(--brand-l)}[data-theme="dark"] .mini.warn{color:#ff8a8a}
+.cvbox{background:var(--card);border:1.5px dashed var(--line);border-radius:14px;padding:12px;margin-top:2px}
+.cvbox .btn{margin-inline-end:8px;padding:9px 14px}
+.prog{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brand),var(--brand-2));transition:width .2s}
+/* Modal / sheets */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;display:flex;
+  align-items:flex-end;justify-content:center;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.sheet{background:var(--bg);width:100%;max-width:700px;max-height:92vh;overflow:auto;
+  border-radius:24px 24px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom));
+  animation:slide .25s ease}
+@keyframes slide{from{transform:translateY(40px);opacity:0}}
+@media(min-width:700px){.overlay{align-items:center}.sheet{border-radius:24px}}
+.sheet-head{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-18px;z-index:20;background:var(--bg);margin:-18px -16px 12px;padding:18px 16px 10px;box-shadow:0 8px 10px -10px rgba(0,0,0,.28)}
+.sheet-head h2{margin:0;font-size:19px}
+.x{border:0;background:var(--line);width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.box h4{margin:0 0 6px;font-size:14px;color:var(--muted)}
+.box p{margin:0;white-space:pre-wrap;line-height:1.9;word-break:break-word}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+
+/* Forms */
+label{display:block;font-weight:600;font-size:13px;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--brand)}
+textarea{min-height:110px;resize:vertical}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--line);border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:transparent;padding:10px;border-radius:9px;cursor:pointer;font-weight:700;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--brand);box-shadow:var(--shadow)}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.err{color:var(--danger);font-size:13px;margin-top:8px;min-height:18px}
+
+/* Account */
+.profile{display:flex;gap:12px;align-items:center}
+.avatar{width:56px;height:56px;border-radius:50%;background:var(--brand);color:#fff;display:grid;
+  place-items:center;font-size:24px;font-weight:800;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.stat b{display:block;font-size:20px;color:var(--brand)}
+.stat small{color:var(--muted)}
+.toast{position:fixed;bottom:90px;inset-inline:0;margin:auto;width:max-content;max-width:90%;
+  background:#14231d;color:#fff;padding:11px 18px;border-radius:12px;z-index:99;
+  animation:up .2s;font-size:14px}
+/* حالة عدم الاتصال + المشاهدات + القلوب */
+.offbar{background:#b45309;color:#fff;text-align:center;font-size:12.5px;font-weight:700;padding:6px 10px;line-height:1.6}
+.vw{font-weight:inherit;display:inline-block}
+.vpulse{animation:vp .7s ease}
+@keyframes vp{0%{transform:scale(1)}40%{transform:scale(1.6);color:var(--danger)}100%{transform:scale(1)}}
+.hrt{display:inline-block;position:relative}
+.fav,.hrt{transition:transform .15s}
+.beat{animation:heartBeat .75s ease}
+.unbeat{animation:heartOut .35s ease}
+@keyframes heartBeat{0%{transform:scale(1)}18%{transform:scale(1.6) rotate(-10deg)}36%{transform:scale(.85) rotate(6deg)}54%{transform:scale(1.3) rotate(-3deg)}74%{transform:scale(.96)}100%{transform:scale(1)}}
+@keyframes heartOut{0%{transform:scale(1)}45%{transform:scale(.7)}100%{transform:scale(1)}}
+.hp{position:absolute;left:50%;top:50%;font-size:11px;line-height:1;pointer-events:none;z-index:5;animation:hpUp .95s ease-out forwards}
+@keyframes hpUp{0%{opacity:1;transform:translate(-50%,-50%) scale(.5)}70%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.15)}}
+/* قلوب تطير إلى المفضلة */
+.fh{position:fixed;left:0;top:0;z-index:300;pointer-events:none;line-height:1;will-change:transform,opacity;filter:drop-shadow(0 2px 4px rgba(229,56,59,.35))}
+nav.bottom button[data-tab="fav"] i.ic.catch{animation:navCatch .45s ease}
+nav.bottom button[data-tab="fav"] i.ic.catch svg{fill:currentColor;fill-opacity:.95}
+@keyframes navCatch{0%{transform:scale(1)}35%{transform:scale(1.38);color:var(--danger)}70%{transform:scale(.92);color:var(--danger)}100%{transform:scale(1)}}
+nav.bottom button[data-tab="fav"].glow{animation:navGlow 1s ease-out}
+@keyframes navGlow{0%{box-shadow:0 0 0 0 rgba(229,56,59,.5)}100%{box-shadow:0 0 0 18px rgba(229,56,59,0)}}
+/* شعار الشنطة المتحرك */
+.logo{cursor:pointer;-webkit-user-select:none;user-select:none}
+.logo i{position:relative;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.logo i svg{width:25px;height:25px;display:block;animation:lgIdle 3.4s ease-in-out infinite}
+.logo i::after{content:"";position:absolute;inset:-2px;border-radius:14px;border:2px solid rgba(255,255,255,.6);opacity:0;pointer-events:none;animation:lgRing 3.2s ease-out infinite}
+@keyframes lgIdle{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-1.2px) scale(1.06)}}
+@keyframes lgRing{0%{transform:scale(.96);opacity:.7}70%,100%{transform:scale(1.4);opacity:0}}
+.logo i .spk{transform-box:fill-box;transform-origin:center;transform:scale(0);opacity:0}
+.logo i.a-heart .spk,.logo i.a-pop .spk,.logo i.a-spin .spk,.logo i.a-float .spk{animation:lgSpk 1.4s .25s ease-out}
+@keyframes lgSpk{0%{transform:scale(0) rotate(0);opacity:0}40%{transform:scale(1.3) rotate(45deg);opacity:1}100%{transform:scale(0) rotate(100deg);opacity:0}}
+.logo i.a-heart{animation:lgHeart 1.5s ease-in-out 2}
+@keyframes lgHeart{0%,100%{transform:scale(1)}15%{transform:scale(1.22)}30%{transform:scale(1)}45%{transform:scale(1.16)}65%{transform:scale(1)}}
+.logo i.a-bounce{animation:lgBounce 1.1s cubic-bezier(.28,.84,.42,1)}
+@keyframes lgBounce{0%{transform:translateY(-26px) scale(.9);opacity:.2}40%{transform:translateY(0) scale(1.1,.88)}60%{transform:translateY(-9px)}80%{transform:translateY(0) scale(1.05,.95)}100%{transform:none;opacity:1}}
+.logo i.a-swing{transform-origin:50% 0;animation:lgSwing 1.6s ease-out}
+@keyframes lgSwing{0%{transform:rotate(0)}20%{transform:rotate(18deg)}40%{transform:rotate(-14deg)}60%{transform:rotate(9deg)}80%{transform:rotate(-4deg)}100%{transform:rotate(0)}}
+.logo i.a-wiggle{animation:lgWiggle 1s ease-in-out}
+@keyframes lgWiggle{0%,100%{transform:rotate(0) scale(1)}15%{transform:rotate(-12deg) scale(1.1)}30%{transform:rotate(10deg)}45%{transform:rotate(-8deg)}60%{transform:rotate(6deg)}75%{transform:rotate(-3deg)}}
+.logo i.a-flip{animation:lgFlip 1.1s ease-in-out}
+@keyframes lgFlip{0%{transform:perspective(220px) rotateY(0)}60%{transform:perspective(220px) rotateY(360deg) scale(1.12)}100%{transform:perspective(220px) rotateY(360deg)}}
+.logo i.a-float{animation:lgFloat 2.4s ease-in-out}
+@keyframes lgFloat{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-8px) rotate(-5deg)}50%{transform:translateY(0) rotate(0)}75%{transform:translateY(-8px) rotate(5deg)}}
+.logo i.a-pop{animation:lgPop .9s cubic-bezier(.34,1.56,.64,1)}
+@keyframes lgPop{0%{transform:scale(.2) rotate(-40deg);opacity:0}70%{transform:scale(1.15) rotate(6deg);opacity:1}100%{transform:none}}
+.logo i.a-spin{animation:lgSpin 1.2s ease-in-out}
+@keyframes lgSpin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(200deg) scale(.8)}100%{transform:rotate(360deg) scale(1)}}
+/* المظهر + الحقوق */
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);background:var(--line);border-radius:12px;padding:4px;gap:4px;margin:6px 0 12px}
+.seg3 button{border:0;background:transparent;padding:10px 4px;border-radius:9px;cursor:pointer;font-weight:700;color:var(--muted);font-size:13px}
+.seg3 button.on{background:var(--card);color:var(--brand);box-shadow:var(--shadow)}
+[data-theme="dark"] .seg3 button.on{color:var(--brand-l)}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sw{border:2px solid var(--line);background:var(--card);border-radius:14px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:700;color:var(--text);transition:.15s}
+.sw i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-size:17px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.sw.on{border-color:var(--brand);box-shadow:0 0 0 3px rgba(var(--brand-rgb),.18)}
+.sw:active{transform:scale(.95)}
+footer .credit{margin-top:6px;font-weight:700;font-size:12px}
+footer .rights{margin-top:3px;font-size:10px;font-weight:700;color:#e5383b}
+/* Chat */
+.chatv{position:fixed;inset:0;z-index:70;background:var(--bg);display:flex;flex-direction:column;animation:fade .2s}
+.chat-bar{display:flex;align-items:center;gap:10px;background:var(--card);color:var(--text);
+  padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--line)}
+.chat-bar .x{flex:none;color:var(--text);font-weight:700}
+.chat-t{flex:1;min-width:0}
+.chat-t b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-t small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-note{background:rgba(245,165,36,.15);color:#8a5a06;font-size:12px;padding:6px 12px;text-align:center;line-height:1.7}
+[data-theme="dark"] .chat-note{color:#f5c26b}
+.chat-body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px;-webkit-overflow-scrolling:touch}
+.msg{max-width:82%;padding:8px 12px;border-radius:16px;line-height:1.7;word-break:break-word;white-space:pre-wrap;font-size:15px}
+.msg.me{align-self:flex-start;background:var(--brand);color:#fff;border-bottom-right-radius:4px}
+.msg.them{align-self:flex-end;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg small{display:block;font-size:10px;opacity:.7;margin-top:2px}
+.msg .who{display:block;font-weight:700;font-size:12px;opacity:.85}
+.day{align-self:center;font-size:11px;color:var(--muted);background:var(--line);padding:2px 10px;border-radius:999px;margin:6px 0}
+.chat-form{display:flex;gap:8px;align-items:flex-end;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+.chat-form textarea{flex:1;min-height:44px;max-height:120px;height:44px;resize:none;padding:10px 14px;border-radius:22px}
+.chat-form .btn{border-radius:22px;height:44px;padding:0 18px}
+.chat-row{display:flex;gap:10px;align-items:center}
+.unread{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--danger);margin-top:6px}
+nav.bottom button{position:relative}
+.nbadge{position:absolute;top:0;left:calc(50% + 4px);background:var(--danger);color:#fff;border-radius:999px;min-width:18px;height:18px;
+  font-size:11px;font-style:normal;font-weight:700;display:grid;place-items:center;padding:0 5px}
+/* PDF viewer */
+.pdfv{position:fixed;inset:0;z-index:80;background:#525659;display:flex;flex-direction:column;animation:fade .2s}
+.pdfv-bar{display:flex;align-items:center;gap:8px;background:var(--card);color:var(--text);
+  padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--line)}
+.pdfv-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.pdfv-tools{display:flex;gap:6px}
+.pdfv-bar .x{color:var(--text);font-weight:700}
+.pdfv-body{flex:1;overflow:auto;direction:ltr;padding:8px;-webkit-overflow-scrolling:touch}
+.pdfv-body canvas{display:block;margin:0 auto 8px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.pdfv-body iframe{width:100%;height:100%;border:0;background:#fff;display:block}
+.pdfv-body .empty{color:#fff;direction:rtl}
+.more{margin:16px auto;display:block}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px 10px}
+/* عدّاد المفضلة + مفتاح تفعيل السيرة */
+.favwrap{position:absolute;top:8px;inset-inline-end:10px;width:30px;height:40px;text-align:center;line-height:1;contain:layout}
+.favwrap .fcnt{position:absolute;top:28px;left:0;right:0;margin:0}
+.favwrap .fav{position:absolute;top:0;left:0;right:0;font-size:22px;padding:0}
+.fcnt{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:2px;min-width:14px;text-align:center}
+.fcnt.on{color:var(--danger)}
+.swrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px;padding:10px 12px;background:var(--bg);border-radius:12px;cursor:pointer}
+.swrow b{font-size:14px}
+.swrow input{display:none}
+.swrow .sl{width:46px;height:26px;border-radius:13px;background:var(--line);position:relative;flex:none;transition:.2s}
+.swrow .sl::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.swrow input:checked+.sl{background:var(--brand)}
+.swrow input:checked+.sl::after{inset-inline-start:23px}
+/* أيقونات عصرية: خط ناعم + تعبئة ثنائية اللون */
+nav.bottom button:not(.plus) svg{fill:none!important;overflow:visible;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
+nav.bottom svg .d{fill:currentColor;fill-opacity:.14;transition:fill-opacity .25s}
+nav.bottom button.on svg .d{fill-opacity:.3}
+nav.bottom button.on svg{transform:translateY(-1px) scale(1.12)}
+nav.bottom button[data-tab="fav"].on svg .d,nav.bottom button[data-tab="fav"] i.ic.catch svg .d{fill-opacity:.95}
+
+/* إعدادات إضافية */
+html[data-fs="sm"] #scroller{zoom:.92}
+html[data-fs="lg"] #scroller{zoom:1.1}
+html[data-fs="xl"] #scroller{zoom:1.22}
+html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition:none!important}
+.sec{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;background:var(--card)}
+.sec h4{margin:0 0 4px;font-size:15px;color:var(--text)}
+.sec .btn{margin-top:10px}
+.lnk{background:none;border:0;color:var(--brand);font-weight:700;cursor:pointer;padding:6px 0;font-size:13px}
+.seg4{display:grid;grid-template-columns:repeat(4,1fr);background:var(--line);border-radius:12px;padding:4px;gap:4px;margin:6px 0 10px}
+.seg4 button{border:0;background:transparent;padding:9px 2px;border-radius:9px;cursor:pointer;font-weight:700;color:var(--muted);font-size:13px}
+.seg4 button.on{background:var(--card);color:var(--brand);box-shadow:var(--shadow)}
+/* ===== تجاوب: تابلت وكمبيوتر وشاشات صغيرة ===== */
+@media(min-width:700px){
+  .topbar,.hero h1,.hero p,.searchbox,main{max-width:1100px}
+  main{padding:20px 24px}
+  .searchbox{padding:0 24px}
+  .hero h1{font-size:26px;text-align:center}.hero p{font-size:15px}
+  .list{grid-template-columns:repeat(2,1fr);gap:14px;align-items:start}
+  .filters{flex-wrap:wrap;overflow:visible}
+  .stats{gap:12px}
+  .menu{max-width:640px}
+  nav.bottom{left:50%;right:auto;transform:translateX(-50%);width:min(640px,calc(100% - 32px));bottom:14px;
+    border-radius:24px;border:1px solid var(--line);box-shadow:0 10px 34px rgba(0,0,0,.18)}
+  #scroller{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+  .chatv{max-width:760px;margin:0 auto;border-inline:1px solid var(--line)}
+  .toast{max-width:420px}
+}
+@media(min-width:1100px){
+  .list{grid-template-columns:repeat(3,1fr)}
+  nav.bottom{width:min(720px,calc(100% - 48px))}
+}
+@media(max-width:360px){
+  main{padding:12px}.searchbox{padding:0 12px}
+  nav.bottom button:not(.plus){font-size:10.5px;margin:0 1px}
+  nav.bottom button:not(.plus) i.ic{width:46px}
+  .grid2{grid-template-columns:1fr}
+  .stats{gap:6px}.stat b{font-size:20px}
+}
+
+/* ===== تأثيرات البطاقات (تُتحكم من لوحة الإدارة) ===== */
+@property --ang{syntax:"<angle>";initial-value:0deg;inherits:false}
+.fx,.ffx{--c1:#0e8a65;--c2:#6fe0b6;--grad:#0e8a65,#6fe0b6,#0e8a65;--sp:3s;position:relative;isolation:isolate}
+@keyframes fxSpin{to{--ang:360deg}}
+@keyframes fxGlow{0%,100%{box-shadow:0 0 5px -2px var(--c1),var(--shadow)}50%{box-shadow:0 0 22px 1px var(--c1),var(--shadow)}}
+@keyframes fxSweep{0%{transform:translateX(120%) skewX(20deg)}65%,100%{transform:translateX(-330%) skewX(20deg)}}
+@keyframes fxBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.014)}}
+@keyframes fxTw{0%,100%{opacity:0;transform:scale(.4) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(30deg)}}
+.fx-glow,.ffx-glow{animation:up .25s ease both,fxGlow var(--sp) ease-in-out .3s infinite}
+.fx-breathe,.ffx-breathe{animation:up .25s ease both,fxBreathe var(--sp) ease-in-out .3s infinite}
+.fx-neon,.ffx-neon{border-color:var(--c1);box-shadow:0 0 0 1px var(--c1),0 0 16px var(--c1),inset 0 0 14px rgba(255,255,255,.06)}
+.fx-led::before,.ffx-led::before,.fx-led::after,.ffx-led::after{content:"";position:absolute;inset:-2px;border-radius:calc(var(--radius,16px) + 2px);padding:2px;pointer-events:none;
+  background:conic-gradient(from var(--ang),var(--grad));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  animation:fxSpin var(--sp) linear infinite;z-index:2}
+.fx-led::after,.ffx-led::after{filter:blur(9px);opacity:.75;z-index:-1}
+.fx-shimmer,.ffx-shimmer{overflow:hidden}
+.fx-shimmer::after,.ffx-shimmer::after{content:"";position:absolute;top:0;bottom:0;right:0;width:38%;pointer-events:none;z-index:2;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:fxSweep var(--sp) linear infinite}
+[data-theme="dark"] .fx-shimmer::after,[data-theme="dark"] .ffx-shimmer::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent)}
+/* المميزة فقط */
+.ffx-bg-gold{background:linear-gradient(135deg,#fff8e1,#ffe9a8 55%,#fff3cf);border-color:#e6b422}
+[data-theme="dark"] .ffx-bg-gold{background:linear-gradient(135deg,#2e2710,#463813 60%,#2e2710);border-color:#b8891a}
+.ffx-bg-soft{background:linear-gradient(135deg,rgba(245,165,36,.14),rgba(var(--brand-rgb,11,107,79),.08))}
+.ffx-bg-royal{background:linear-gradient(135deg,#1b1f4b,#3a2b78 60%,#5b3fb0);border-color:#8b7bff}
+.ffx-bg-midnight{background:linear-gradient(135deg,#0b0f14,#1c2430 60%,#2a2414);border-color:#c9a227}
+.ffx-dk,.ffx-dk h3,.ffx-dk .row,.ffx-dk .row span,.ffx-dk .hint,.ffx-dk small,.ffx-dk .pn{color:#fff!important}
+.ffx-dk .tag{background:rgba(255,255,255,.14);color:#fff}
+.ffx-dk .tag.feat{background:var(--accent);color:#3a2500}
+.ffx-dk .pub{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25)}
+.ffx-dk .po,.ffx-dk .pk{color:rgba(255,255,255,.75)!important}
+.ffx-dk .mini{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)}
+.ffx-rb{padding-top:32px!important}
+.fribbon{position:absolute;top:0;inset-inline-start:16px;padding:3px 12px 5px;border-radius:0 0 12px 12px;z-index:3;
+  background:linear-gradient(180deg,#ffe27a,#f5a524);color:#3a2500;font-weight:800;font-size:11.5px;box-shadow:0 3px 8px rgba(245,165,36,.45)}
+.fspk{position:absolute;color:#ffd23b;font-style:normal;pointer-events:none;z-index:3;animation:fxTw 2.4s ease-in-out infinite;text-shadow:0 0 6px rgba(255,210,59,.9)}
+.fspk.s1{top:10px;inset-inline-end:56px;font-size:14px}
+.fspk.s2{bottom:14px;inset-inline-start:40%;font-size:11px;animation-delay:.8s}
+.fspk.s3{top:46%;inset-inline-start:8px;font-size:12px;animation-delay:1.5s}
+
+/* وصف مختصر وقلب مع أزرار الإجراءات */
+.cdesc{margin:2px 0 8px;font-size:13.5px;line-height:1.7;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.acts .hwrap{position:relative;display:inline-block}
+.acts .fav.hbtn{position:static;inset:auto;width:38px;height:38px;padding:0;font-size:18px;line-height:1;border:1px solid var(--line);background:var(--bg)}
+.acts .fav.hbtn.on{border-color:rgba(214,69,69,.4);background:rgba(214,69,69,.1)}
+.acts .hwrap .fcnt{position:absolute;top:-7px;inset-inline-start:-5px;left:auto;right:auto;margin:0;min-width:17px;height:17px;padding:0 4px;line-height:15px;font-size:10px;border-radius:999px;background:var(--card);border:1px solid var(--line);pointer-events:none}
+.acts .hwrap .fcnt.on{border-color:rgba(214,69,69,.5)}
+.ffx-dk .cdesc{color:rgba(255,255,255,.8)!important}
+.ffx-dk .acts .fav.hbtn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25)}
+.ffx-dk .acts .fav.hbtn.on{background:rgba(214,69,69,.3)}
+.ffx-dk .acts .hwrap .fcnt{background:#1c2430;color:#fff!important;border-color:rgba(255,255,255,.3)}
+.card h3{padding-inline-end:0}
+
+/* بيانات الوظيفة بمسمياتها + الصور + الموقع */
+.kv .kr{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 0;border-bottom:1px dashed var(--line)}
+.kv .kr:last-child{border-bottom:0}.kv .k{color:var(--muted);font-size:13px;flex:none}.kv .kr b{text-align:end;overflow-wrap:anywhere;font-size:14.5px}
+.gal{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.gal img,.gal .gi{flex:none;width:62%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;scroll-snap-align:start;background:var(--line);cursor:zoom-in}
+.gal.one img,.gal.one .gi{width:100%}
+.gi.sk,.pth .sk{animation:sk 1.2s infinite;background:linear-gradient(90deg,var(--card),var(--line),var(--card));background-size:200% 100%}
+.pthumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pthumbs:empty{display:none}
+.pth{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line)}
+.pth img{width:100%;height:100%;object-fit:cover;display:block}.pth .sk{display:block;width:100%;height:100%}
+.pth button{position:absolute;top:4px;inset-inline-start:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:12px;line-height:1;cursor:pointer}
+.lbx{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:12px}
+.lbx img{max-width:100%;max-height:88vh;border-radius:10px;object-fit:contain}
+.lbx .lx{position:absolute;top:max(14px,env(safe-area-inset-top));inset-inline-start:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:18px;cursor:pointer;z-index:2}
+.lbx .ln{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:26px;cursor:pointer;z-index:2}
+.lbx .ln.pv{inset-inline-start:10px}.lbx .ln.nx{inset-inline-end:10px}
+.lbx .lc{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#fff;font-size:13px}
+
+/* أزرار اختيار الملفات: input حقيقي داخل الصفحة + label (أوثق مع WebView) */
+.fpick{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;clip:rect(0 0 0 0)}
+label.btn{display:inline-block;margin:0;font-size:15px;font-weight:700;text-align:center;cursor:pointer;vertical-align:middle}
+/* ===== تحسينات التابلت ===== */
+@media(min-width:700px) and (max-width:1099px){
+  .hero{padding:18px 24px 72px}
+  .logo{font-size:22px}
+  .searchbox input{font-size:16px;padding:12px 14px}
+  .card{padding:16px}
+  .card h3{font-size:18px}
+  .cdesc{font-size:14.5px}
+  .sheet{max-width:760px;padding:22px 22px calc(24px + env(safe-area-inset-bottom))}
+  .filters select{font-size:15px;padding:10px 16px}
+}
+@media(min-width:900px){
+  .filters{gap:10px}
+  .filters select{flex:1;max-width:none}
+}
+@media(min-width:1100px){
+  .topbar,.hero h1,.hero p,.searchbox,main{max-width:1240px}
+  .card{padding:16px}
+}
+@media(min-width:1500px){
+  .topbar,.hero h1,.hero p,.searchbox,main{max-width:1500px}
+  .list{grid-template-columns:repeat(4,1fr)}
+  nav.bottom{width:min(760px,calc(100% - 48px))}
+}
+@media(min-width:700px) and (orientation:landscape) and (max-height:600px){
+  .sheet{max-height:96vh}
+  #scroller{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+}
+</style>
+</head>
+<body>
+
+<div id="scroller">
+<div class="offbar hidden" id="offBar" role="status"></div>
+<header class="hero">
+  <div class="topbar">
+    <div class="logo" id="logo"><i><svg viewBox="0 0 32 32" aria-hidden="true" style="overflow:visible"><defs><linearGradient id="lgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--brand-2)"></stop><stop offset="1" style="stop-color:var(--brand)"></stop></linearGradient></defs><path d="M11.5 10V8.4A2.9 2.9 0 0 1 14.4 5.5h3.2a2.9 2.9 0 0 1 2.9 2.9V10" fill="none" stroke="url(#lgG)" stroke-width="2.3" stroke-linecap="round"></path><rect x="4" y="9.6" width="24" height="16.4" rx="4.2" fill="url(#lgG)"></rect><path d="M4.6 16.6c4.6 2.2 8.6 3 11.4 3s6.8-.8 11.4-3" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1.5" stroke-linecap="round"></path><rect x="13.4" y="14.6" width="5.2" height="5" rx="1.5" fill="#fff"></rect><path class="spk" d="M26.5 2.2l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill="#f5a524"></path></svg></i> <span id="appNm">وظائف السودان</span></div>
+    <div style="display:flex;gap:8px">
+      <button class="icon-btn" id="themeBtn" title="الوضع الليلي" aria-label="تبديل الوضع الليلي"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg></button>
+      <button class="icon-btn" id="shareApp" title="مشاركة" aria-label="مشاركة التطبيق"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg></button>
+    </div>
+  </div>
+  <h1 id="heroT">ابحث عن وظيفتك أو اعثر على الموظف المناسب</h1>
+  <p id="heroS">إعلانات مجانية في جميع ولايات السودان</p>
+</header>
+
+<div class="searchbox">
+  <form id="searchForm">
+    <input id="q" type="search" placeholder="ابحث: محاسب، سائق، مهندس..." autocomplete="off">
+    <button class="btn" type="submit">بحث</button>
+  </form>
+</div>
+
+<div id="annBar" class="ann hidden" role="status"></div>
+<main id="view"></main>
+</div>
+
+<nav class="bottom">
+  <button data-tab="home" class="on"><i class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="d" d="M4 10.6 12 4l8 6.6V19a1.5 1.5 0 0 1-1.5 1.5H15v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5H5.5A1.5 1.5 0 0 1 4 19z"></path></svg></i>الرئيسية</button>
+  <button data-tab="fav"><i class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="d" d="M12 20.3s-8-4.7-8.9-10.2C2.6 6.9 4.6 4.5 7.3 4.5c1.9 0 3.5 1 4.7 2.9 1.2-1.9 2.8-2.9 4.7-2.9 2.7 0 4.7 2.4 4.2 5.6-.9 5.5-8.9 10.2-8.9 10.2z"></path></svg></i>المفضلة</button>
+  <button data-tab="post" class="plus" aria-label="نشر إعلان جديد"><span><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></span></button>
+  <button data-tab="chats"><i class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="d" d="M12 3.5c4.7 0 8.5 3.3 8.5 7.5s-3.8 7.5-8.5 7.5c-.9 0-1.8-.1-2.6-.4l-3.9 2.2.9-3.5C4.7 15.5 3.5 13.4 3.5 11 3.5 6.8 7.3 3.5 12 3.5z"></path><circle cx="8.6" cy="11" r=".9" fill="currentColor" stroke="none"></circle><circle cx="12" cy="11" r=".9" fill="currentColor" stroke="none"></circle><circle cx="15.4" cy="11" r=".9" fill="currentColor" stroke="none"></circle></svg><em class="nbadge hidden" id="nb"></em></i>الرسائل</button>
+  <button data-tab="me"><i class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle class="d" cx="12" cy="7.8" r="3.8"></circle><path class="d" d="M4.5 20.2c0-3.4 3.3-5.7 7.5-5.7s7.5 2.3 7.5 5.7z"></path></svg></i>حسابي</button>
+</nav>
+
+<div id="modalRoot"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  signOut, sendPasswordResetEmail, updateProfile,
+  reauthenticateWithCredential, EmailAuthProvider, updatePassword, updateEmail, verifyBeforeUpdateEmail, deleteUser
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, getDocs, getDoc, doc, setDoc, updateDoc, deleteDoc,
+  query, where, orderBy, limit, serverTimestamp, increment, onSnapshot, writeBatch
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ============== Firebase ============== */
+const firebaseConfig = {
+  apiKey: "AIzaSyBnCZ7tyP5-j8Uh7WAdmhyzttz295bxwVY",
+  authDomain: "my-audio-quran.firebaseapp.com",
+  projectId: "my-audio-quran",
+  storageBucket: "my-audio-quran.firebasestorage.app",
+  messagingSenderId: "210886407041",
+  appId: "1:210886407041:web:511e6903cd23bbaaf2ee80"
+};
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+let db;
+try{ db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})}); }   // حفظ محلي + طابور كتابة بدون إنترنت
+catch(e){ console.warn("persistence unavailable",e); db=getFirestore(app); }
+auth.languageCode = "ar";
+
+/* Storage اختياري: إن فشل تحميله لا يتوقف التطبيق */
+let storage=null, sRef, uploadBytesResumable, getDownloadURL, deleteObject;
+try{
+  const m=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js");
+  ({ref:sRef,uploadBytesResumable,getDownloadURL,deleteObject}=m);
+  storage=m.getStorage(app);
+  m.setMaxUploadRetryTime(storage,15000); m.setMaxOperationRetryTime(storage,15000);   // لا ينتظر دقائق عند تعطل Storage
+}catch(e){ console.warn("Storage غير متاح",e); }
+
+/* ============== Data ============== */
+const STATES = ["الخرطوم","الجزيرة","النيل الأبيض","النيل الأزرق","سنار","القضارف","كسلا","البحر الأحمر",
+  "نهر النيل","الشمالية","شمال كردفان","جنوب كردفان","غرب كردفان","شمال دارفور","جنوب دارفور",
+  "غرب دارفور","وسط دارفور","شرق دارفور","خارج السودان"];
+const CATS = ["إدارة وأعمال","محاسبة ومالية","هندسة","تقنية المعلومات","طب وصحة","تعليم وتدريب",
+  "مبيعات وتسويق","خدمة عملاء","سائقون ونقل","عمال ومهن حرفية","أمن وحراسة","مطاعم وضيافة",
+  "زراعة وثروة حيوانية","منظمات ومشاريع","قانون","أخرى"];
+const TYPES = ["دوام كامل","دوام جزئي","عقد","عمل حر","تدريب"];
+const EDU = ["بدون مؤهل","ابتدائي / متوسط","ثانوي","دبلوم","بكالوريوس","دبلوم عالي","ماجستير","دكتوراه"];
+const EXP = ["بدون خبرة","أقل من سنة","1 - 2 سنة","3 - 5 سنوات","6 - 10 سنوات","أكثر من 10 سنوات"];
+const CFG = { appName:"وظائف السودان", heroTitle:"ابحث عن وظيفتك أو اعثر على الموظف المناسب", heroSub:"إعلانات مجانية في جميع ولايات السودان",
+  searchPh:"ابحث: محاسب، سائق، مهندس...", footNote:"منصة مجانية لربط أصحاب العمل بالباحثين عن عمل",
+  creditText:"تم تصميم التطبيق من قبل مؤسسة المثنى للإبداع الرقمي", rightsText:"جميع الحقوق محفوظة لسنة 2026™",
+  warnText:"⚠️ لا تدفع أي مبالغ مقابل الحصول على وظيفة. أبلغ عن أي إعلان مشبوه.", maxAds:10, postingOn:true,
+  announceOn:false, announceText:"", announceType:"info", fx:{on:false}, ffx:{on:false},
+  reasons:["احتيال / طلب مبالغ مالية","إعلان مكرر","معلومات غير صحيحة","محتوى غير لائق","أخرى"] };
+const LIST_MAP = { states:STATES, cats:CATS, types:TYPES, edu:EDU, exp:EXP };
+const PAGE = 15;
+const _ds=(()=>{try{return localStorage.getItem("defState")||""}catch{return ""}})();
+const cvOn=j=>!!(j.cvUrl||j.cvId);
+const cvPub=j=>j.cvPublic===true;   // السيرة موجودة ومفعّلة
+
+/* ============== State ============== */
+const S = {
+  user:null, isAdmin:false, tab:"home", jobs:[], loaded:false, favs:new Set(), chats:[],
+  filters:{q:"",state:_ds,cat:"",type:"",kind:""}, shown:PAGE
+};
+const $ = (s,r=document)=>r.querySelector(s);
+const view = $("#view"), modalRoot = $("#modalRoot");
+
+/* ============== Helpers ============== */
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const opts = (arr,ph) => (ph?`<option value="">${ph}</option>`:"")+arr.map(a=>`<option>${esc(a)}</option>`).join("");
+function toast(m){ const t=document.createElement("div"); t.className="toast"; t.textContent=m;
+  document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
+function ago(ts){
+  if(!ts) return "الآن"; const m=ts.toMillis?ts.toMillis():ts, d=(Date.now()-m)/1000;
+  if(d<60) return "الآن"; if(d<3600) return `قبل ${Math.floor(d/60)} دقيقة`;
+  if(d<86400) return `قبل ${Math.floor(d/3600)} ساعة`; if(d<2592000) return `قبل ${Math.floor(d/86400)} يوم`;
+  return new Date(m).toLocaleDateString("ar");
+}
+
+/* ===== حفظ محلي للعمل بدون إنترنت ===== */
+const _tsRep=function(k,v){ const o=this[k]; return (o&&typeof o.toMillis==="function")?{__ts:o.toMillis()}:v; };
+const _mkTs=n=>({__ts:n,toMillis:()=>n,toDate:()=>new Date(n)});
+const _tsRev=(k,v)=>(v&&typeof v==="object"&&!Array.isArray(v)&&typeof v.__ts==="number"&&Object.keys(v).length===1)?_mkTs(v.__ts):v;
+function cacheGet(k){ try{ const r=localStorage.getItem("wz_"+k); return r?JSON.parse(r,_tsRev):null; }catch{ return null; } }
+function cacheSet(k,v){
+  try{ localStorage.setItem("wz_"+k,JSON.stringify(v,_tsRep)); }
+  catch{ try{ Object.keys(localStorage).filter(x=>x.startsWith("wz_msgs_")).forEach(x=>localStorage.removeItem(x)); localStorage.setItem("wz_"+k,JSON.stringify(v,_tsRep)); }catch{} }
+}
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),ms))]);
+function updOffline(){
+  const b=$("#offBar"); if(!b) return;
+  const off=!navigator.onLine; b.classList.toggle("hidden",!off);
+  if(off){ const t=cacheGet("sync"); b.textContent="📡 لا يوجد اتصال بالإنترنت — يتم عرض آخر تحديث محفوظ"+(t?` (${ago(t)})`:""); }
+}
+function cleanPhone(p){ let n=String(p||"").replace(/[^\d+]/g,""); if(n.startsWith("00")) n="+"+n.slice(2);
+  if(n.startsWith("0")) n="+249"+n.slice(1); if(/^\d/.test(n)) n="+"+n; return n; }
+function fireErr(e){
+  const m={"auth/invalid-credential":"البريد أو كلمة المرور غير صحيحة","auth/wrong-password":"كلمة المرور غير صحيحة",
+  "auth/user-not-found":"لا يوجد حساب بهذا البريد","auth/email-already-in-use":"هذا البريد مستخدم من قبل",
+  "auth/weak-password":"كلمة المرور ضعيفة (6 أحرف على الأقل)","auth/invalid-email":"بريد إلكتروني غير صالح",
+  "auth/popup-closed-by-user":"تم إغلاق نافذة الدخول","auth/network-request-failed":"تحقق من اتصال الإنترنت",
+  "auth/operation-not-allowed":"طريقة الدخول غير مفعلة","auth/requires-recent-login":"أعد تسجيل الدخول ثم حاول مرة أخرى","auth/too-many-requests":"محاولات كثيرة، حاول لاحقاً","auth/missing-password":"اكتب كلمة المرور الحالية","auth/unauthorized-domain":"الدومين غير مصرّح به",
+  "permission-denied":"ليس لديك صلاحية — تحقق من قواعد Firestore",
+  "storage/unauthorized":"لا صلاحية للرفع، تواصل مع الإدارة","storage/retry-limit-exceeded":"فشل رفع الملف، تحقق من الاتصال",
+  "storage/canceled":"أُلغي الرفع","storage/bucket-not-found":"خدمة الرفع غير متاحة حالياً","storage/unknown":"تعذّر رفع الملف، حاول لاحقاً"};
+  return m[e.code]||e.message||"حدث خطأ غير متوقع";
+}
+/* ===== زر الرجوع في الهاتف: كل شاشة أو نافذة تُسجَّل في History ===== */
+const LAYERS=[]; let _pend=false, _sup=0;
+const _hu=st=>"#"+(st.tab?st.tab:"v"+st.ov);   // رابط مختلف لكل شاشة ليعدّها تطبيق الهاتف خطوة رجوع حقيقية
+function _histPush(state){ try{ if(_pend){ _pend=false; history.replaceState(state,"",_hu(state)); } else history.pushState(state,"",_hu(state)); }catch{} }
+function _schedBack(){ _pend=true; setTimeout(()=>{ if(_pend){ _pend=false; _sup++; try{history.back()}catch{ _sup--; } } },0); }
+function pushLayer(cleanup){
+  const L={done:false};
+  L.cleanup=()=>{ L.done=true; cleanup(); };
+  L.close=()=>{ if(L.done) return; const i=LAYERS.indexOf(L); if(i>=0) LAYERS.splice(i,1); L.cleanup(); _schedBack(); };
+  LAYERS.push(L); _histPush({ov:LAYERS.length}); return L;
+}
+window.addEventListener("popstate",e=>{
+  if(_sup>0){ _sup--; return; }
+  const L=LAYERS.pop(); if(L){ L.cleanup(); return; }      // يغلق أعلى نافذة مفتوحة
+  const st=e.state||{};
+  if(st.tab){
+    go(st.tab,false);
+  }else if(st.ov){
+    history.back();
+  }else if(st.root){
+    toast("اضغط مرة أخرى للخروج من التطبيق");
+  }
+});
+let MODAL_L=null, _openJobId="", _openChatId="";
+function _modalClean(){ modalRoot.innerHTML=""; document.body.style.overflow=""; MODAL_L=null; _openJobId=""; }
+function openModal(html, onMount){
+  modalRoot.innerHTML=`<div class="overlay"><div class="sheet">${html}</div></div>`;
+  const ov=$(".overlay",modalRoot);
+  ov.addEventListener("click",e=>{ if(e.target===ov) closeModal(); });
+  document.body.style.overflow="hidden";
+  if(!MODAL_L) MODAL_L=pushLayer(_modalClean);
+  onMount&&onMount($(".sheet",modalRoot));
+}
+function closeModal(){ if(MODAL_L) MODAL_L.close(); else { modalRoot.innerHTML=""; document.body.style.overflow=""; } }
+window.closeModal = closeModal;
+
+/* ============== Theme ============== */
+const themeBtn=$("#themeBtn");
+const ICON_SUN=`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>`, ICON_MOON=`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>`;
+const LSget=k=>{try{return localStorage.getItem(k)}catch{}}, LSset=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+const ACCENTS=[
+  {id:"green",n:"الأخضر",c:["#0b6b4f","#0e8a65"]},
+  {id:"blue",n:"الأزرق",c:["#1d5fd1","#3b82f6"]},
+  {id:"purple",n:"البنفسجي",c:["#6a3fc8","#8b5cf6"]},
+  {id:"rose",n:"الوردي",c:["#c2255c","#e8497f"]},
+  {id:"gold",n:"الذهبي",c:["#a86a06","#d9951c"]},
+  {id:"slate",n:"الرمادي",c:["#334155","#52627a"]}];
+const MODES=[["auto","🌓","تلقائي"],["light","☀️","فاتح"],["dark","🌙","داكن"]];
+const _mq=matchMedia("(prefers-color-scheme:dark)");
+let _mode=LSget("tmode")||LSget("theme")||"auto", _accent=LSget("accent")||"green";
+if(!ACCENTS.some(a=>a.id===_accent)) _accent="green";
+let _fs=LSget("fs")||"md", _rm=LSget("rm")==="1";
+function applyPrefs(){ const r=document.documentElement; if(_fs==="md") delete r.dataset.fs; else r.dataset.fs=_fs; r.classList.toggle("rm",_rm); }
+applyPrefs();
+function applyAppearance(){
+  const root=document.documentElement, dark=_mode==="dark"||(_mode==="auto"&&_mq.matches);
+  root.dataset.theme=dark?"dark":"light";
+  if(_accent==="green") delete root.dataset.accent; else root.dataset.accent=_accent;
+  themeBtn.innerHTML=dark?ICON_SUN:ICON_MOON; themeBtn.title=dark?"الوضع النهاري":"الوضع الليلي";
+  const cs=getComputedStyle(root);
+  $('meta[name=theme-color]').content=(cs.getPropertyValue(dark?"--bg":"--brand")||"").trim()||"#0b6b4f";
+}
+const setFs=v=>{ _fs=v; LSset("fs",v); applyPrefs(); };
+const setRm=v=>{ _rm=!!v; LSset("rm",_rm?"1":"0"); applyPrefs(); };
+const setMode=m=>{ _mode=m; LSset("tmode",m); applyAppearance(); };
+const setAccent=a=>{ _accent=a; LSset("accent",a); applyAppearance(); };
+if(_mq.addEventListener) _mq.addEventListener("change",()=>{ if(_mode==="auto") applyAppearance(); });
+applyAppearance();
+themeBtn.onclick=()=>{ setMode(document.documentElement.dataset.theme==="dark"?"light":"dark"); if(S.tab==="me") renderMe(); };
+const appearanceBox=()=>`<div class="box"><h4>🎨 المظهر</h4>
+  <div class="seg3" id="modeSeg">${MODES.map(([k,i,n])=>`<button type="button" data-m="${k}" class="${_mode===k?"on":""}">${i} ${n}</button>`).join("")}</div>
+  <div class="themes" id="accGrid">${ACCENTS.map(a=>`<button type="button" class="sw ${_accent===a.id?"on":""}" data-a="${a.id}"><i style="background:linear-gradient(135deg,${a.c[0]},${a.c[1]})">${_accent===a.id?"✓":""}</i>${a.n}</button>`).join("")}</div></div>`;
+const settingsBox=()=>{ const ds=LSget("defState")||"";
+  return `<div class="box"><h4>⚙️ الإعدادات</h4>
+  <label style="margin-top:4px">حجم الخط</label>
+  <div class="seg4" id="fsSeg">${[["sm","صغير"],["md","عادي"],["lg","كبير"],["xl","أكبر"]].map(([k,n])=>`<button type="button" data-f="${k}" class="${_fs===k?"on":""}">${n}</button>`).join("")}</div>
+  <label class="swrow"><span><b>تقليل الحركة والتأثيرات</b><div class="hint" style="margin:0">يوقف الحركات المتحركة لتوفير البطارية وتسهيل القراءة.</div></span><input type="checkbox" id="rmChk" ${_rm?"checked":""}><span class="sl"></span></label>
+  <label>الولاية الافتراضية في الرئيسية</label>
+  <select id="defState">${opts(STATES,"كل الولايات")}</select>
+  <div class="hint">تُطبَّق تلقائياً كفلتر عند فتح التطبيق.</div>
+  <div class="actions" style="margin-top:12px"><button type="button" class="btn ghost" id="clrCache">🧹 مسح البيانات المحفوظة</button><button type="button" class="btn ghost" id="rstSet">↺ استعادة الافتراضي</button></div></div>`; };
+function bindSettings(){
+  const fs=$("#fsSeg"); if(!fs) return;
+  fs.onclick=e=>{ const b=e.target.closest("[data-f]"); if(b){ setFs(b.dataset.f); renderMe(); } };
+  $("#rmChk").onchange=e=>setRm(e.target.checked);
+  const ds=$("#defState"); ds.value=LSget("defState")||"";
+  ds.onchange=e=>{ LSset("defState",e.target.value); S.filters.state=e.target.value; toast("تم الحفظ ✅"); };
+  $("#clrCache").onclick=()=>{ if(!confirm("مسح الإعلانات والرسائل المحفوظة على جهازك؟ (لن يتأثر حسابك)")) return;
+    try{ Object.keys(localStorage).filter(k=>k.startsWith("wz_")||k.startsWith("v_")).forEach(k=>localStorage.removeItem(k)); }catch{}
+    toast("تم مسح البيانات المحفوظة"); };
+  $("#rstSet").onclick=()=>{ ["fs","rm","defState","tmode","theme","accent"].forEach(k=>{ try{localStorage.removeItem(k)}catch{} });
+    _fs="md"; _rm=false; _mode="auto"; _accent="green"; S.filters.state=""; applyPrefs(); applyAppearance(); toast("تمت استعادة الإعدادات"); renderMe(); };
+}
+function bindAppearance(){
+  const ms=$("#modeSeg"), ag=$("#accGrid"); if(!ms||!ag) return;
+  ms.onclick=e=>{ const b=e.target.closest("[data-m]"); if(b){ setMode(b.dataset.m); renderMe(); } };
+  ag.onclick=e=>{ const b=e.target.closest("[data-a]"); if(b){ setAccent(b.dataset.a); renderMe(); } };
+}
+const FOOT=(extra="")=>`<footer>© ${esc(CFG.appName)}${esc(extra)}<div class="credit">${esc(CFG.creditText)}</div><div class="rights">${esc(CFG.rightsText)}</div></footer>`;
+
+/* ===== شعار الشنطة: حركة مختلفة كلما عدت للتطبيق ===== */
+const LOGO_ANIMS=["heart","bounce","swing","wiggle","flip","float","pop","spin"];
+function playLogo(){
+  const el=$(".logo i"); if(!el) return;
+  const lastRaw=LSget("logoAnim"), last=lastRaw==null?-1:+lastRaw; let n;
+  do{ n=Math.floor(Math.random()*LOGO_ANIMS.length); }while(n===last);
+  LSset("logoAnim",String(n));
+  LOGO_ANIMS.forEach(a=>el.classList.remove("a-"+a)); void el.offsetWidth; el.classList.add("a-"+LOGO_ANIMS[n]);
+}
+playLogo();
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) playLogo(); });
+window.addEventListener("pageshow",e=>{ if(e.persisted) playLogo(); });
+$("#logo").onclick=playLogo;
+/* العنوان في سطر واحد دائماً: يصغّر الخط تلقائياً إن ضاق العرض */
+function fitHero(){
+  const h=$(".hero h1"); if(!h||!h.clientWidth) return;
+  h.style.fontSize=""; let fs=parseFloat(getComputedStyle(h).fontSize);
+  while(h.scrollWidth>h.clientWidth+1&&fs>11){ fs-=.5; h.style.fontSize=fs+"px"; }
+}
+let _hw=0;
+if(window.ResizeObserver) new ResizeObserver(()=>{ const w=$(".hero").clientWidth; if(w&&w!==_hw){ _hw=w; fitHero(); } }).observe($(".hero"));
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitHero);
+addEventListener("resize",fitHero);
+$("#shareApp").onclick=()=>shareLink("وظائف السودان","ابحث عن وظيفة أو انشر إعلان توظيف مجاناً",location.href);
+
+async function shareLink(title,text,url){
+  if(navigator.share){ try{await navigator.share({title,text,url});return}catch{} }
+  try{ await navigator.clipboard.writeText(url); toast("تم نسخ الرابط"); }catch{ prompt("انسخ الرابط",url); }
+}
+
+/* ============== إعدادات من لوحة الإدارة (settings/config) ============== */
+function applyCfg(c){
+  if(!c||typeof c!=="object") return;
+  for(const k in LIST_MAP){ if(Array.isArray(c[k])&&c[k].length){ LIST_MAP[k].splice(0,LIST_MAP[k].length,...c[k].map(String)); } }
+  if(Array.isArray(c.reasons)&&c.reasons.length) CFG.reasons=c.reasons.map(String);
+  for(const k of ["appName","heroTitle","heroSub","searchPh","footNote","creditText","rightsText","warnText","announceText","announceType"]){
+    if(typeof c[k]==="string") CFG[k]=c[k]; }
+  for(const k of ["fx","ffx"]) if(c[k]&&typeof c[k]==="object") CFG[k]=c[k];
+  if(typeof c.postingOn==="boolean") CFG.postingOn=c.postingOn;
+  if(typeof c.announceOn==="boolean") CFG.announceOn=c.announceOn;
+  if(Number(c.maxAds)>0) CFG.maxAds=Number(c.maxAds);
+  const set=(id,t)=>{const el=document.getElementById(id); if(el&&t) el.textContent=t};
+  set("appNm",CFG.appName); set("heroT",CFG.heroTitle); set("heroS",CFG.heroSub);
+  const q=document.getElementById("q"); if(q&&CFG.searchPh) q.placeholder=CFG.searchPh;
+  const ab=document.getElementById("annBar");
+  if(ab){ const on=CFG.announceOn&&String(CFG.announceText||"").trim(); ab.className="ann "+(["info","warn","ok","bad"].includes(CFG.announceType)?CFG.announceType:"info")+(on?"":" hidden");
+    ab.textContent=on?CFG.announceText:""; }
+}
+function plainCfg(c){ const o={}; for(const k in c){ if(k!=="updatedAt") o[k]=c[k]; } return o; }
+async function loadCfg(){
+  try{ const d=await withTimeout(getDoc(doc(db,"settings","config")),6000);
+    if(d.exists()){ const c=plainCfg(d.data()); cacheSet("cfg",c); applyCfg(c); return true; } }catch(e){ console.warn("config",e); }
+  return false;
+}
+applyCfg(cacheGet("cfg"));
+/* تحديث فوري: أي تعديل من لوحة الإدارة يظهر هنا مباشرة بدون إعادة فتح التطبيق */
+let _cfgLive=false, _cfgPending=false;
+function busyUi(){ const a=document.activeElement; return !!(document.querySelector("#modalRoot > *, .chatv")||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); }
+function cfgRerender(){ if(!S.loaded) return; if(busyUi()){ _cfgPending=true; return; } _cfgPending=false; try{ render(); }catch(e){ console.warn(e); } }
+setInterval(()=>{ if(_cfgPending&&!busyUi()) cfgRerender(); },1500);
+function watchCfg(){
+  if(_cfgLive) return; _cfgLive=true; let first=true;
+  try{ onSnapshot(doc(db,"settings","config"),snap=>{
+    if(!snap.exists()) return; const c=plainCfg(snap.data()); cacheSet("cfg",c); applyCfg(c);
+    if(first){ first=false; return; } cfgRerender(); toast("تم تحديث المحتوى ✨");
+  },e=>console.warn("cfg live",e)); }catch(e){ console.warn(e); }
+}
+
+/* ============== Auth ============== */
+const orgOf=()=>S.org||"";
+async function saveProfile(name,org){
+  await updateProfile(S.user,{displayName:name}); S.org=org; cacheSet("org_"+S.user.uid,org);
+  try{ await setDoc(doc(db,"users",S.user.uid),{name,org,updatedAt:serverTimestamp()},{merge:true}); }catch(e){ console.warn("users",e); }
+  S.jobs.filter(j=>j.uid===S.user.uid).forEach(j=>{ updateDoc(doc(db,"jobs",j.id),{ownerName:name,ownerOrg:org}).catch(()=>{}); j.ownerName=name; j.ownerOrg=org; });
+}
+let markResume=()=>{};
+const RESUME=(()=>{ const t=+LSget("wz_resume")||0; LSset("wz_resume","0"); return !!t&&Date.now()-t<15*60000; })();
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) LSset("wz_resume","0"); });
+let _resumed=false, _chatBack=false;
+onAuthStateChanged(auth, async u=>{
+  stopChats(); S.user=u; S.isAdmin=false; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):"";
+  if(u){ getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org); } }).catch(()=>{}); }
+  if(u){
+    S.favs=new Set(cacheGet("favs_"+u.uid)||[]); S.isAdmin=!!cacheGet("adm_"+u.uid);   // يظهر فوراً حتى بدون إنترنت
+    startChats(); render();
+    if(UI&&UI.chat&&!_chatBack){ _chatBack=true; setTimeout(()=>openChat(UI.chat),400); }
+    if(RESUME&&!_resumed&&cacheGet("draft")){ _resumed=true; setTimeout(()=>go("post",true),0); }   // رجوع تلقائي لنموذج الإعلان بعد إعادة تشغيل الصفحة أثناء اختيار ملف
+    try{ S.isAdmin=(await withTimeout(getDoc(doc(db,"admins",u.uid)),6000)).exists(); cacheSet("adm_"+u.uid,S.isAdmin); }catch{}
+    try{ const q=await withTimeout(getDocs(query(collection(db,"favorites"),where("uid","==",u.uid))),6000);
+      if(!q.metadata.fromCache||q.size){ S.favs=new Set(q.docs.map(d=>d.data().jobId)); cacheSet("favs_"+u.uid,[...S.favs]); } }catch{}
+  }
+  render();
+});
+
+function requireAuth(){ if(S.user) return true; toast("سجّل الدخول أولاً"); authModal(); return false; }
+
+function authModal(mode="login"){
+  openModal(`
+    <div class="sheet-head"><h2>${mode==="login"?"تسجيل الدخول":"إنشاء حساب جديد"}</h2><button class="x" onclick="closeModal()">✕</button></div>
+    <form id="af">
+      ${mode==="signup"?`<label>الاسم الكامل * <span class="hint">(يظهر مع إعلاناتك)</span></label><input name="name" required minlength="2" maxlength="50" placeholder="مثال: أحمد محمد" autocomplete="name"><label>اسم المؤسسة أو الشركة <span class="hint">(اختياري — يظهر مع اسمك)</span></label><input name="org" maxlength="60" placeholder="مثال: شركة النيل للتجارة" autocomplete="organization">`:""}
+      <label>البريد الإلكتروني</label><input name="email" type="email" required dir="ltr" autocomplete="email">
+      <label>كلمة المرور</label><input name="pass" type="password" required minlength="6" dir="ltr" autocomplete="${mode==="login"?"current-password":"new-password"}">
+      <div class="err" id="aerr"></div>
+      <button class="btn full" type="submit">${mode==="login"?"دخول":"إنشاء الحساب"}</button>
+    </form>
+    <div style="display:flex;justify-content:space-between;margin-top:14px;font-size:14px">
+      <a href="#" id="swap" style="color:var(--brand);font-weight:700">${mode==="login"?"ليس لديك حساب؟ سجّل":"لديك حساب؟ ادخل"}</a>
+      ${mode==="login"?`<a href="#" id="forgot" style="color:var(--muted)">نسيت كلمة المرور</a>`:""}
+    </div>`,
+  sh=>{
+    $("#swap",sh).onclick=e=>{e.preventDefault();authModal(mode==="login"?"signup":"login")};
+    const fg=$("#forgot",sh); if(fg) fg.onclick=async e=>{e.preventDefault();
+      const em=$("[name=email]",sh).value.trim(); if(!em) return $("#aerr",sh).textContent="اكتب بريدك أولاً";
+      try{await sendPasswordResetEmail(auth,em);toast("تم إرسال رابط إعادة التعيين")}catch(x){$("#aerr",sh).textContent=fireErr(x)} };
+    $("#af",sh).onsubmit=async e=>{ e.preventDefault(); const f=new FormData(e.target), b=$("button[type=submit]",sh);
+      b.disabled=true; $("#aerr",sh).textContent="";
+      try{
+        if(mode==="login") await signInWithEmailAndPassword(auth,f.get("email").trim(),f.get("pass"));
+        else{ const c=await createUserWithEmailAndPassword(auth,f.get("email").trim(),f.get("pass"));
+          const nm=String(f.get("name")||"").trim(); if(nm.length<2) throw {message:"اكتب اسمك"};
+          await updateProfile(c.user,{displayName:nm}); S.user=c.user; await saveProfile(nm,String(f.get("org")||"").trim()); }
+        closeModal(); toast("تم بنجاح ✅");
+      }catch(x){ $("#aerr",sh).textContent=fireErr(x); b.disabled=false; }
+    };
+  });
+}
+
+/* ============== Firestore: jobs ============== */
+let _unsubJobs=null, _firstJobs=null;
+const jobSig=j=>JSON.stringify(j,function(k,v){ if(k==="views"||k==="favCount") return undefined; const o=this[k]; return (o&&typeof o.toMillis==="function")?o.toMillis():v; });
+function bumpViews(j){ document.querySelectorAll(`[data-views="${j.id}"]`).forEach(el=>{ el.textContent=j.views||0; el.classList.remove("vpulse"); void el.offsetWidth; el.classList.add("vpulse"); }); }
+function onJobs(snap,client){
+  let list=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}));
+  if(client) list=list.filter(j=>j.status==="active").sort((a,b)=>tms(b.createdAt)-tms(a.createdAt));
+  if(snap.metadata.fromCache&&!list.length&&S.jobs.length) return;     // لا نمسح المحفوظ بقائمة فارغة من الكاش
+  const old=new Map(S.jobs.map(j=>[j.id,j]));
+  let structural=!S.loaded||list.length!==S.jobs.length; const vch=[], fch=[];
+  list.forEach(j=>{ const o=old.get(j.id); if(!o){ structural=true; return; }
+    if((o.views||0)!==(j.views||0)) vch.push(j);
+    if((o.favCount||0)!==(j.favCount||0)) fch.push(j);
+    if(!structural&&jobSig(o)!==jobSig(j)) structural=true; });
+  S.jobs=list; S.loaded=true;
+  if(!snap.metadata.fromCache){ cacheSet("jobs",list); cacheSet("sync",Date.now()); updOffline(); }
+  if(structural){ if(S.tab==="home"||S.tab==="fav") render(); }
+  else{ vch.forEach(bumpViews); fch.forEach(x=>setFavUI(x.id)); }                                          // المشاهدات تتحدث لحظياً للجميع
+  if(_firstJobs){ _firstJobs(); _firstJobs=null; }
+}
+function startJobs(){
+  if(_unsubJobs) return;
+  const run=(q,client)=>onSnapshot(q,snap=>onJobs(snap,client),err=>{
+    console.error(err);   // في حال طلب Firestore إنشاء فهرس، يظهر رابطه هنا
+    if(!client){ _unsubJobs=run(query(collection(db,"jobs"),limit(300)),true); }
+    else{ if(!S.jobs.length) toast(fireErr(err)); S.loaded=true; if(S.tab==="home") renderHome(); if(_firstJobs){ _firstJobs(); _firstJobs=null; } }
+  });
+  _unsubJobs=run(query(collection(db,"jobs"),where("status","==","active"),orderBy("createdAt","desc"),limit(300)),false);
+}
+async function loadJobs(){
+  if(_unsubJobs){ if(S.tab==="home") renderHome(); return; }
+  const c=cacheGet("jobs"); if(c&&c.length){ S.jobs=c; S.loaded=true; } else S.loaded=false;
+  render();
+  const first=new Promise(r=>{ _firstJobs=r; });
+  startJobs();
+  await Promise.race([first,new Promise(r=>setTimeout(r,c&&c.length?0:9000))]);
+  if(!S.loaded){ S.loaded=true; if(S.tab==="home") renderHome(); }
+}
+
+/* ---------- صور الإعلانات: تُحوَّل إلى نص (Base64) وتُحفظ في Firestore ثم تُجلب عند فتح الإعلان ---------- */
+const newId=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,"0")).join("");
+const MAX_IMGS=4, IMGC=new Map();
+async function compressImg(file){
+  let bm=null, canvas=null;
+  try{
+    // فك الصورة مرة واحدة ثم تصغيرها قبل إنشاء نسخة JPEG؛ نتجنب toDataURL
+    // المتكرر لأنه يضاعف استهلاك الذاكرة على بعض أجهزة Android/Honor.
+    if(file.size>1500000){ try{ bm=await createImageBitmap(file,{resizeWidth:1280,resizeQuality:"medium"}); }catch{ bm=null; } }
+    if(!bm) bm=await createImageBitmap(file);
+    const max=720, scale=Math.min(1,max/Math.max(bm.width,bm.height));
+    const w=Math.max(1,Math.round(bm.width*scale)), h=Math.max(1,Math.round(bm.height*scale));
+    canvas=document.createElement("canvas"); canvas.width=w; canvas.height=h;
+    const ctx=canvas.getContext("2d",{alpha:false});
+    if(!ctx) throw new Error("تعذّر تجهيز الصورة");
+    ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h); ctx.drawImage(bm,0,0,w,h);
+    bm.close(); bm=null;
+    let blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("تعذّر ضغط الصورة")),"image/jpeg",.68));
+    if(blob.size>240000){
+      blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("تعذّر ضغط الصورة")),"image/jpeg",.52));
+    }
+    if(blob.size>330000) throw new Error("حجم الصورة بعد الضغط ما زال كبيراً؛ اختر صورة أصغر");
+    const dataUrl=await new Promise((resolve,reject)=>{
+      const reader=new FileReader(); reader.onload=()=>resolve(String(reader.result));
+      reader.onerror=()=>reject(new Error("تعذّرت قراءة الصورة بعد الضغط")); reader.readAsDataURL(blob);
+    });
+    return dataUrl.split(",")[1];
+  } catch(e){
+    console.warn("Image compression failed:",e);
+    throw {message:e.message||"تعذّر معالجة الصورة على هذا الجهاز"};
+  } finally {
+    if(bm) try{bm.close()}catch{}
+    if(canvas){canvas.width=1;canvas.height=1;}
+  }
+}
+async function getImg(id){
+  if(IMGC.has(id)) return IMGC.get(id);
+  try{ const d=await getDoc(doc(db,"jobimgs",id)); const b=d.exists()?String(d.data().data||""):""; if(b) IMGC.set(id,b); return b; }catch{ return ""; }
+}
+const imgSrc=b=>"data:image/jpeg;base64,"+b;
+async function delImgs(ids){ for(const id of (ids||[])){ try{ await deleteDoc(doc(db,"jobimgs",id)); IMGC.delete(id); }catch(e){ console.warn(e); } } }
+const mapHref=j=>{ const u=String(j.mapUrl||"").trim();
+  if(/^https?:\/\//i.test(u)) return u;
+  const la=Number(j.lat), ln=Number(j.lng);
+  return (j.lat!=null&&j.lng!=null&&isFinite(la)&&isFinite(ln))?`https://www.google.com/maps?q=${la},${ln}`:""; };
+function lightbox(ids,i){
+  const o=document.createElement("div"); o.className="lbx";
+  let k=i; const draw=async()=>{ o.innerHTML=`<button class="lx" aria-label="إغلاق">✕</button>${ids.length>1?`<button class="ln pv" aria-label="السابق">›</button><button class="ln nx" aria-label="التالي">‹</button><span class="lc">${k+1} / ${ids.length}</span>`:""}<img alt="">`;
+    const b=await getImg(ids[k]); const im=o.querySelector("img"); if(im&&b) im.src=imgSrc(b);
+    o.querySelector(".lx").onclick=e=>{e.stopPropagation();o.remove()};
+    const pv=o.querySelector(".pv"),nx=o.querySelector(".nx");
+    if(pv) pv.onclick=e=>{e.stopPropagation();k=(k-1+ids.length)%ids.length;draw()};
+    if(nx) nx.onclick=e=>{e.stopPropagation();k=(k+1)%ids.length;draw()}; };
+  o.onclick=e=>{ if(e.target===o||e.target.tagName==="IMG") o.remove(); };
+  document.body.appendChild(o); draw();
+}
+async function removeJob(id){
+  let j=S.jobs.find(x=>x.id===id);
+  if(!j){ try{ j=(await getDoc(doc(db,"jobs",id))).data(); }catch{} }
+  await deleteDoc(doc(db,"jobs",id));
+  if(j){ delCv(j); delImgs(j.imgIds); }
+}
+
+function filtered(){
+  const {q,state,cat,type,kind}=S.filters; const t=q.trim().toLowerCase();
+  return S.jobs.filter(j=>
+    (!state||j.state===state)&&(!cat||j.category===cat)&&(!type||j.type===type)&&(!kind||j.kind===kind)&&
+    (!t||[j.title,j.company,j.fullName,j.skills,j.education,j.description,j.city,j.category].join(" ").toLowerCase().includes(t))
+  ).sort((a,b)=>(b.featured?1:0)-(a.featured?1:0));
+}
+
+const pubName=j=>String(j.ownerName||"").trim()||(j.uid==="admin"?"الإدارة":"");
+const pubBadge=(j,big)=>{
+  const n=pubName(j), o=String(j.ownerOrg||"").trim(), showN=j.showName!==false;
+  const main=showN?n:o; if(!main) return "";
+  const sub=(showN&&o)?o:"";
+  return `<div class="pub${big?" big":""}" title="ناشر الإعلان"><span class="pav">${esc(main[0])}</span><span class="ptx"><span class="pn">${esc(main)}</span>${sub?`<span class="po">🏢 ${esc(sub)}</span>`:""}${big?`<span class="pk">${j.uid==="admin"?"✓ حساب الإدارة":"ناشر الإعلان"}</span>`:""}</span></div>`};
+const FXPAL={green:["#0e8a65","#6fe0b6"],gold:["#f5a524","#ffe08a"],blue:["#2b7de9","#7fd4ff"],pink:["#ff4d8d","#ffb3d1"],purple:["#7a4dff","#d28bff"],red:["#e5383b","#ff9f43"],rainbow:["#ff3b3b","#a855f7"]};
+const FXSP={slow:5,normal:3,fast:1.6};
+const okC=v=>/^#[0-9a-f]{3,8}$/i.test(String(v||""));
+function fxVars(o){ let c1,c2;
+  if(o.color==="custom"&&okC(o.c1)){ c1=o.c1; c2=okC(o.c2)?o.c2:o.c1; } else [c1,c2]=FXPAL[o.color]||FXPAL.green;
+  const grad=o.color==="rainbow"?"#ff3b3b,#ffd23b,#34d058,#2b7de9,#a855f7,#ff3b3b":`${c1},${c2},${c1}`;
+  return `--c1:${c1};--c2:${c2};--grad:${grad};--sp:${FXSP[o.speed]||3}s`; }
+function fxFor(j){
+  const f=!!j.featured, o=f?CFG.ffx:CFG.fx; if(!o||!o.on) return {cls:"",style:"",extra:""};
+  const eff=["glow","led","shimmer","neon","breathe"].includes(o.effect)?o.effect:"", pre=f?"ffx":"fx";
+  let cls=" "+pre+(eff?` ${pre}-${eff}`:""), extra="";
+  if(f){ if(["gold","soft","royal","midnight"].includes(o.bg)) cls+=" ffx-bg-"+o.bg+((o.bg==="royal"||o.bg==="midnight")?" ffx-dk":"");
+    if(o.ribbon){ cls+=" ffx-rb"; extra+=`<span class="fribbon">👑 إعلان مميز</span>`; }
+    if(o.sparkle) extra+=`<i class="fspk s1">✦</i><i class="fspk s2">✦</i><i class="fspk s3">✦</i>`; }
+  return {cls,style:` style="${fxVars(o)}"`,extra}; }
+function jobCard(j){
+  const fav=S.favs.has(j.id), fx=fxFor(j);
+  return `<article class="card${fx.cls}" data-id="${j.id}"${fx.style}>${fx.extra}
+    <div class="tags" style="margin:0 0 6px">
+      <span class="tag ${j.kind==="seek"?"seek":""}">${j.kind==="seek"?"أبحث عن عمل":"مطلوب موظف"}</span>
+      ${j.featured?`<span class="tag feat">⭐ مميز</span>`:""}
+    </div>
+    <h3>${esc(j.title)}</h3>
+    ${pubBadge(j)}
+    <div class="row">
+      ${j.kind==="seek"?(j.fullName||j.company?`<span>👤 ${esc(j.fullName||j.company)}</span>`:""):(j.company?`<span>🏢 ${esc(j.company)}</span>`:"")}
+      <span>📍 ${esc(j.state)}${j.city?` - ${esc(j.city)}`:""}</span>
+      ${j.salary?`<span>💰 ${esc(j.salary)}</span>`:""}
+    </div>
+    ${String(j.description||"").trim()?`<p class="cdesc">${esc(j.description)}</p>`:""}
+    <div class="tags"><span class="tag">${esc(j.category)}</span><span class="tag">${esc(j.type)}</span>${(j.imgIds&&j.imgIds.length)?`<span class="tag">📷 ${j.imgIds.length}</span>`:""}${mapHref(j)?`<span class="tag">📍 موقع</span>`:""}</div>
+    ${j.kind==="seek"&&(j.education||j.experience||cvOn(j))?`<div class="tags">${j.education?`<span class="tag">🎓 ${esc(j.education)}</span>`:""}${j.experience?`<span class="tag">🧰 ${esc(j.experience)}</span>`:""}${cvOn(j)?`<span class="tag feat">📄 سيرة ذاتية</span>`:""}</div>`:""}
+    <div class="row card-foot"><span>🕒 ${ago(j.createdAt)}</span><span>👁 <b class="vw" data-views="${j.id}">${j.views||0}</b></span>
+      <span class="acts"><span class="hwrap"><button class="mini fav hbtn ${fav?"on":""}" data-fav="${j.id}" aria-label="مفضلة" title="مفضلة">${fav?"❤️":"🤍"}</button></span><button class="mini" data-share="${j.id}" aria-label="مشاركة الإعلان" title="مشاركة كصورة">${SVG_SHARE}</button><button class="mini warn" data-report="${j.id}" aria-label="إبلاغ للإدارة" title="إبلاغ للإدارة">${SVG_FLAG}</button></span></div>
+  </article>`;
+}
+
+/* ============== Views ============== */
+function render(){
+  document.querySelectorAll("nav.bottom button").forEach(b=>b.classList.toggle("on",b.dataset.tab===(S.tab==="mine"?"me":S.tab)));
+  $(".hero").classList.toggle("hidden",S.tab!=="home"); $(".searchbox").classList.toggle("hidden",S.tab!=="home");
+  ({home:renderHome,fav:renderFav,chats:renderChats,mine:renderMine,me:renderMe})[S.tab]?.();
+}
+
+function renderHome(){
+  const f=S.filters;
+  view.innerHTML=`
+    <div class="chips" id="kindChips">
+      <div class="chip ${!f.kind?"on":""}" data-k="">الكل</div>
+      <div class="chip ${f.kind==="hire"?"on":""}" data-k="hire">مطلوب موظفين</div>
+      <div class="chip ${f.kind==="seek"?"on":""}" data-k="seek">باحثون عن عمل</div>
+    </div>
+    <div class="filters">
+      <select id="fState">${opts(STATES,"كل الولايات")}</select>
+      <select id="fCat">${opts(CATS,"كل التخصصات")}</select>
+      <select id="fType">${opts(TYPES,"نوع الدوام")}</select>
+    </div>
+    <div class="meta"><span id="cnt"></span>${(f.state||f.cat||f.type||f.q||f.kind)?`<a href="#" id="clr" style="color:var(--brand);font-weight:700">مسح الفلاتر</a>`:""}</div>
+    <div class="list" id="list"></div>
+    <button class="btn alt more hidden" id="more">عرض المزيد</button>
+    ${FOOT(CFG.footNote?" — "+CFG.footNote:"")}`;
+  $("#fState").value=f.state; $("#fCat").value=f.cat; $("#fType").value=f.type; $("#q").value=f.q;
+  const upd=()=>{ S.shown=PAGE; renderHome(); };
+  $("#fState").onchange=e=>{f.state=e.target.value;upd()};
+  $("#fCat").onchange=e=>{f.cat=e.target.value;upd()};
+  $("#fType").onchange=e=>{f.type=e.target.value;upd()};
+  $("#kindChips").onclick=e=>{const c=e.target.closest(".chip"); if(c){f.kind=c.dataset.k;upd()}};
+  const clr=$("#clr"); if(clr) clr.onclick=e=>{e.preventDefault();S.filters={q:"",state:"",cat:"",type:"",kind:""};upd()};
+  fillList($("#list"),filtered(),$("#cnt"),$("#more"));
+}
+
+function fillList(box,items,cnt,more){
+  if(!S.loaded&&box.id==="list"){ box.innerHTML=`<div class="skeleton"></div>`.repeat(4); return; }
+  if(cnt) cnt.textContent=`${items.length} إعلان`;
+  if(!items.length){ box.innerHTML=`<div class="empty"><b>🔍</b>${navigator.onLine?"لا توجد إعلانات مطابقة":"لا يوجد اتصال بالإنترنت ولا توجد بيانات محفوظة بعد"}</div>`; more?.classList.add("hidden"); return; }
+  box.innerHTML=items.slice(0,S.shown).map(jobCard).join("");
+  if(more){ more.classList.toggle("hidden",items.length<=S.shown); more.onclick=()=>{S.shown+=PAGE;fillList(box,items,cnt,more)}; }
+}
+
+view.addEventListener("click",async e=>{
+  const sb=e.target.closest("[data-share]"); if(sb){ e.stopPropagation(); return shareJob(sb.dataset.share); }
+  const rb=e.target.closest("[data-report]"); if(rb){ e.stopPropagation(); return reportForm(rb.dataset.report); }
+  const fb=e.target.closest("[data-fav]");
+  if(fb){ e.stopPropagation(); return toggleFav(fb.dataset.fav,fb); }
+  const c=e.target.closest(".card[data-id]"); if(c) openJob(c.dataset.id);
+});
+
+const fvHtml=(id,on,n)=>`<span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1.35;min-width:64px"><span><span class="hrt">${on?"❤️":"🤍"}</span> <span class="fvl">${on?"في المفضلة":"حفظ"}</span></span><b class="fcnt ${n>0?"on":""}" data-fc="${id}" style="margin:0">${n}</b></span>`;
+function setFavUI(id){
+  const on=S.favs.has(id), jj=S.jobs.find(x=>x.id===id), n=Math.max(0,(jj&&jj.favCount)||0);
+  document.querySelectorAll(`[data-fc="${id}"]`).forEach(el=>{ el.textContent=n; el.classList.toggle("on",n>0); });
+  document.querySelectorAll(`.fav[data-fav="${id}"]`).forEach(b=>{ b.classList.toggle("on",on); b.textContent=on?"❤️":"🤍"; });
+  const fv=$("#fv"); if(fv&&fv.dataset.id===id){ const h=fv.querySelector(".hrt"), l=fv.querySelector(".fvl"); if(h&&l){ h.textContent=on?"❤️":"🤍"; l.textContent=on?"في المفضلة":"حفظ"; } else fv.innerHTML=fvHtml(id,on,n); }
+}
+function animHeart(el,adding){
+  if(!el) return;
+  el.classList.remove("beat","unbeat"); void el.offsetWidth; el.classList.add(adding?"beat":"unbeat");
+  if(adding) flyHearts(el);
+}
+/* قلوب تتطاير من القلب المضغوط وتدخل في قلب "المفضلة" في القائمة السفلية */
+function catchHeart(last){
+  const b=document.querySelector('nav.bottom button[data-tab="fav"]'), ic=b&&b.querySelector("i.ic"); if(!ic) return;
+  ic.classList.remove("catch"); void ic.offsetWidth; ic.classList.add("catch");
+  ic.addEventListener("animationend",()=>ic.classList.remove("catch"),{once:true});
+  if(last){ b.classList.remove("glow"); void b.offsetWidth; b.classList.add("glow"); setTimeout(()=>b.classList.remove("glow"),1000); }
+}
+function flyHearts(src){
+  const tg=document.querySelector('nav.bottom button[data-tab="fav"] i.ic svg');
+  if(!src||!tg||!tg.getBoundingClientRect().width||document.documentElement.classList.contains("rm")||!Element.prototype.animate) return catchHeart(true);
+  const a=src.getBoundingClientRect(), b=tg.getBoundingClientRect();
+  const sx=a.left+a.width/2, sy=a.top+a.height/2, tx=b.left+b.width/2, ty=b.top+b.height/2, N=7;
+  let landed=0;
+  for(let i=0;i<N;i++){
+    const h=document.createElement("span"); h.className="fh"; h.textContent="❤️";
+    h.style.fontSize=(13+Math.random()*10)+"px"; document.body.appendChild(h);
+    const side=(Math.random()-.5)*120, T=(x,y,sc)=>`translate(${x}px,${y}px) translate(-50%,-50%) scale(${sc})`;
+    const mx=sx+(tx-sx)*.4+side, my=Math.min(sy,ty)-30-Math.random()*70;
+    h.animate([
+      {transform:T(sx,sy,.3),opacity:0},
+      {transform:T(sx+(Math.random()-.5)*36,sy-26-Math.random()*14,1.25),opacity:1,offset:.18},
+      {transform:T(mx,my,1.05),opacity:1,offset:.55},
+      {transform:T(tx,ty,.45),opacity:.95}
+    ],{duration:950+Math.random()*250,delay:i*75,easing:"cubic-bezier(.45,.05,.35,1)",fill:"forwards"})
+      .onfinish=()=>{ h.remove(); landed++; catchHeart(landed===N); };
+  }
+}
+/* المفضلة: تُحفظ محلياً فوراً وتُزامَن مع الخادم تلقائياً (حتى بدون إنترنت) */
+function toggleFav(id,src){
+  if(!requireAuth()) return;
+  const uid=S.user.uid, ref=doc(db,"favorites",`${uid}_${id}`), adding=!S.favs.has(id);
+  const jb=S.jobs.find(x=>x.id===id), dj=adding?1:-1, bump=d=>{ if(jb) jb.favCount=Math.max(0,(jb.favCount||0)+d); };
+  const revert=x=>{ bump(-dj); adding?S.favs.delete(id):S.favs.add(id); cacheSet("favs_"+uid,[...S.favs]); setFavUI(id); toast(fireErr(x)); };
+  bump(dj); updateDoc(doc(db,"jobs",id),{favCount:increment(dj)}).catch(()=>{});
+  if(adding){ S.favs.add(id); setDoc(ref,{uid,jobId:id,createdAt:serverTimestamp()}).catch(revert); }
+  else{ S.favs.delete(id); deleteDoc(ref).catch(revert); }
+  cacheSet("favs_"+uid,[...S.favs]);
+  setFavUI(id);
+  animHeart((src&&src.id==="fv")?$("#fv .hrt"):src,adding);
+  toast(adding?"أُضيفت للمفضلة ❤️":"أُزيلت من المفضلة");
+  if(S.tab==="fav"&&!adding) setTimeout(renderFav,380);
+}
+
+function renderFav(){
+  if(!S.user){ view.innerHTML=gate("سجّل الدخول لعرض مفضلتك"); return bindGate(); }
+  const items=S.jobs.filter(j=>S.favs.has(j.id));
+  view.innerHTML=`<h2 style="margin:6px 2px 12px">❤️ المفضلة</h2><div class="list" id="list"></div>`;
+  S.loaded=true; fillList($("#list"),items);
+}
+
+async function renderMine(){
+  if(!S.user){ view.innerHTML=gate("سجّل الدخول لإدارة إعلاناتك"); return bindGate(); }
+  view.innerHTML=`<div class="pg-h"><button class="x" id="backMe" aria-label="رجوع">→</button><h2>📋 إعلاناتي</h2></div><div class="list">${`<div class="skeleton"></div>`.repeat(2)}</div>`;
+  $("#backMe").onclick=()=>go("me");
+  try{
+    const snap=await getDocs(query(collection(db,"jobs"),where("uid","==",S.user.uid)));
+    const mine=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
+    if(S.tab!=="mine") return;
+    view.innerHTML=`<div class="pg-h"><button class="x" id="backMe" aria-label="رجوع">→</button><h2>📋 إعلاناتي (${mine.length})</h2></div>
+      <div class="list">${mine.length?mine.map(j=>`
+        <div class="card" style="cursor:default">
+          <h3 style="padding:0">${esc(j.title)}</h3>
+          <div class="row"><span>📍 ${esc(j.state)}</span><span>🕒 ${ago(j.createdAt)}</span><span>👁 <b class="vw" data-views="${j.id}">${j.views||0}</b></span>
+            <span>${j.status==="active"?"🟢 منشور":"🔴 مغلق"}</span></div>
+          <div class="actions" style="grid-template-columns:repeat(3,1fr)">
+            <button class="btn alt" data-edit="${j.id}">تعديل</button>
+            <button class="btn ghost" data-toggle="${j.id}" data-st="${j.status}">${j.status==="active"?"إغلاق":"إعادة نشر"}</button>
+            <button class="btn danger" data-del="${j.id}">حذف</button>
+          </div></div>`).join(""):`<div class="empty"><b>📭</b>لم تنشر أي إعلان بعد<br><br><button class="btn" id="goPost">أنشئ إعلانك الأول</button></div>`}</div>`;
+    $("#backMe").onclick=()=>go("me");
+    const gp=$("#goPost"); if(gp) gp.onclick=()=>go("post");
+    view.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>postForm(mine.find(j=>j.id===b.dataset.edit)));
+    view.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=async()=>{
+      try{await updateDoc(doc(db,"jobs",b.dataset.toggle),{status:b.dataset.st==="active"?"closed":"active"});
+        toast("تم التحديث"); loadJobs(); renderMine();}catch(x){toast(fireErr(x))}});
+    view.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
+      if(!confirm("حذف الإعلان نهائياً؟")) return;
+      try{await removeJob(b.dataset.del);toast("تم الحذف");loadJobs();renderMine();}catch(x){toast(fireErr(x))}});
+  }catch(x){ view.innerHTML=`<div class="empty"><b>⚠️</b>${esc(fireErr(x))}</div>`; }
+}
+
+function renderMe(){
+  if(!S.user){ view.innerHTML=`<div style="height:12px"></div>`+gate("مرحباً بك في "+CFG.appName)+appearanceBox()+settingsBox()+FOOT(); bindAppearance(); bindSettings(); return bindGate(); }
+  const u=S.user, name=u.displayName||u.email.split("@")[0];
+  view.innerHTML=`
+    <div class="box"><div class="profile">
+      <div class="avatar">${u.photoURL?`<img src="${esc(u.photoURL)}" alt="">`:esc(name[0]||"م")}</div>
+      <div><b style="font-size:18px">${esc(name)}</b>${orgOf()?`<div class="hint">🏢 ${esc(orgOf())}</div>`:""}<div class="hint" dir="ltr" style="text-align:right">${esc(u.email)}</div>
+      ${S.isAdmin?`<span class="tag feat">مشرف</span>`:""}</div></div></div>
+    <div class="stats">
+      <div class="stat"><b>${S.jobs.filter(j=>j.uid===u.uid).length}</b><small>إعلاناتي</small></div>
+      <div class="stat"><b>${S.favs.size}</b><small>المفضلة</small></div>
+      <div class="stat"><b>${S.jobs.length}</b><small>إجمالي الإعلانات</small></div>
+    </div>
+    <div class="menu">
+      <button id="myads"><span class="mi">📋</span><span class="mt">إعلاناتي</span><span class="mc">${S.jobs.filter(j=>j.uid===u.uid).length} ‹</span></button>
+      <button id="mkpost"><span class="mi">＋</span><span class="mt">نشر إعلان جديد</span><span class="mc">‹</span></button>
+      <button id="edp"><span class="mi">✏️</span><span class="mt">تعديل بياناتي (الاسم، البريد، كلمة المرور)</span><span class="mc">‹</span></button></div>
+    ${appearanceBox()}
+    ${settingsBox()}
+    ${S.isAdmin?`<div class="box"><h4>لوحة المشرف</h4><p>كمشرف يمكنك حذف أي إعلان وتمييزه (⭐) وعرض البلاغات من داخل تفاصيل الإعلان.</p>
+      <button class="btn alt full" id="rep" style="margin-top:8px">عرض البلاغات</button>
+      <button class="btn alt full" id="achats" style="margin-top:8px">🛡 مراقبة المحادثات</button></div>`:""}
+    <div class="menu"><button id="out" class="dng"><span class="mi">🚪</span><span class="mt">تسجيل الخروج</span></button></div>
+    ${FOOT()}`;
+  bindAppearance(); bindSettings();
+  $("#mkpost").onclick=()=>go("post");
+  $("#edp").onclick=()=>accountModal(()=>renderMe());
+  $("#myads").onclick=()=>go("mine");
+  $("#out").onclick=async()=>{await signOut(auth);toast("تم تسجيل الخروج");go("home")};
+  const rp=$("#rep"); if(rp) rp.onclick=showReports;
+  const ac=$("#achats"); if(ac) ac.onclick=()=>adminChats();
+}
+
+function gate(msg){ return `<div class="empty"><b>🔐</b>${esc(msg)}<br><br>
+  <button class="btn" id="g1">تسجيل الدخول</button> <button class="btn alt" id="g2">حساب جديد</button></div>`; }
+function bindGate(){ $("#g1").onclick=()=>authModal("login"); $("#g2").onclick=()=>authModal("signup"); }
+
+/* ============== Share as image ============== */
+const SVG_SHARE='<svg class="svg-share" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg>';
+const SVG_FLAG='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"></path><path d="M5 4h12l-2.5 4L17 12H5"></path></svg>';
+
+function jobText(j){
+  const link=`${location.origin}${location.pathname}?job=${j.id}`, seek=j.kind==="seek";
+  const L=[ seek?`🙋 باحث عن عمل: ${j.title}`:`📢 مطلوب موظف: ${j.title}` ];
+  if(seek){
+    if(j.fullName) L.push(`👤 ${j.fullName}${j.age?` (${j.age} سنة)`:""}`);
+    if(j.education) L.push(`🎓 ${j.education}`);
+    if(j.experience) L.push(`🧰 الخبرة: ${j.experience}`);
+    if(j.skills) L.push(`🛠 المهارات: ${j.skills}`);
+  } else if(j.company) L.push(`🏢 ${j.company}`);
+  L.push(`📍 ${j.state}${j.city?" - "+j.city:""}`);
+  L.push(`💼 ${j.category} • ${j.type}`);
+  if(j.salary) L.push(`💰 ${seek?"الراتب المتوقع: ":""}${j.salary}`);
+  if(j.deadline) L.push(`⏳ آخر موعد: ${j.deadline}`);
+  const d=(j.description||"").trim(); L.push("", `📝 ${d.length>350?d.slice(0,350)+"…":d}`);
+  if(j.requirements) L.push("", `✅ المتطلبات: ${j.requirements.length>200?j.requirements.slice(0,200)+"…":j.requirements}`);
+  if(cvOn(j)) L.push("", "📄 السيرة الذاتية (PDF) متاحة داخل الإعلان");
+  L.push("", `📞 ${j.phone}`, `🔗 ${link}`, "", "عبر تطبيق "+CFG.appName);
+  return L.join("\n");
+}
+
+function wrapLines(ctx,text,maxW,maxLines){
+  const out=[]; 
+  for(const para of String(text||"").split(/\n+/)){
+    let line=""; 
+    for(const w of para.split(/\s+/).filter(Boolean)){
+      const t=line?line+" "+w:w;
+      if(ctx.measureText(t).width<=maxW) line=t; else { if(line) out.push(line); line=w; }
+    }
+    if(line) out.push(line);
+  }
+  if(out.length>maxLines){ out.length=maxLines; let l=out[maxLines-1];
+    while(l.length>1&&ctx.measureText(l+"…").width>maxW) l=l.slice(0,-1); out[maxLines-1]=l+"…"; }
+  return out;
+}
+function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+async function makeJobImage(j){
+  try{ await Promise.all([document.fonts.load("700 40px Cairo"),document.fonts.load("400 40px Cairo"),document.fonts.load("800 40px Cairo")]); }catch{}
+  const W=1080,H=1350,R=W-90,F="Cairo, system-ui, sans-serif";
+  const _cs=getComputedStyle(document.documentElement), B1=(_cs.getPropertyValue("--brand")||"#0b6b4f").trim(), B2=(_cs.getPropertyValue("--brand-2")||"#12a074").trim();
+  const c=document.createElement("canvas"); c.width=W; c.height=H; const x=c.getContext("2d");
+  x.direction="rtl"; x.textAlign="right"; x.textBaseline="alphabetic";
+  // الخلفية
+  x.fillStyle="#eef3f1"; x.fillRect(0,0,W,H);
+  // الترويسة
+  const g=x.createLinearGradient(0,0,W,300); g.addColorStop(0,B1); g.addColorStop(1,B2);
+  x.fillStyle=g; x.fillRect(0,0,W,300);
+  x.fillStyle="rgba(255,255,255,.08)"; x.beginPath(); x.arc(110,60,190,0,7); x.fill(); x.beginPath(); x.arc(980,300,140,0,7); x.fill();
+  // الشعار
+  x.fillStyle="#fff"; rr(x,R-84,56,84,84,24); x.fill();
+  x.fillStyle=B1; rr(x,R-64,86,44,32,6); x.fill(); x.fillRect(R-50,76,16,12);
+  x.fillStyle="#fff"; x.fillRect(R-64,100,44,4);
+  x.fillStyle="#fff"; x.font=`800 58px ${F}`; x.fillText(CFG.appName,R-108,112);
+  x.font=`400 30px ${F}`; x.fillStyle="rgba(255,255,255,.85)"; x.fillText("منصة التوظيف المجانية في كل ولايات السودان",R,190);
+  // البطاقة
+  x.save(); x.shadowColor="rgba(11,60,45,.18)"; x.shadowBlur=40; x.shadowOffsetY=14; x.fillStyle="#fff"; rr(x,45,250,W-90,880,44); x.fill(); x.restore();
+  let y=330;
+  // شارة النوع
+  const seek=j.kind==="seek", tag=seek?"أبحث عن عمل":"مطلوب موظف";
+  x.font=`700 32px ${F}`; const tw=x.measureText(tag).width+56;
+  x.fillStyle=seek?"#fdebc8":"#dff3ea"; rr(x,R-tw,y-44,tw,64,32); x.fill();
+  x.fillStyle=seek?"#a8640a":B1; x.fillText(tag,R-28,y);
+  if(j.featured){ x.fillStyle="#f5a524"; const fw=190; rr(x,R-tw-fw-16,y-44,fw,64,32); x.fill(); x.fillStyle="#3a2500"; x.fillText("⭐ مميز",R-tw-16-28,y); }
+  y+=84;
+  // العنوان
+  x.fillStyle="#14231d"; x.font=`800 62px ${F}`;
+  for(const l of wrapLines(x,j.title,R-90,3)){ x.fillText(l,R,y); y+=86; }
+  y+=6;
+  // الصفوف
+  const rows=[];
+  if(seek){
+    if(j.fullName||j.company) rows.push(["الاسم",j.fullName||j.company]);
+    rows.push(["الموقع",`${j.state}${j.city?" - "+j.city:""}`]);
+    if(j.education) rows.push(["المؤهل",j.education]);
+    if(j.experience) rows.push(["الخبرة",j.experience]);
+    if(j.skills) rows.push(["المهارات",j.skills]);
+    rows.push(["التخصص",`${j.category} • ${j.type}`]);
+    if(j.salary) rows.push(["الراتب المتوقع",j.salary]);
+  } else {
+    if(j.company) rows.push(["الجهة",j.company]);
+    rows.push(["الموقع",`${j.state}${j.city?" - "+j.city:""}`]);
+    rows.push(["التخصص",`${j.category} • ${j.type}`]);
+    if(j.salary) rows.push(["الراتب",j.salary]);
+    if(j.deadline) rows.push(["آخر موعد",j.deadline]);
+  }
+  for(const [k,v] of rows){
+    x.font=`700 34px ${F}`; x.fillStyle=B1; x.fillText(k,R,y);
+    const kw=x.measureText(k).width;
+    x.font=`400 34px ${F}`; x.fillStyle="#3b4a44";
+    const val=wrapLines(x,v,R-kw-120,1)[0]; x.fillText(val,R-kw-26,y); y+=58;
+  }
+  y+=16;
+  x.strokeStyle="#e3ebe8"; x.lineWidth=3; x.beginPath(); x.moveTo(90,y-18); x.lineTo(R,y-18); x.stroke();
+  // الوصف
+  x.font=`700 34px ${F}`; x.fillStyle="#14231d"; x.fillText(seek?"نبذة":"التفاصيل",R,y+22); y+=72;
+  x.font=`400 33px ${F}`; x.fillStyle="#4a5a53";
+  const room=Math.max(2,Math.floor((1090-y)/52));
+  for(const l of wrapLines(x,j.description,R-90,Math.min(7,room))){ x.fillText(l,R,y); y+=52; }
+  // شريط التواصل
+  const bg=x.createLinearGradient(0,0,W,0); bg.addColorStop(0,B1); bg.addColorStop(1,B2);
+  x.fillStyle=bg; rr(x,45,1150,W-90,130,40); x.fill();
+  x.fillStyle="rgba(255,255,255,.85)"; x.font=`400 28px ${F}`; x.fillText("للتواصل والتقديم",R-30,1200);
+  x.fillStyle="#fff"; x.font=`800 54px ${F}`; x.textAlign="right"; x.fillText(String(j.phone||""),R-30,1262);
+  x.textAlign="left"; x.font=`400 26px ${F}`; x.fillStyle="rgba(255,255,255,.9)"; x.fillText(CFG.appName,90,1262);
+  x.textAlign="right";
+  const blob=await new Promise(r=>c.toBlob(r,"image/png"));
+  return blob;
+}
+
+let _shareUrl=null;
+async function shareJob(id){
+  const j=S.jobs.find(x=>x.id===id); if(!j) return;
+  openModal(`<div class="sheet-head"><h2>مشاركة الإعلان</h2><button class="x" onclick="closeModal()">✕</button></div>
+    <div class="empty" style="padding:40px 0">⏳ جارٍ تصميم الصورة...</div>`);
+  let blob; try{ blob=await makeJobImage(j); }catch(e){ console.error(e); closeModal(); return toast("تعذّر تصميم الصورة"); }
+  if(_shareUrl) URL.revokeObjectURL(_shareUrl); _shareUrl=URL.createObjectURL(blob);
+  const text=jobText(j), file=new File([blob],"wazaef-sudan.png",{type:"image/png"});
+  openModal(`<div class="sheet-head"><h2>مشاركة الإعلان</h2><button class="x" onclick="closeModal()">✕</button></div>
+    <img src="${_shareUrl}" alt="صورة الإعلان" style="width:100%;border-radius:16px;box-shadow:var(--shadow);display:block">
+    <p class="hint" style="text-align:center">اضغط مطولاً على الصورة لحفظها إن لم تعمل الأزرار</p>
+    <div class="actions">
+      <button class="btn" id="s1">${SVG_SHARE}مشاركة الصورة والنص</button>
+      <button class="btn wa" id="s2">واتساب (نص)</button>
+      <button class="btn alt" id="s3">⬇ تنزيل الصورة</button>
+      <button class="btn ghost" id="s4">نسخ النص</button>
+    </div>`,
+  sh=>{
+    $("#s1",sh).onclick=async()=>{
+      try{
+        if(navigator.canShare&&navigator.canShare({files:[file]})) await navigator.share({files:[file],title:j.title,text});
+        else if(navigator.share) await navigator.share({title:j.title,text});
+        else { await navigator.clipboard.writeText(text); toast("المشاركة غير مدعومة هنا — تم نسخ النص"); }
+      }catch(e){ if(e&&e.name!=="AbortError") toast("تعذّرت المشاركة، جرّب الأزرار الأخرى"); }
+    };
+    $("#s2",sh).onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank","noopener");
+    $("#s3",sh).onclick=()=>{ const a=document.createElement("a"); a.href=_shareUrl; a.download=`وظيفة-${j.id}.png`; document.body.appendChild(a); a.click(); a.remove(); toast("جارٍ التنزيل"); };
+    $("#s4",sh).onclick=async()=>{ try{await navigator.clipboard.writeText(text); toast("تم نسخ النص ✅");}catch{ prompt("انسخ النص",text);} };
+  });
+}
+window.shareJob=shareJob;
+
+/* ============== Job details ============== */
+async function openJob(id){
+  const j=S.jobs.find(x=>x.id===id); if(!j) return;
+  _openJobId=id;
+  // عدّاد المشاهدات: مرة واحدة لكل جهاز
+  try{ const k="v_"+id; if(!localStorage.getItem(k)){ localStorage.setItem(k,1); j.views=(j.views||0)+1;
+    updateDoc(doc(db,"jobs",id),{views:increment(1)}).catch(()=>{}); } }catch{}
+  const ph=cleanPhone(j.phone), wa=cleanPhone(j.whatsapp||j.phone).replace("+","");
+  const canManage=S.user&&(S.user.uid===j.uid||S.isAdmin);
+  const link=`${location.origin}${location.pathname}?job=${id}`;
+  openModal(`
+    <div class="sheet-head"><h2>تفاصيل الإعلان</h2><button class="x" onclick="closeModal()">✕</button></div>
+    <div class="box">
+      <div class="tags" style="margin:0 0 8px"><span class="tag ${j.kind==="seek"?"seek":""}">${j.kind==="seek"?"أبحث عن عمل":"مطلوب موظف"}</span>
+        ${j.featured?`<span class="tag feat">⭐ مميز</span>`:""}</div>
+      <h3 style="margin:0 0 8px;font-size:20px;line-height:1.5">${esc(j.title)}</h3>
+      ${pubBadge(j,true)}
+      <div class="row">${j.kind==="seek"?`<span>👤 ${esc(j.fullName||j.company||"")}</span>`:(j.company?`<span>🏢 ${esc(j.company)}</span>`:"")}<span>📍 ${esc(j.state)}${j.city?` - ${esc(j.city)}`:""}</span>
+        <span>🕒 ${ago(j.createdAt)}</span><span>👁 <b class="vw" data-views="${j.id}">${j.views||0}</b></span></div>
+    </div>
+    <div class="box"><h4>${j.kind==="seek"?"بيانات الطلب":"بيانات الوظيفة"}</h4><div class="kv">
+      ${j.salary?`<div class="kr"><span class="k">${j.kind==="seek"?"الراتب المتوقع":"الراتب الشهري"}</span><b>${esc(j.salary)}</b></div>`:""}
+      <div class="kr"><span class="k">${j.kind==="seek"?"نوع الدوام المفضل":"نوع الدوام"}</span><b>${esc(j.type)}</b></div>
+      <div class="kr"><span class="k">التخصص</span><b>${esc(j.category)}</b></div>
+      <div class="kr"><span class="k">الولاية</span><b>${esc(j.state)}</b></div>
+      ${j.city?`<div class="kr"><span class="k">المدينة / المنطقة</span><b>${esc(j.city)}</b></div>`:""}
+      ${j.kind!=="seek"&&j.company?`<div class="kr"><span class="k">الشركة / الجهة</span><b>${esc(j.company)}</b></div>`:""}
+      ${j.deadline?`<div class="kr"><span class="k">آخر موعد للتقديم</span><b>${esc(j.deadline)}</b></div>`:""}
+    </div></div>
+    ${(j.imgIds&&j.imgIds.length)?`<div class="box" id="galBox"><h4>📷 الصور (${j.imgIds.length})</h4><div class="gal${j.imgIds.length===1?" one":""}">${j.imgIds.map(()=>`<div class="gi sk"></div>`).join("")}</div></div>`:""}
+    ${mapHref(j)?`<div class="box"><h4>📍 موقع العمل</h4><p style="margin:0 0 10px">${esc(j.state)}${j.city?` - ${esc(j.city)}`:""}</p><a class="btn alt full" href="${esc(mapHref(j))}" target="_blank" rel="noopener" style="text-align:center">🗺️ فتح الموقع في الخرائط</a></div>`:""}
+    ${j.kind==="seek"?`<div class="box"><h4>بيانات الباحث عن عمل</h4><div class="grid2">
+      ${j.fullName?`<div><small class="hint">الاسم</small><br><b>${esc(j.fullName)}</b></div>`:""}
+      ${j.age?`<div><small class="hint">العمر</small><br><b>${esc(j.age)} سنة</b></div>`:""}
+      ${j.gender?`<div><small class="hint">الجنس</small><br><b>${esc(j.gender)}</b></div>`:""}
+      ${j.education?`<div><small class="hint">المؤهل</small><br><b>${esc(j.education)}</b></div>`:""}
+      ${j.experience?`<div><small class="hint">الخبرة</small><br><b>${esc(j.experience)}</b></div>`:""}</div>
+      ${j.skills?`<p style="margin-top:10px"><b>المهارات:</b> ${esc(j.skills)}</p>`:""}</div>`:""}
+    <div class="box"><h4>${j.kind==="seek"?"نبذة":"التفاصيل"}</h4><p>${esc(j.description)}</p></div>
+    ${(j.cvUrl||j.cvId)?`<button class="btn full" id="cvOpen" style="margin-bottom:12px">📄 ${(canManage||cvPub(j))?"عرض السيرة الذاتية (PDF)":"طلب عرض السيرة الذاتية (PDF)"}</button>`:""}
+    ${j.requirements?`<div class="box"><h4>المتطلبات</h4><p>${esc(j.requirements)}</p></div>`:""}
+    <div class="actions">
+      ${S.user&&S.user.uid===j.uid?"":`<button class="btn" id="cm" style="grid-column:1/-1">💬 ${j.kind==="seek"?"مراسلة الباحث عن عمل":"مراسلة صاحب الإعلان"}</button>`}
+      ${ph?`<a class="btn" href="tel:${ph}" style="text-align:center">📞 اتصال</a>`:""}
+      ${wa?`<a class="btn wa" target="_blank" rel="noopener" style="text-align:center"
+        href="https://wa.me/${wa}?text=${encodeURIComponent(`السلام عليكم، بخصوص إعلان "${j.title}" على ${CFG.appName}`)}">واتساب</a>`:""}
+      ${j.email?`<a class="btn alt" href="mailto:${esc(j.email)}?subject=${encodeURIComponent(j.title)}" style="text-align:center">✉️ بريد</a>`:""}
+      <button class="btn alt" id="sh">${SVG_SHARE}مشاركة</button>
+      <button class="btn ghost" id="fv" data-id="${id}">${fvHtml(id,S.favs.has(id),Math.max(0,j.favCount||0))}</button>
+      <button class="btn ghost" id="rp">🚩 إبلاغ</button>
+    </div>
+    ${canManage?`<div class="box" style="margin-top:12px"><h4>إدارة</h4><div class="actions" style="grid-template-columns:repeat(3,1fr)">
+      <button class="btn alt" id="ed">تعديل</button>
+      ${S.isAdmin?`<button class="btn ghost" id="ft">${j.featured?"إلغاء التمييز":"⭐ تمييز"}</button>`:`<span></span>`}
+      <button class="btn danger" id="dl">حذف</button></div></div>`:""}
+    <p class="hint" style="text-align:center;margin-top:12px">${esc(CFG.warnText)}</p>`,
+  sh=>{
+    if(j.imgIds&&j.imgIds.length){ const g=$("#galBox .gal",sh);
+      Promise.all(j.imgIds.map(getImg)).then(bs=>{ if(!g||!g.isConnected) return;
+        const ok=j.imgIds.filter((_,i)=>bs[i]);
+        if(!ok.length){ $("#galBox",sh).remove(); return; }
+        g.innerHTML=ok.map((iid,i)=>`<img src="${imgSrc(IMGC.get(iid))}" alt="صورة ${i+1}" data-i="${i}" loading="lazy">`).join("");
+        g.classList.toggle("one",ok.length===1);
+        g.onclick=e=>{ const im=e.target.closest("img[data-i]"); if(im) lightbox(ok,+im.dataset.i); }; }); }
+    $("#sh",sh).onclick=()=>shareJob(id);
+    const cm=$("#cm",sh); if(cm) cm.onclick=()=>startChat(j);
+    const co=$("#cvOpen",sh); if(co) co.onclick=()=>requestCv(j,canManage||cvPub(j));
+    $("#fv",sh).onclick=()=>toggleFav(id,$("#fv",sh));
+    $("#rp",sh).onclick=()=>reportForm(id);
+    const ed=$("#ed",sh); if(ed) ed.onclick=()=>postForm(j);
+    const ft=$("#ft",sh); if(ft) ft.onclick=async()=>{await updateDoc(doc(db,"jobs",id),{featured:!j.featured});toast("تم");closeModal();loadJobs()};
+    const dl=$("#dl",sh); if(dl) dl.onclick=async()=>{ if(!confirm("حذف الإعلان نهائياً؟")) return;
+      try{await removeJob(id);toast("تم الحذف");closeModal();loadJobs();}catch(x){toast(fireErr(x))}};
+  });
+}
+
+function reportForm(id){
+  if(!requireAuth()) return;
+  openModal(`<div class="sheet-head"><h2>إبلاغ عن الإعلان</h2><button class="x" onclick="closeModal()">✕</button></div>
+    <form id="rf"><label>سبب البلاغ</label>
+    <select name="reason" required>${opts(CFG.reasons)}</select>
+    <label>تفاصيل (اختياري)</label><textarea name="note" maxlength="400" style="min-height:80px"></textarea>
+    <button class="btn full" style="margin-top:12px">إرسال البلاغ</button></form>`,
+  sh=>{ $("#rf",sh).onsubmit=async e=>{ e.preventDefault(); const f=new FormData(e.target);
+    const jb=S.jobs.find(x=>x.id===id)||{};
+    try{ await setDoc(doc(db,"reports",`${S.user.uid}_${id}`),{jobId:id,jobTitle:jb.title||"",jobOwner:jb.uid||"",uid:S.user.uid,reason:f.get("reason"),note:f.get("note")||"",createdAt:serverTimestamp()});
+      closeModal(); toast("تم إرسال البلاغ للإدارة ✅"); }
+    catch(x){ toast(x.code==="permission-denied"?"سبق أن أبلغت عن هذا الإعلان":fireErr(x)); } }; });
+}
+
+async function showReports(){
+  try{
+    const snap=await getDocs(query(collection(db,"reports"),orderBy("createdAt","desc"),limit(50)));
+    openModal(`<div class="sheet-head"><h2>البلاغات (${snap.size})</h2><button class="x" onclick="closeModal()">✕</button></div>
+      ${snap.size?snap.docs.map(d=>{const r=d.data(),j=S.jobs.find(x=>x.id===r.jobId);return `<div class="box">
+        <b>${esc(r.reason)}</b><p>${esc(r.note||"—")}</p>
+        <div class="row"><span>${j?esc(j.title):"إعلان محذوف/مغلق"}</span><span>${ago(r.createdAt)}</span></div>
+        <div class="actions">${j?`<button class="btn alt" data-o="${j.id}">فتح الإعلان</button>`:""}
+        <button class="btn alt" data-c="${esc(r.jobId)}">🛡 محادثات الإعلان</button>
+        <button class="btn ghost" data-r="${d.id}">حذف البلاغ</button></div></div>`}).join(""):`<div class="empty">لا توجد بلاغات</div>`}`,
+    sh=>{ sh.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{closeModal();openJob(b.dataset.o)});
+      sh.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>adminChats(b.dataset.c));
+      sh.querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{await deleteDoc(doc(db,"reports",b.dataset.r));showReports()}); });
+  }catch(x){ toast(fireErr(x)); }
+}
+
+/* ============== Post / edit form ============== */
+const CV_FS_MAX=600*1024;   // حد الحفظ البديل داخل Firestore
+/* ===== رفع PDF إلى GitHub (الإعدادات تُدار من لوحة الإدارة > الإعدادات) ===== */
+let _gh=null;
+async function ghConfig(){
+  if(_gh) return _gh;
+  try{ const d=await getDoc(doc(db,"settings","github")); const c=d.exists()?d.data():null;
+    if(c&&c.enabled&&c.token&&c.owner&&c.repo) _gh=c; }catch(e){ console.warn("settings",e); }
+  return _gh;
+}
+const ghPath=p=>p.split("/").map(encodeURIComponent).join("/");
+const rndId=()=>{ const a=new Uint8Array(12); crypto.getRandomValues(a); return [...a].map(b=>b.toString(16).padStart(2,"0")).join(""); };
+const fileB64=f=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(",")[1]); r.onerror=()=>rej(r.error); r.readAsDataURL(f); });
+
+async function uploadCvGithub(file,cfg,onProgress){
+  const content=await fileB64(file);
+  const folder=String(cfg.folder||"wazaef-sudan/cvs").replace(/^\/+|\/+$/g,"");
+  const path=`${folder}/cv-${rndId()}.pdf`, branch=cfg.branch||"main";
+  const url=`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${ghPath(path)}`;
+  const res=await new Promise((resolve,reject)=>{
+    const x=new XMLHttpRequest(); x.open("PUT",url); x.timeout=90000;
+    x.setRequestHeader("Authorization","Bearer "+cfg.token);
+    x.setRequestHeader("Accept","application/vnd.github+json");
+    x.setRequestHeader("Content-Type","application/json");
+    x.upload.onprogress=e=>{ if(e.lengthComputable&&onProgress) onProgress(e.loaded/e.total); };
+    x.onload=()=>{ let j={}; try{ j=JSON.parse(x.responseText); }catch{}
+      (x.status>=200&&x.status<300)?resolve(j):reject({message:`تعذّر الرفع (${x.status})`}); };
+    x.onerror=()=>reject({message:"تعذّر الاتصال بالخادم"});
+    x.ontimeout=()=>reject({message:"انتهت مهلة الرفع"});
+    x.send(JSON.stringify({message:`Add CV ${path}`,content,branch}));
+  });
+  const base=String(cfg.pagesBase||`https://${cfg.owner}.github.io/${cfg.repo}/`).replace(/\/?$/,"/");
+  return {cvUrl:base+path,cvName:file.name.slice(0,80),cvPath:path,cvId:"",cvHost:"github",cvSha:(res.content&&res.content.sha)||""};
+}
+async function ghDelete(j){
+  const cfg=await ghConfig(); if(!cfg||!j.cvPath) return;
+  const api=`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${ghPath(j.cvPath)}`, br=cfg.branch||"main";
+  const h={Authorization:"Bearer "+cfg.token,Accept:"application/vnd.github+json","Content-Type":"application/json"};
+  let sha=j.cvSha;
+  if(!sha){ const r=await fetch(`${api}?ref=${encodeURIComponent(br)}`,{headers:h}); if(!r.ok) return; sha=(await r.json()).sha; }
+  await fetch(api,{method:"DELETE",headers:h,body:JSON.stringify({message:`Remove CV ${j.cvPath}`,sha,branch:br})});
+}
+async function uploadCvStorage(file,onProgress){
+  if(!storage) throw {code:"storage/unavailable",message:"خدمة الرفع غير متاحة"};
+  const path=`cvs/${S.user.uid}/${Date.now()}.pdf`, r=sRef(storage,path);
+  const task=uploadBytesResumable(r,file,{contentType:"application/pdf"});
+  await new Promise((res,rej)=>{
+    let last=Date.now();
+    const iv=setInterval(()=>{ if(Date.now()-last>15000){ clearInterval(iv); try{task.cancel()}catch{} rej({code:"storage/stalled"}); } },1500);
+    task.on("state_changed",st=>{ last=Date.now(); onProgress&&onProgress(st.bytesTransferred/st.totalBytes); },
+      e=>{clearInterval(iv);rej(e)}, ()=>{clearInterval(iv);res()});
+  });
+  return {cvUrl:await getDownloadURL(r),cvName:file.name.slice(0,80),cvPath:path,cvId:""};
+}
+async function saveCvFirestore(file){
+  const buf=new Uint8Array(await file.arrayBuffer()); let bin="";
+  for(let i=0;i<buf.length;i+=8192) bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
+  const r=await addDoc(collection(db,"cvfiles"),{uid:S.user.uid,name:file.name.slice(0,80),size:file.size,data:btoa(bin),createdAt:serverTimestamp()});
+  return {cvUrl:"",cvName:file.name.slice(0,80),cvPath:"",cvId:r.id};
+}
+async function uploadCv(file,onProgress){
+  const cfg=await ghConfig();
+  if(cfg){
+    try{ return await uploadCvGithub(file,cfg,onProgress); }
+    catch(e){ console.warn("GitHub upload failed:",e);
+      if(file.size<=CV_FS_MAX) return await saveCvFirestore(file);
+      throw {message:"فشل رفع الملف، حاول لاحقاً أو تواصل مع الإدارة."}; }
+  }
+  try{ return await uploadCvStorage(file,onProgress); }
+  catch(e){ console.warn("Storage upload failed:",e);
+    if(file.size<=CV_FS_MAX) return await saveCvFirestore(file);
+    throw {message:"تعذّر رفع الملف حالياً، تواصل مع الإدارة أو اختر ملفاً أصغر."};
+  }
+}
+const delCv=j=>{ if(!j) return;
+  if(j.cvHost==="github") ghDelete(j).catch(()=>{});
+  else if(j.cvPath&&storage) deleteObject(sRef(storage,j.cvPath)).catch(()=>{});
+  if(j.cvId) deleteDoc(doc(db,"cvfiles",j.cvId)).catch(()=>{}); };
+/* ===== عارض PDF داخل التطبيق (PDF.js) ===== */
+const PDFJS_BASE="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+let _pdfLib=null;
+const loadScript=src=>new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src;
+  s.onload=res; s.onerror=()=>rej(new Error("تعذّر تحميل عارض PDF")); document.head.appendChild(s); });
+async function getPdfJs(){
+  if(_pdfLib) return _pdfLib;
+  await loadScript(PDFJS_BASE+"pdf.min.js");
+  const lib=window.pdfjsLib;
+  try{ // الـ worker عبر Blob لتجاوز قيود الدومين المختلف
+    const code=await (await fetch(PDFJS_BASE+"pdf.worker.min.js")).text();
+    lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+  }catch{ lib.GlobalWorkerOptions.workerSrc=PDFJS_BASE+"pdf.worker.min.js"; }
+  return _pdfLib=lib;
+}
+async function openPdf({url,id,name,path,host}){
+  name=name||"cv.pdf";
+  const ov=document.createElement("div"); ov.className="pdfv";
+  ov.innerHTML=`<div class="pdfv-bar">
+      <button class="x" id="pvX" aria-label="إغلاق">✕</button>
+      <b class="pdfv-t">${esc(name)}</b>
+      <div class="pdfv-tools"><button class="x" id="pvM" aria-label="تصغير">−</button><button class="x" id="pvP" aria-label="تكبير">+</button><button class="x" id="pvD" aria-label="تنزيل">⬇</button></div>
+    </div>
+    <div class="pdfv-body" id="pvB"><div class="empty">⏳ جارٍ تحميل الملف...</div></div>`;
+  document.body.appendChild(ov); document.body.style.overflow="hidden";
+  const body=$("#pvB",ov);
+  let blobUrl=null, pdf=null, zoom=1, token=0;
+  const cleanup=()=>{ token++; try{pdf&&pdf.destroy()}catch{} if(blobUrl) URL.revokeObjectURL(blobUrl);
+    ov.remove(); document.body.style.overflow=(modalRoot.innerHTML||LAYERS.length)?"hidden":""; };
+  const PL=pushLayer(cleanup), close=()=>PL.close();
+  $("#pvX",ov).onclick=close;
+  $("#pvD",ov).onclick=()=>{
+    if(blobUrl){ const a=document.createElement("a"); a.href=blobUrl; a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
+    else if(url) window.open(url,"_blank","noopener"); };
+  const draw=async()=>{
+    if(!pdf) return; const my=++token; body.innerHTML="";
+    const w=Math.max(200,body.clientWidth-16), dpr=Math.min(window.devicePixelRatio||1,2.5);
+    for(let n=1;n<=pdf.numPages;n++){
+      if(my!==token) return;
+      const page=await pdf.getPage(n), v0=page.getViewport({scale:1}), sc=(w/v0.width)*zoom, vp=page.getViewport({scale:sc*dpr});
+      const c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height;
+      c.style.width=(vp.width/dpr)+"px"; c.style.height=(vp.height/dpr)+"px"; body.appendChild(c);
+      await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+    }
+  };
+  $("#pvP",ov).onclick=()=>{ zoom=Math.min(3,zoom+.25); draw(); };
+  $("#pvM",ov).onclick=()=>{ zoom=Math.max(.5,zoom-.25); draw(); };
+  try{
+    let data;
+    if(id){
+      const d=await getDoc(doc(db,"cvfiles",id)); if(!d.exists()) throw new Error("الملف غير موجود");
+      const bin=atob(d.data().data); data=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) data[i]=bin.charCodeAt(i);
+    } else {
+      data=await fetchPdfBytes(url,path,host);
+    }
+    if(String.fromCharCode(...data.slice(0,4))!=="%PDF") throw new Error("الملف ليس PDF صالحاً");
+    blobUrl=URL.createObjectURL(new Blob([data],{type:"application/pdf"}));
+    const lib=await getPdfJs();
+    pdf=await lib.getDocument({data:data.slice()}).promise;
+    await draw();
+  }catch(e){
+    console.warn("PDF viewer:",e);
+    body.innerHTML=`<div class="empty"><b>⚠️</b>تعذّر فتح الملف<br><small dir="ltr">${esc(e.message||String(e))}</small><br><br>
+      <button class="btn" id="pvR">إعادة المحاولة</button></div>`;
+    $("#pvR",ov).onclick=()=>{ close(); openPdf({url,id,name,path,host}); };
+  }
+}
+async function fetchPdfBytes(url,path,host){
+  let err;
+  if(url){
+    try{ const r=await fetch(url,{cache:"no-store"}); if(r.ok) return new Uint8Array(await r.arrayBuffer()); err=new Error("HTTP "+r.status+" (الملف غير جاهز بعد، حاول بعد دقيقة)"); }
+    catch(e){ err=e; }
+  }
+  if(host==="github"&&path){ // بديل فوري: القراءة عبر GitHub API بدون انتظار Pages
+    const cfg=await ghConfig();
+    if(cfg){
+      const r=await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${ghPath(path)}?ref=${encodeURIComponent(cfg.branch||"main")}`,
+        {headers:{Authorization:"Bearer "+cfg.token,Accept:"application/vnd.github.raw+json"}});
+      if(r.ok) return new Uint8Array(await r.arrayBuffer());
+      throw new Error("تعذّر فتح الملف "+r.status);
+    }
+  }
+  throw err||new Error("لا يوجد رابط للملف");
+}
+
+function nameModal(done){
+  openModal(`<div class="sheet-head"><h2>${S.user.displayName?"تعديل بياناتي":"ما اسمك؟"}</h2><button class="x" onclick="closeModal()">✕</button></div>
+    <p class="hint">سيظهر اسمك واسم مؤسستك مع إعلاناتك بشكل مميز ليعرفك الناس.</p>
+    <form id="nf"><label>الاسم الكامل *</label><input name="n" required minlength="2" maxlength="50" autocomplete="name" placeholder="مثال: أحمد محمد" value="${esc(S.user.displayName||"")}">
+    <label>اسم المؤسسة أو الشركة <span class="hint">(اختياري)</span></label><input name="o" maxlength="60" autocomplete="organization" placeholder="مثال: شركة النيل للتجارة" value="${esc(orgOf())}">
+    <div class="err" id="nerr"></div><button class="btn full" type="submit">حفظ ومتابعة</button></form>`,
+  sh=>{ $("#nf",sh).onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target), v=fd.get("n").trim(), o=String(fd.get("o")||"").trim();
+    if(v.length<2) return $("#nerr",sh).textContent="اكتب اسمك";
+    try{ await saveProfile(v,o); closeModal(); toast("تم الحفظ ✅"); done&&done(); }catch(x){ $("#nerr",sh).textContent=fireErr(x); } }; });
+}
+async function reauth(pass){
+  if(!pass) throw {code:"auth/missing-password"};
+  await reauthenticateWithCredential(S.user,EmailAuthProvider.credential(S.user.email,pass));
+}
+function accountModal(done){
+  const u=S.user;
+  openModal(`<div class="sheet-head"><h2>تعديل بياناتي</h2><button class="x" onclick="closeModal()">✕</button></div>
+    <form id="nf" class="sec"><h4>👤 البيانات الشخصية</h4>
+      <p class="hint" style="margin:0 0 4px">يظهر اسمك واسم مؤسستك مع إعلاناتك.</p>
+      <label>الاسم الكامل *</label><input name="n" required minlength="2" maxlength="50" autocomplete="name" value="${esc(u.displayName||"")}">
+      <label>اسم المؤسسة أو الشركة <span class="hint">(اختياري)</span></label><input name="o" maxlength="60" autocomplete="organization" value="${esc(orgOf())}">
+      <div class="err" id="nerr"></div><button class="btn full" type="submit">حفظ البيانات</button></form>
+    <form id="ef" class="sec"><h4>✉️ البريد الإلكتروني</h4>
+      <div class="hint" dir="ltr" style="text-align:right;margin:0 0 4px">${esc(u.email)}</div>
+      <label>البريد الجديد</label><input name="e" type="email" required dir="ltr" autocomplete="email">
+      <label>كلمة المرور الحالية (للتأكيد)</label><input name="p" type="password" required dir="ltr" autocomplete="current-password">
+      <div class="err" id="eerr"></div><button class="btn full" type="submit">تغيير البريد</button></form>
+    <form id="pf2" class="sec"><h4>🔑 كلمة المرور</h4>
+      <label>كلمة المرور الحالية</label><input name="p" type="password" required dir="ltr" autocomplete="current-password">
+      <label>كلمة المرور الجديدة</label><input name="n1" type="password" required minlength="6" dir="ltr" autocomplete="new-password">
+      <label>تأكيد كلمة المرور الجديدة</label><input name="n2" type="password" required minlength="6" dir="ltr" autocomplete="new-password">
+      <div class="err" id="perr2"></div><button class="btn full" type="submit">تغيير كلمة المرور</button>
+      <button type="button" class="lnk" id="fgt">نسيت كلمة المرور؟ أرسل رابط إعادة التعيين لبريدي</button></form>
+    <div class="sec" style="border-color:rgba(214,69,69,.4)"><h4 style="color:var(--danger)">⚠️ حذف الحساب</h4>
+      <p class="hint" style="margin:0">يحذف حسابك وجميع إعلاناتك نهائياً ولا يمكن التراجع.</p>
+      <label>كلمة المرور الحالية</label><input id="dp" type="password" dir="ltr" autocomplete="current-password">
+      <div class="err" id="derr"></div><button type="button" class="btn danger full" id="delAcc">حذف حسابي نهائياً</button></div>`,
+  sh=>{
+    $("#nf",sh).onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target), v=fd.get("n").trim(), o=String(fd.get("o")||"").trim(), er=$("#nerr",sh);
+      if(v.length<2) return er.textContent="اكتب اسمك";
+      try{ await saveProfile(v,o); toast("تم حفظ البيانات ✅"); done&&done(); }catch(x){ er.textContent=fireErr(x); } };
+    $("#ef",sh).onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target), ne=fd.get("e").trim(), er=$("#eerr",sh), b=$("button",e.target);
+      er.textContent=""; if(ne.toLowerCase()===u.email.toLowerCase()) return er.textContent="هذا هو بريدك الحالي";
+      b.disabled=true;
+      try{ await reauth(fd.get("p"));
+        try{ await updateEmail(S.user,ne); toast("تم تغيير البريد ✅"); done&&done(); closeModal(); }
+        catch(x){ if(x.code==="auth/operation-not-allowed"){ await verifyBeforeUpdateEmail(S.user,ne); toast("أُرسل رابط تأكيد للبريد الجديد، افتحه لإتمام التغيير ✉️"); closeModal(); } else throw x; }
+      }catch(x){ er.textContent=fireErr(x); } b.disabled=false; };
+    $("#pf2",sh).onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target), er=$("#perr2",sh), b=$("button[type=submit]",e.target);
+      er.textContent=""; if(fd.get("n1")!==fd.get("n2")) return er.textContent="كلمتا المرور غير متطابقتين";
+      if(fd.get("n1")===fd.get("p")) return er.textContent="الكلمة الجديدة مطابقة للحالية";
+      b.disabled=true;
+      try{ await reauth(fd.get("p")); await updatePassword(S.user,fd.get("n1")); e.target.reset(); toast("تم تغيير كلمة المرور ✅"); }
+      catch(x){ er.textContent=fireErr(x); } b.disabled=false; };
+    $("#fgt",sh).onclick=async()=>{ try{ await sendPasswordResetEmail(auth,u.email); toast("تم إرسال الرابط لبريدك ✉️"); }catch(x){ toast(fireErr(x)); } };
+    $("#delAcc",sh).onclick=async()=>{ const er=$("#derr",sh); er.textContent="";
+      if(!confirm("حذف حسابك وجميع إعلاناتك نهائياً؟ لا يمكن التراجع.")) return;
+      const b=$("#delAcc",sh); b.disabled=true;
+      try{ await reauth($("#dp",sh).value);
+        const mine=await getDocs(query(collection(db,"jobs"),where("uid","==",S.user.uid)));
+        for(const d of mine.docs){ try{ await removeJob(d.id); }catch(e2){ console.warn(e2); } }
+        try{ await deleteDoc(doc(db,"users",S.user.uid)); }catch{}
+        await deleteUser(S.user); closeModal(); toast("تم حذف حسابك"); go("home");
+      }catch(x){ er.textContent=fireErr(x); b.disabled=false; } };
+  });
+}
+function postForm(job){
+  if(!requireAuth()) return;
+  if(CFG.postingOn===false&&!S.isAdmin&&!job?.id) return toast("النشر متوقف مؤقتاً من الإدارة");
+  if(!job?.id && !(S.user.displayName||"").trim()) return nameModal(()=>postForm(job));
+  const e=!!job?.id; job=job||{kind:"hire"}; let kind=job.kind||"hire";
+  let cvFile=null, keepCv=!!(job.cvUrl||job.cvId);
+  const html=`
+    <div class="sheet-head"><h2>${e?"تعديل الإعلان":"نشر إعلان جديد"}</h2>${e?`<button class="x" onclick="closeModal()">✕</button>`:""}</div>
+    <form id="pf">
+      <div class="seg" id="seg"><button type="button" data-k="hire">🏢 مطلوب موظف</button><button type="button" data-k="seek">🙋 أبحث عن عمل</button></div>
+
+      <label id="lt">عنوان الإعلان *</label>
+      <input name="title" required maxlength="90" value="${esc(job.title||"")}" placeholder="مثال: مطلوب محاسب بخبرة سنتين">
+
+      <div id="hireBox"><label>اسم الشركة / الجهة</label><input name="company" maxlength="70" value="${esc(e?(job.kind==="seek"?"":(job.company||"")):(job.company||orgOf()))}"></div>
+      <label class="shw"><input type="checkbox" name="showName" ${job.showName===false?"":"checked"}><span><b>إظهار اسمي مع الإعلان</b><small class="hint"> — اسم الشركة أو المؤسسة يظهر دائماً</small></span></label>
+
+      <div id="seekBox" class="hidden">
+        <label>الاسم الكامل *</label><input name="fullName" required maxlength="70" value="${esc(job.fullName||"")}">
+        <div class="grid2">
+          <div><label>العمر</label><input name="age" type="number" inputmode="numeric" min="16" max="70" value="${esc(job.age||"")}"></div>
+          <div><label>الجنس</label><select name="gender"><option value="">—</option><option>ذكر</option><option>أنثى</option></select></div>
+          <div><label>المؤهل العلمي *</label><select name="education" required>${opts(EDU,"اختر")}</select></div>
+          <div><label>سنوات الخبرة</label><select name="experience">${opts(EXP,"اختر")}</select></div>
+        </div>
+        <label>المهارات</label><input name="skills" maxlength="200" value="${esc(job.skills||"")}" placeholder="مثال: محاسبة، إكسل، قيادة سيارة، لغة إنجليزية">
+        <label>السيرة الذاتية (PDF)</label>
+        <div class="cvbox">
+          <label class="swrow"><span><b>إتاحة السيرة الذاتية للجميع</b><div class="hint" style="margin:0">عند التفعيل يستطيع أي زائر عرضها مباشرة. عند الإيقاف لا تُفتح إلا بعد موافقتك على طلب كل زائر.</div></span><input type="checkbox" id="cvOn" ${job.cvPublic===true?"checked":""}><span class="sl"></span></label>
+          <div id="cvInfo" class="hint" style="margin:0 0 8px"></div>
+          <input type="file" id="cvFile" class="fpick" accept="application/pdf,.pdf">
+          <label class="btn alt" id="cvPick" for="cvFile">📄 اختيار ملف PDF</label>
+          <button type="button" class="btn ghost hidden" id="cvDel">إزالة</button>
+          <div class="prog hidden" id="prog"><i></i></div>
+          <p class="hint" style="margin:8px 0 0">PDF فقط وبحد أقصى 5 ميجابايت. لن يستطيع أحد فتحها إلا بعد موافقتك على طلبه عبر الرسائل.</p>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div><label>التخصص *</label><select name="category" required>${opts(CATS,"اختر")}</select></div>
+        <div><label id="ltype">نوع الدوام *</label><select name="type" required>${opts(TYPES,"اختر")}</select></div>
+        <div><label>الولاية *</label><select name="state" required>${opts(STATES,"اختر")}</select></div>
+        <div><label>المدينة / المنطقة</label><input name="city" maxlength="40" value="${esc(job.city||"")}"></div>
+      </div>
+      <label id="lsal">الراتب (اختياري)</label><input name="salary" maxlength="40" value="${esc(job.salary||"")}" placeholder="مثال: 300,000 جنيه أو 400 دولار">
+      <label id="ldesc">التفاصيل *</label>
+      <textarea name="description" required minlength="20" maxlength="2000" placeholder="اكتب وصف الوظيفة بوضوح">${esc(job.description||"")}</textarea>
+      <div class="box" style="margin:12px 0 0;padding:12px">
+        <label style="margin-top:0">📷 صور (اختياري — حتى ${MAX_IMGS})</label>
+        <div class="pthumbs" id="pthumbs"></div>
+        <input type="file" id="imgFile" class="fpick" accept="image/*" multiple>
+        <label class="btn alt" id="imgPick" for="imgFile" style="margin-top:8px">➕ إضافة صور</label>
+        <div id="imgInfo" class="hint" style="margin:6px 0 0">تُضغط الصورة تلقائياً وتُحوَّل إلى نص لحفظها، ثم تُعرض عند فتح الإعلان.</div>
+      </div>
+      <div id="hireBox2">
+        <div class="box" style="margin:12px 0 0;padding:12px">
+          <label style="margin-top:0">📍 موقع العمل (اختياري)</label>
+          <input type="hidden" name="lat" value="${esc(job.lat??"")}"><input type="hidden" name="lng" value="${esc(job.lng??"")}">
+          <div class="rowact" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn alt" id="locBtn">📍 تحديد موقعي الحالي</button><button type="button" class="btn ghost hidden" id="locDel">إزالة</button></div>
+          <div id="locInfo" class="hint" style="margin:6px 0 8px"></div>
+          <label>أو الصق رابط الموقع من خرائط جوجل</label>
+          <input name="mapUrl" type="url" dir="ltr" maxlength="300" value="${esc(job.mapUrl||"")}" placeholder="https://maps.app.goo.gl/...">
+        </div>
+        <label>المتطلبات / المهارات</label><textarea name="requirements" maxlength="1000" style="min-height:80px">${esc(job.requirements||"")}</textarea>
+        <label>آخر موعد للتقديم</label><input name="deadline" maxlength="30" value="${esc(job.deadline||"")}" placeholder="مثال: 30 ديسمبر 2026">
+      </div>
+      <div class="grid2">
+        <div><label>رقم الهاتف *</label><input name="phone" type="tel" required dir="ltr" value="${esc(job.phone||"")}" placeholder="09XXXXXXXX"></div>
+        <div><label>واتساب</label><input name="whatsapp" type="tel" dir="ltr" value="${esc(job.whatsapp||"")}" placeholder="نفس الهاتف إن تُرك فارغاً"></div>
+      </div>
+      <label>البريد الإلكتروني</label><input name="email" type="email" dir="ltr" value="${esc(job.email||"")}">
+      <div class="err" id="perr"></div>
+      <button class="btn full" type="submit" style="margin-top:8px">${e?"حفظ التعديلات":"نشر الإعلان مجاناً"}</button>
+    </form>`;
+
+  const mount=root=>{
+    const f=$("#pf",root);
+    ["category","type","state","education","experience","gender"].forEach(n=>{ if(f[n]) f[n].value=job[n]||""; });
+    const draftOn=!e;
+    const saveDraft=()=>{ if(!draftOn||!f.isConnected) return; try{ const v={};
+      [...f.elements].forEach(el=>{ if(!el.name||el.type==="file"||el.type==="password") return; v[el.name]=el.type==="checkbox"?el.checked:el.value; });
+      cacheSet("draft",{t:Date.now(),kind,v,cvOn:!!($("#cvOn",root)&&$("#cvOn",root).checked),imgs:imgs.filter(m=>m.b64&&!m.id).map(m=>m.b64)}); }catch{} };
+    markResume=()=>{ if(!draftOn) return; saveDraft(); LSset("wz_resume",String(Date.now())); };
+    let _dt=null; const lazySave=()=>{ clearTimeout(_dt); _dt=setTimeout(saveDraft,700); };
+    f.addEventListener("input",lazySave); f.addEventListener("change",lazySave);
+    const tgl=(box,on)=>{ box.classList.toggle("hidden",!on);
+      box.querySelectorAll("input,select,textarea").forEach(i=>{ if(i.type!=="file") i.disabled=!on; }); };
+    const setKind=k=>{ kind=k;
+      root.querySelectorAll("#seg button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));
+      const seek=k==="seek";
+      $("#lt",root).textContent=seek?"المسمى الوظيفي الذي تبحث عنه *":"عنوان الإعلان *";
+      $("#ltype",root).textContent=seek?"نوع الدوام المفضل *":"نوع الدوام *";
+      $("#lsal",root).textContent=seek?"الراتب المتوقع (اختياري)":"الراتب (اختياري)";
+      $("#ldesc",root).textContent=seek?"نبذة عنك وخبراتك *":"التفاصيل *";
+      f.title.placeholder=seek?"مثال: محاسب / سائق / مهندس مدني":"مثال: مطلوب محاسب بخبرة سنتين";
+      f.description.placeholder=seek?"عرّف بنفسك وبخبراتك السابقة وما تبحث عنه":"اكتب وصف الوظيفة بوضوح";
+      tgl($("#hireBox",root),!seek); tgl($("#hireBox2",root),!seek); tgl($("#seekBox",root),seek); };
+    let _dr=null; if(draftOn){ const d0=cacheGet("draft"); if(d0&&d0.v&&Date.now()-d0.t<30*60000) _dr=d0; }
+    if(_dr){ kind=_dr.kind||kind; [...f.elements].forEach(el=>{ if(!el.name||el.type==="file"||el.type==="password"||!(el.name in _dr.v)) return;
+        if(el.type==="checkbox") el.checked=!!_dr.v[el.name]; else el.value=_dr.v[el.name]; });
+      const co=$("#cvOn",root); if(co) co.checked=!!_dr.cvOn; toast("تم استرجاع مسودة إعلانك ✅"); }
+    root.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>setKind(b.dataset.k)); setKind(kind);
+
+    // الصور
+    let imgs=(job.imgIds||[]).map(id=>({id,b64:IMGC.get(id)||""}));
+    const drawImgs=()=>{ $("#pthumbs",root).innerHTML=imgs.map((m,i)=>`<div class="pth">${m.b64?`<img src="${imgSrc(m.b64)}" alt="">`:`<i class="sk"></i>`}<button type="button" data-rm="${i}" aria-label="حذف الصورة">✕</button></div>`).join("");
+      $("#imgPick",root).classList.toggle("hidden",imgs.length>=MAX_IMGS); };
+    if(_dr&&Array.isArray(_dr.imgs)) _dr.imgs.slice(0,MAX_IMGS).forEach(b=>{ if(imgs.length<MAX_IMGS) imgs.push({b64:b}); });
+    imgs.forEach(m=>{ if(!m.b64) getImg(m.id).then(b=>{ m.b64=b; if(root.isConnected) drawImgs(); }); });
+    $("#pthumbs",root).onclick=ev=>{ const b=ev.target.closest("[data-rm]"); if(!b) return; imgs.splice(+b.dataset.rm,1); drawImgs(); };
+    const processPickedImages=async files=>{ if(!files.length) return;
+      const room=MAX_IMGS-imgs.length; if(room<=0){ toast(`يمكن إضافة ${MAX_IMGS} صور فقط`); return; }
+      if(files.length>room) toast(`يمكن إضافة ${room} صور فقط`);
+      const info=$("#imgInfo",root); info.textContent="⏳ جارٍ تجهيز الصور...";
+      for(const fl of files.slice(0,room)){ if(!/^image\//.test(fl.type)&&!/\.(jpe?g|png|webp|gif|heic)$/i.test(fl.name)){ toast("ملف غير مدعوم"); continue; }
+        try{ imgs.push({b64:await compressImg(fl)}); drawImgs(); }catch(x){ toast(x.message||"تعذّر معالجة الصورة"); } }
+      info.textContent="تُضغط الصورة تلقائياً وتُحوَّل إلى نص لحفظها، ثم تُعرض عند فتح الإعلان.";
+    };
+    $("#imgPick",root).onclick=()=>markResume();
+    $("#imgFile",root).onchange=ev=>{ const files=[...ev.target.files]; ev.target.value=""; LSset("wz_resume","0"); processPickedImages(files); };
+    drawImgs();
+    // موقع العمل
+    const locUi=()=>{ const la=f.lat.value, ln=f.lng.value, ok=la!==""&&ln!=="";
+      $("#locInfo",root).textContent=ok?`✅ تم تحديد الموقع (${Number(la).toFixed(4)}, ${Number(ln).toFixed(4)})`:"لم يُحدَّد موقع بعد";
+      $("#locDel",root).classList.toggle("hidden",!ok); };
+    $("#locBtn",root).onclick=()=>{ if(!navigator.geolocation) return toast("المتصفح لا يدعم تحديد الموقع");
+      $("#locInfo",root).textContent="⏳ جارٍ تحديد موقعك..."; 
+      navigator.geolocation.getCurrentPosition(pos=>{ f.lat.value=pos.coords.latitude.toFixed(6); f.lng.value=pos.coords.longitude.toFixed(6); locUi(); },
+        ()=>{ locUi(); toast("تعذّر تحديد الموقع — فعّل خدمة الموقع وأعد المحاولة"); },{enableHighAccuracy:true,timeout:15000,maximumAge:60000}); };
+    $("#locDel",root).onclick=()=>{ f.lat.value=""; f.lng.value=""; locUi(); };
+    locUi();
+
+    // السيرة الذاتية PDF
+    const cvUi=()=>{ const info=$("#cvInfo",root), del=$("#cvDel",root);
+      if(cvFile){ info.innerHTML=`📄 <b>${esc(cvFile.name)}</b> (${Math.ceil(cvFile.size/1024)} ك.ب)`; del.classList.remove("hidden"); }
+      else if(keepCv){ info.innerHTML=`📄 <b>${esc(job.cvName||"السيرة الذاتية")}</b> — محفوظة سابقاً`; del.classList.remove("hidden"); }
+      else { info.textContent="لم يتم اختيار ملف"; del.classList.add("hidden"); } };
+    $("#cvPick",root).onclick=()=>markResume();
+    $("#cvFile",root).onchange=ev=>{ LSset("wz_resume","0"); const fl=ev.target.files[0]; if(!fl) return;
+      if(!(fl.type==="application/pdf"||/\.pdf$/i.test(fl.name))){ ev.target.value=""; return toast("الملف يجب أن يكون بصيغة PDF"); }
+      if(fl.size>5*1024*1024){ ev.target.value=""; return toast("الحد الأقصى لحجم الملف 5 ميجابايت"); }
+      cvFile=fl; cvUi(); };
+    $("#cvDel",root).onclick=()=>{ cvFile=null; keepCv=false; $("#cvFile",root).value=""; cvUi(); };
+    cvUi();
+
+    f.onsubmit=async ev=>{ ev.preventDefault();
+      const d=Object.fromEntries(new FormData(f)), btn=$("button[type=submit]",f), perr=$("#perr",root);
+      if(!cleanPhone(d.phone).replace(/\D/g,"").match(/^\d{9,15}$/)) return perr.textContent="رقم الهاتف غير صحيح";
+      btn.disabled=true; perr.textContent="";
+      try{
+        if(!e&&S.jobs.filter(j=>j.uid===S.user.uid).length>=(CFG.maxAds||10)) throw {message:`وصلت للحد الأقصى (${CFG.maxAds||10} إعلانات نشطة). احذف أو أغلق إعلاناً قديماً.`};
+        const seek=kind==="seek";
+        // حفظ الصور الجديدة (نص Base64) ثم ربطها بالإعلان
+        btn.textContent="جارٍ حفظ الصور...";
+        const imgIds=[];
+        for(const m of imgs){ if(m.id){ imgIds.push(m.id); continue; } if(!m.b64) continue;
+          const iid=newId(); await setDoc(doc(db,"jobimgs",iid),{uid:S.user.uid,data:m.b64,createdAt:serverTimestamp()}); IMGC.set(iid,m.b64); imgIds.push(iid); }
+        const removedIds=(job.imgIds||[]).filter(x=>!imgIds.includes(x));
+        let cv={};
+        if(seek){
+          const prog=$("#prog",root), bar=$("i",prog);
+          if(cvFile){ prog.classList.remove("hidden"); btn.textContent="جارٍ رفع السيرة الذاتية...";
+            cv=await uploadCv(cvFile,pr=>{bar.style.width=Math.round(pr*100)+"%"; btn.textContent=`جارٍ رفع السيرة الذاتية ${Math.round(pr*100)}%`}); delCv(job); }
+          else if(keepCv) cv={cvUrl:job.cvUrl||"",cvName:job.cvName||"",cvPath:job.cvPath||"",cvId:job.cvId||"",cvHost:job.cvHost||"",cvSha:job.cvSha||""};
+          else { cv={cvUrl:"",cvName:"",cvPath:"",cvId:"",cvHost:"",cvSha:""}; delCv(job); }
+        }
+        if(seek) cv.cvPublic=!!($("#cvOn",root)&&$("#cvOn",root).checked);
+        const base={kind,showName:!!d.showName,title:d.title.trim(),category:d.category,type:d.type,state:d.state,city:(d.city||"").trim(),
+          salary:(d.salary||"").trim(),description:d.description.trim(),phone:d.phone.trim(),whatsapp:(d.whatsapp||"").trim(),email:(d.email||"").trim(),imgIds};
+        const data=seek
+          ? {...base,fullName:d.fullName.trim(),company:d.fullName.trim(),age:d.age?Number(d.age):"",gender:d.gender||"",
+             education:d.education,experience:d.experience||"",skills:(d.skills||"").trim(),...cv}
+          : {...base,company:(d.company||"").trim(),requirements:(d.requirements||"").trim(),deadline:(d.deadline||"").trim(),
+             lat:d.lat!==""&&d.lat!=null&&isFinite(Number(d.lat))?Number(d.lat):null,lng:d.lng!==""&&d.lng!=null&&isFinite(Number(d.lng))?Number(d.lng):null,
+             mapUrl:/^https?:\/\//i.test((d.mapUrl||"").trim())?d.mapUrl.trim():""};
+        if(e){ await updateDoc(doc(db,"jobs",job.id),data); delImgs(removedIds); toast("تم حفظ التعديلات ✅"); closeModal(); }
+        else{ await addDoc(collection(db,"jobs"),{...data,uid:S.user.uid,ownerName:S.user.displayName||"",ownerOrg:orgOf(),status:"active",featured:false,views:0,createdAt:serverTimestamp()});
+          try{localStorage.removeItem("wz_draft"); localStorage.setItem("wz_resume","0")}catch{}
+          toast("تم نشر إعلانك 🎉"); go("mine",true,true); }
+        loadJobs();
+      }catch(x){ perr.textContent=fireErr(x); btn.disabled=false; btn.textContent=e?"حفظ التعديلات":"نشر الإعلان مجاناً"; }
+    };
+  };
+  if(e) openModal(html,mount); else { view.innerHTML=`<div class="box" style="margin-top:6px">${html}</div>`; mount(view); }
+}
+
+/* ============== Chat (دردشة داخل التطبيق) ============== */
+/* chats/{jobId_userUid}  +  chats/{id}/messages/{msg}
+   الرسائل لا تُعدَّل ولا تُحذف، وتستطيع الإدارة قراءتها للمراجعة */
+const tms=t=>t&&t.toMillis?t.toMillis():(t||0);
+const chatId=(jobId,uid)=>`${jobId}_${uid}`;
+const myName=()=>S.user.displayName||S.user.email.split("@")[0];
+const isUnread=c=>!!c.lastSender&&c.lastSender!==S.user.uid&&tms(c.lastAt)>tms(c.reads&&c.reads[S.user.uid]);
+let _unsubChats=null;
+function updBadge(){
+  const b=$("#nb"); if(!b) return;
+  const n=S.user?S.chats.filter(isUnread).length:0;
+  b.textContent=n>9?"9+":String(n); b.classList.toggle("hidden",!n);
+}
+function stopChats(){ if(_unsubChats){ _unsubChats(); _unsubChats=null; } S.chats=[]; updBadge(); }
+function startChats(){
+  if(!S.user||_unsubChats) return;
+  const uid=S.user.uid, cc=cacheGet("chats_"+uid);
+  if(cc){ S.chats=cc; updBadge(); if(S.tab==="chats") renderChats(); }
+  _unsubChats=onSnapshot(query(collection(db,"chats"),where("participants","array-contains",uid)),
+    snap=>{
+      if(snap.metadata.fromCache&&snap.empty&&S.chats.length) return;
+      S.chats=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})).sort((a,b)=>tms(b.lastAt)-tms(a.lastAt));
+      if(!snap.metadata.fromCache||snap.size) cacheSet("chats_"+uid,S.chats);
+      updBadge(); if(S.tab==="chats") renderChats();
+    },
+    e=>console.warn("chats",e));
+}
+
+function renderChats(){
+  if(!S.user){ view.innerHTML=gate("سجّل الدخول لعرض رسائلك"); return bindGate(); }
+  const items=S.chats.filter(c=>c.lastSender);
+  view.innerHTML=`<h2 style="margin:6px 2px 12px">💬 الرسائل</h2><div class="list">${items.length?items.map(c=>{
+    const other=S.user.uid===c.ownerUid?c.userName:c.ownerName, un=isUnread(c);
+    return `<div class="card" data-chat="${esc(c.id)}"><div class="chat-row">
+      <div class="avatar" style="width:44px;height:44px;font-size:18px;flex:none">${esc((other||"م")[0])}</div>
+      <div style="flex:1;min-width:0"><b>${esc(other)}</b>
+        <div class="hint" style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.jobTitle)}</div>
+        <div style="${un?"font-weight:700":"color:var(--muted)"};font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.lastSender===S.user.uid?"أنت: ":""}${esc(c.lastMessage)}</div></div>
+      <div style="text-align:end;flex:none"><div class="hint" style="margin:0">${ago(c.lastAt)}</div>${un?`<span class="unread"></span>`:""}</div>
+    </div></div>`}).join(""):`<div class="empty"><b>💬</b>لا توجد محادثات بعد<br>افتح أي إعلان واضغط «مراسلة»</div>`}</div>`;
+  view.querySelectorAll("[data-chat]").forEach(el=>el.onclick=()=>openChat(el.dataset.chat));
+}
+
+/* ===== طلب الاطلاع على السيرة: يُرسَل لصاحبها كرسالة مباشرة فيها أزرار موافقة/رفض ===== */
+async function ensureChat(j){
+  const id=chatId(j.id,S.user.uid), ref=doc(db,"chats",id), s=await getDoc(ref);
+  if(!s.exists()) await setDoc(ref,{
+    jobId:j.id, jobTitle:String(j.title||"").slice(0,90), ownerUid:j.uid,
+    ownerName:String(j.ownerName||j.fullName||j.company||"صاحب الإعلان").slice(0,60),
+    userUid:S.user.uid, userName:myName().slice(0,60), participants:[j.uid,S.user.uid],
+    lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, createdAt:serverTimestamp()});
+  return id;
+}
+async function requestCv(j,canManage){
+  const open=()=>openPdf({url:j.cvUrl,id:j.cvId,name:j.cvName,path:j.cvPath,host:j.cvHost});
+  if(canManage) return open();
+  if(!requireAuth()) return;
+  const rid=chatId(j.id,S.user.uid), ref=doc(db,"cvRequests",rid);
+  try{
+    const s=await getDoc(ref);
+    if(s.exists()){
+      const st=s.data().status;
+      if(st==="approved") return open();
+      if(st==="pending") return toast("طلبك قيد الانتظار ⏳ — بانتظار موافقة صاحب السيرة");
+      if(st==="rejected") return toast("لم يوافق صاحب الإعلان على عرض سيرته الذاتية");
+    }
+    if(!confirm("سيصل صاحب الإعلان طلب موافقة برسالة مباشرة، ولن تُفتح السيرة إلا إذا وافق. المتابعة؟")) return;
+    await setDoc(ref,{jobId:j.id,ownerUid:j.uid,requesterUid:S.user.uid,requesterName:myName().slice(0,60),
+      status:"pending",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+    const id=await ensureChat(j), uid=S.user.uid;
+    const text=`📄 ${myName()} يطلب الاطلاع على سيرتك الذاتية (PDF) في إعلان «${String(j.title||"").slice(0,50)}». هل توافق؟`;
+    const b=writeBatch(db);
+    b.set(doc(collection(db,"chats",id,"messages")),{uid,text,type:"cvreq",createdAt:serverTimestamp()});
+    b.update(doc(db,"chats",id),{lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:uid,["reads."+uid]:serverTimestamp()});
+    await b.commit();
+    toast("تم إرسال طلب الموافقة لصاحب الإعلان ✅");
+  }catch(x){ toast(fireErr(x)); }
+}
+
+async function startChat(j){
+  if(!requireAuth()) return;
+  if(j.uid===S.user.uid) return toast("هذا إعلانك");
+  const id=chatId(j.id,S.user.uid), ref=doc(db,"chats",id);
+  try{
+    const s=await getDoc(ref);
+    if(!s.exists()) await setDoc(ref,{
+      jobId:j.id, jobTitle:String(j.title||"").slice(0,90), ownerUid:j.uid,
+      ownerName:String(j.ownerName||j.fullName||j.company||"صاحب الإعلان").slice(0,60),
+      userUid:S.user.uid, userName:myName().slice(0,60), participants:[j.uid,S.user.uid],
+      lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, createdAt:serverTimestamp()});
+    closeModal(); openChat(id);
+  }catch(x){ toast(fireErr(x)); }
+}
+
+async function openChat(id,admin=false){
+  let chat=S.chats.find(c=>c.id===id);
+  if(!chat){
+    try{ const s=await getDoc(doc(db,"chats",id)); if(!s.exists()) return toast("المحادثة غير موجودة"); chat={id,...s.data()}; }
+    catch(x){ return toast(fireErr(x)); }
+  }
+  const me=S.user.uid, other=me===chat.ownerUid?chat.userName:chat.ownerName;
+  const ov=document.createElement("div"); ov.className="chatv";
+  ov.innerHTML=`<div class="chat-bar"><button class="x" id="cX" aria-label="رجوع">→</button>
+      <div class="chat-t"><b>${esc(admin?`${chat.ownerName} ⇄ ${chat.userName}`:other)}</b><small>${esc(chat.jobTitle)}</small></div></div>
+    <div class="chat-note">${admin?"🛡 وضع المراقبة — للقراءة فقط":"⚠️ المحادثات محفوظة وقد تراجعها الإدارة عند الحاجة. لا ترسل كلمات مرور أو بيانات بنكية، ولا تدفع مقابل وظيفة."}</div>
+    <div class="chat-body" id="cB"></div>
+    ${admin?"":`<form class="chat-form" id="cF"><textarea id="cT" maxlength="1000" rows="1" placeholder="اكتب رسالتك..."></textarea><button class="btn" type="submit">إرسال</button></form>`}`;
+  document.body.appendChild(ov); document.body.style.overflow="hidden";
+  const body=$("#cB",ov);
+  body.innerHTML=`<div class="empty" style="margin:auto">⏳</div>`;
+  const markRead=()=>{ if(!admin&&navigator.onLine) updateDoc(doc(db,"chats",id),{["reads."+me]:serverTimestamp()}).catch(()=>{}); };
+  const mkey="msgs_"+id;
+  let cvSt="", lastList=null;
+  const cvBox=()=>{
+    if(admin) return "";
+    const lbl={pending:"⏳ بانتظار القرار",approved:"✅ تمت الموافقة",rejected:"⛔ تم الرفض"}[cvSt]||"";
+    const bt=(a,t,cls)=>`<button type="button" class="btn ${cls}" data-cv="${a}" style="padding:7px 12px;font-size:13px">${t}</button>`;
+    if(me!==chat.ownerUid) return `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">${lbl}</b>${cvSt==="approved"?bt("open","📄 فتح السيرة","wa"):""}</div>`;
+    return `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">${lbl}</b>${cvSt!=="approved"?bt("approved","✅ موافقة","wa"):""}${cvSt!=="rejected"?bt("rejected","⛔ رفض","danger"):""}</div>`;
+  };
+  const paint=list=>{ lastList=list;
+    const near=body.scrollHeight-body.scrollTop-body.clientHeight<140||!!body.querySelector(".empty");
+    let last="", h="";
+    list.forEach(m=>{
+      const t=tms(m.createdAt)||Date.now(), dt=new Date(t);
+      const day=dt.toLocaleDateString("ar",{weekday:"long",day:"numeric",month:"long"});
+      if(day!==last){ h+=`<div class="day">${esc(day)}</div>`; last=day; }
+      const mine=admin?m.uid===chat.ownerUid:m.uid===me;
+      h+=`<div class="msg ${mine?"me":"them"}">${admin?`<span class="who">${esc(m.uid===chat.ownerUid?chat.ownerName:chat.userName)}</span>`:""}${esc(m.text)}${m.type==="cvreq"?cvBox():""}<small>${esc(dt.toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"}))}${m.pending?" ⏳":""}</small></div>`;
+    });
+    body.innerHTML=h||`<div class="empty" style="margin:auto">لا توجد رسائل بعد${admin?"":" — ابدأ المحادثة 👋"}</div>`;
+    if(near) body.scrollTop=body.scrollHeight;
+  };
+  const cached=admin?null:cacheGet(mkey); if(cached&&cached.length) paint(cached);   // تظهر فوراً حتى بدون إنترنت
+  const unsub=onSnapshot(query(collection(db,"chats",id,"messages"),orderBy("createdAt","asc"),limit(300)),
+    snap=>{
+      if(snap.metadata.fromCache&&snap.empty&&cached&&cached.length) return;
+      const list=snap.docs.map(d=>{ const m=d.data({serverTimestamps:"estimate"}); return {uid:m.uid,text:m.text,createdAt:m.createdAt,pending:d.metadata.hasPendingWrites,type:m.type||""}; });
+      paint(list);
+      if(!admin&&(!snap.metadata.fromCache||list.length)) cacheSet(mkey,list.filter(x=>!x.pending).slice(-120));
+      markRead();
+    },
+    e=>{ if(!(cached&&cached.length)) body.innerHTML=`<div class="empty"><b>⚠️</b>${esc(fireErr(e))}</div>`; });
+  const unsubC=admin?null:onSnapshot(doc(db,"cvRequests",id),s=>{ cvSt=s.exists()?(s.data().status||""):""; if(lastList) paint(lastList); },()=>{});
+  body.addEventListener("click",async e=>{
+    const b=e.target.closest("[data-cv]"); if(!b) return;
+    const st=b.dataset.cv;
+    if(st==="open"){ const jb=S.jobs.find(x=>x.id===chat.jobId); if(jb) openPdf({url:jb.cvUrl,id:jb.cvId,name:jb.cvName,path:jb.cvPath,host:jb.cvHost}); else toast("افتح الإعلان لعرض السيرة"); return; }
+    if(me!==chat.ownerUid) return;
+    b.disabled=true;
+    try{
+      const txt=st==="approved"?"✅ تمت الموافقة، يمكنك الآن عرض سيرتي الذاتية من داخل الإعلان.":"⛔ عذراً، لم أوافق على عرض سيرتي الذاتية.";
+      const bt=writeBatch(db);
+      bt.update(doc(db,"cvRequests",id),{status:st,updatedAt:serverTimestamp()});
+      bt.set(doc(collection(db,"chats",id,"messages")),{uid:me,text:txt,createdAt:serverTimestamp()});
+      bt.update(doc(db,"chats",id),{lastMessage:txt.slice(0,80),lastAt:serverTimestamp(),lastSender:me,["reads."+me]:serverTimestamp()});
+      await bt.commit();
+    }catch(x){ b.disabled=false; toast(fireErr(x)); }
+  });
+  if(!admin) _openChatId=id;
+  const cleanup=()=>{ _openChatId=""; unsub(); if(unsubC) unsubC(); ov.remove(); document.body.style.overflow=(modalRoot.innerHTML||LAYERS.length)?"hidden":""; if(S.tab==="chats") renderChats(); };
+  const CL=pushLayer(cleanup);
+  $("#cX",ov).onclick=()=>CL.close();
+  const form=$("#cF",ov);
+  if(form){
+    const ta=$("#cT",ov);
+    ta.oninput=()=>{ ta.style.height="44px"; ta.style.height=Math.min(120,ta.scrollHeight)+"px"; };
+    form.onsubmit=async e=>{
+      e.preventDefault(); const text=ta.value.trim(); if(!text) return;
+      ta.value=""; ta.style.height="44px";
+      try{
+        const b=writeBatch(db);
+        b.set(doc(collection(db,"chats",id,"messages")),{uid:me,text:text.slice(0,1000),createdAt:serverTimestamp()});
+        b.update(doc(db,"chats",id),{lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:me,["reads."+me]:serverTimestamp()});
+        await b.commit();
+      }catch(x){ ta.value=text; toast(fireErr(x)); }
+    };
+  }
+}
+
+async function adminChats(jobId){
+  try{
+    const q=jobId?query(collection(db,"chats"),where("jobId","==",jobId),limit(100))
+                 :query(collection(db,"chats"),orderBy("lastAt","desc"),limit(100));
+    const snap=await getDocs(q);
+    const list=snap.docs.map(d=>({id:d.id,...d.data()})).filter(c=>c.lastSender).sort((a,b)=>tms(b.lastAt)-tms(a.lastAt));
+    openModal(`<div class="sheet-head"><h2>المحادثات (${list.length})</h2><button class="x" onclick="closeModal()">✕</button></div>
+      ${list.length?list.map(c=>`<div class="box" data-ac="${esc(c.id)}" style="cursor:pointer">
+        <b>${esc(c.ownerName)} ⇄ ${esc(c.userName)}</b><div class="hint">${esc(c.jobTitle)}</div>
+        <p style="font-size:14px">${esc(c.lastMessage)}</p><div class="hint">${ago(c.lastAt)}</div></div>`).join(""):`<div class="empty">لا توجد محادثات</div>`}`,
+    sh=>sh.querySelectorAll("[data-ac]").forEach(el=>el.onclick=()=>openChat(el.dataset.ac,true)));
+  }catch(x){ toast(fireErr(x)); }
+}
+
+/* ============== Navigation ============== */
+function go(t,push=true,replace=false){ if(t==="post"&&!requireAuth()) return;
+  if(push&&(t!==S.tab||replace)){ if(replace){ _pend=false; try{history.replaceState({tab:t},"",_hu({tab:t}))}catch{} } else _histPush({tab:t}); }
+  S.tab=t; render(); $("#scroller").scrollTop=0; saveUi();
+  if(t==="post"){ document.querySelectorAll("nav.bottom button").forEach(b=>b.classList.toggle("on",b.dataset.tab==="post"));
+    $(".hero").classList.add("hidden"); $(".searchbox").classList.add("hidden"); postForm(); } }
+document.querySelectorAll("nav.bottom button").forEach(b=>b.onclick=()=>go(b.dataset.tab));
+$("#searchForm").onsubmit=e=>{ e.preventDefault(); S.filters.q=$("#q").value; S.shown=PAGE; renderHome(); };
+
+/* ============== Start ============== */
+/*
+  نقطة حماية لسجل التصفح:
+  - أول ضغطة رجوع من الرئيسية تصل إلى حالة root ولا تغلق التطبيق مباشرة.
+  - التنقل بين التبويبات والنوافذ يضيف خطوات مستقلة.
+  - عند الوصول إلى root نعرض تنبيهاً؛ الضغطة التالية يسمح للنظام بمعالجتها.
+*/
+const UI=(()=>{ try{ const u=JSON.parse(LSget("wz_ui")||"null"); if(u&&Date.now()-u.t<6*3600e3) return u; }catch{} return null; })();
+if(UI&&!new URLSearchParams(location.search).get("job")){
+  if(["home","fav","chats","mine","me"].includes(UI.tab)) S.tab=UI.tab;
+  if(UI.f&&typeof UI.f==="object") S.filters=Object.assign({q:"",state:"",cat:"",type:"",kind:""},UI.f);
+  if(UI.sh>0) S.shown=Math.min(UI.sh,300);
+}
+try{
+  history.replaceState({root:true},"","#app-root");
+  history.pushState({tab:S.tab},"","#"+S.tab);
+}catch{}
+/* حفظ آخر تحديث عند الخروج + مؤشر الاتصال */
+/* حفظ حالة الشاشة (التبويب، الفلاتر، موضع التمرير، الإعلان أو المحادثة المفتوحة) لاستعادتها إن أُعيد تشغيل الصفحة */
+function saveUi(){ try{ LSset("wz_ui",JSON.stringify({t:Date.now(),tab:S.tab==="post"?"home":S.tab,f:S.filters,sh:S.shown,sc:$("#scroller").scrollTop,job:_openJobId,chat:_openChatId})); }catch{} }
+setInterval(saveUi,1500);
+const saveNow=()=>{ saveUi(); if(S.jobs.length) cacheSet("jobs",S.jobs); if(S.user) cacheSet("favs_"+S.user.uid,[...S.favs]); };
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) saveNow(); });
+addEventListener("pagehide",saveNow);
+addEventListener("offline",()=>{ updOffline(); toast("انقطع الاتصال — يُعرض آخر تحديث محفوظ"); });
+addEventListener("online",()=>{ updOffline(); toast("عاد الاتصال ✅"); });
+updOffline();
+await loadCfg(); await loadJobs(); watchCfg();
+const deep=new URLSearchParams(location.search).get("job"); if(deep) openJob(deep);
+else if(UI){
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ $("#scroller").scrollTop=UI.sc||0; }));
+  if(UI.job&&S.jobs.find(j=>j.id===UI.job)) openJob(UI.job);
+}
+
+/* PWA بسيط: يسمح بإضافة الموقع لشاشة الهاتف */
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){ /* أضف sw.js لاحقاً إن أردت العمل دون إنترنت */ }
+</script>
+
+<!--
+=====================================================================
+ قواعد Firestore (Firestore > Rules) — الصقها كما هي ثم Publish
+=====================================================================
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin()  { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+
+    match /jobs/{id} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.title is string && request.resource.data.title.size() <= 90
+        && request.resource.data.description is string && request.resource.data.description.size() <= 2000
+        && request.resource.data.featured == false
+        && request.resource.data.views == 0
+        && request.resource.data.status == 'active';
+      // المالك يعدّل إعلانه (بدون تغيير uid أو التمييز)، والجميع يزيد العدّاد فقط
+      allow update: if (signedIn() && resource.data.uid == request.auth.uid
+                        && request.resource.data.uid == resource.data.uid
+                        && request.resource.data.featured == resource.data.featured)
+                    || isAdmin()
+                    || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views','favCount']);
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+
+    match /favorites/{id} {
+      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+    }
+
+    match /settings/{id} {           // إعدادات GitHub (يكتبها المشرف ويقرؤها التطبيق)
+      allow read, write: if true;
+    }
+
+    match /cvfiles/{id} {            // سيرة ذاتية صغيرة (بديل Storage)
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.data.size() < 900000;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /cvRequests/{id} {         // طلبات عرض السيرة الذاتية
+      allow get: if signedIn() && (resource == null || resource.data.requesterUid == request.auth.uid
+                                   || resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.requesterUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && id == request.resource.data.jobId + '_' + request.auth.uid
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.uid == request.resource.data.ownerUid;
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+        && request.resource.data.status in ['approved','rejected'];
+      allow delete: if false;
+    }
+
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow read, delete: if isAdmin();
+    }
+
+    match /chats/{chatId} {          // دردشة بين صاحب الإعلان والطرف الآخر (الإدارة تقرأ فقط)
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.participants || isAdmin());
+      allow list: if signedIn() && (request.auth.uid in resource.data.participants || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.userUid == request.auth.uid
+        && request.resource.data.ownerUid != request.auth.uid
+        && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] == request.resource.data.ownerUid
+        && request.resource.data.participants[1] == request.auth.uid
+        && chatId == request.resource.data.jobId + '_' + request.auth.uid
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.uid == request.resource.data.ownerUid;
+      allow update: if signedIn() && request.auth.uid in resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastAt','lastSender','reads'])
+        && (!('lastSender' in request.resource.data.diff(resource.data).affectedKeys())
+            || request.resource.data.lastSender == request.auth.uid);
+      allow delete: if false;        // لا حذف: تبقى المحادثة للمراجعة
+
+      match /messages/{mid} {
+        allow read: if signedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
+        allow create: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;   // الرسائل لا تُعدَّل ولا تُحذف
+      }
+    }
+
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;   // أضف المشرفين يدوياً من الـ Console
+    }
+  }
+}
+
+ فهرس Firestore: عند أول تشغيل قد يظهر في الـ Console (F12) رابط لإنشاء فهرس
+ (status + createdAt). اضغطه وانتظر دقيقة. الكود يعمل بدونه كحل بديل.
+=====================================================================
+-->
+<!--
+=====================================================================
+ قواعد Firebase Storage (Storage > Rules) — للسيرة الذاتية PDF
+=====================================================================
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /cvs/{uid}/{file} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+                            && request.resource.size < 5 * 1024 * 1024
+                            && request.resource.contentType == 'application/pdf';
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
+=====================================================================
+-->
+</body>
+</html>
