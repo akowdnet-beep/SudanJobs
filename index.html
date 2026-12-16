@@ -616,6 +616,11 @@ button:focus,button:focus-visible{outline:none}
   animation:rpl .6s ease-out forwards;pointer-events:none}
 @keyframes rpl{to{transform:scale(2.4);opacity:0}}
 @media(prefers-reduced-motion:reduce){.pls{animation:none}.rp{animation-duration:.01s}}
+
+/* بطاقات قابلة للضغط: تموج + ضغط خفيف */
+.card[data-id],.card[data-chat]{overflow:hidden;transition:transform .15s ease,box-shadow .2s ease}
+.card[data-id]:active,.card[data-chat]:active{transform:scale(.985)}
+.rp.rpc{opacity:.13;background:rgb(var(--brand-rgb))}
 </style>
 </head>
 <body>
@@ -655,6 +660,35 @@ button:focus,button:focus-visible{outline:none}
 
 <div id="modalRoot"></div>
 
+<script>
+/* تأثير الضغط: نبض + تموج — سكربت مستقل يعمل فوراً حتى لو تأخر باقي التطبيق */
+(function(){
+  var RIP=".btn,.mini,.chip,.icon-btn,.x,.seg button,.seg3 button,.seg4 button,.menu button,.hbtn";
+  var CARD=".card[data-id],.card[data-chat]";
+  var PULSE=RIP+",nav.bottom button:not(.plus)";
+  function ripple(t,e,cls){
+    if(getComputedStyle(t).position==="static") t.style.position="relative";
+    var r=t.getBoundingClientRect(), z=Math.max(r.width,r.height)*1.2, p=document.createElement("span");
+    p.className="rp"+(cls?" "+cls:"");
+    p.style.cssText="width:"+z+"px;height:"+z+"px;left:"+(e.clientX-r.left-z/2)+"px;top:"+(e.clientY-r.top-z/2)+"px";
+    t.appendChild(p); setTimeout(function(){p.remove()},650);
+  }
+  function down(e){
+    var el=e.target; if(!el||!el.closest) return;
+    var t=el.closest(PULSE);
+    if(t){
+      if(t.disabled) return;
+      if(t.matches(RIP)) ripple(t,e);
+      t.classList.remove("pls"); void t.offsetWidth; t.classList.add("pls");
+      setTimeout(function(){t.classList.remove("pls")},450);
+      return;
+    }
+    var c=el.closest(CARD); if(c) ripple(c,e,"rpc");
+  }
+  if(window.PointerEvent) document.addEventListener("pointerdown",down,{passive:true,capture:true});
+  else document.addEventListener("touchstart",function(e){var q=e.touches[0];if(q){q.target=e.target;down({target:e.target,clientX:q.clientX,clientY:q.clientY})}},{passive:true,capture:true});
+})();
+</script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
@@ -2358,24 +2392,7 @@ else if(UI){
 /* PWA بسيط: يسمح بإضافة الموقع لشاشة الهاتف */
 if("serviceWorker" in navigator && location.protocol.startsWith("http")){ /* أضف sw.js لاحقاً إن أردت العمل دون إنترنت */ }
 
-/* ===== تأثير الضغط (نبض + تموج) على الأزرار ===== */
-(function(){
-  const RIP=".btn,.mini,.chip,.icon-btn,.x,.seg button,.seg3 button,.seg4 button,.menu button,.hbtn";
-  const PULSE=RIP+",nav.bottom button:not(.plus)";
-  document.addEventListener("pointerdown",e=>{
-    const t=e.target.closest&&e.target.closest(PULSE);
-    if(!t||t.disabled) return;
-    if(t.matches(RIP)){
-      if(getComputedStyle(t).position==="static") t.style.position="relative";
-      const r=t.getBoundingClientRect(), z=Math.max(r.width,r.height)*1.2, p=document.createElement("span");
-      p.className="rp";
-      p.style.cssText="width:"+z+"px;height:"+z+"px;left:"+(e.clientX-r.left-z/2)+"px;top:"+(e.clientY-r.top-z/2)+"px";
-      t.appendChild(p); setTimeout(()=>p.remove(),650);
-    }
-    t.classList.remove("pls"); void t.offsetWidth; t.classList.add("pls");
-    setTimeout(()=>t.classList.remove("pls"),450);
-  },{passive:true});
-})();
+
 </script>
 
 <!--
