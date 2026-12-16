@@ -585,6 +585,23 @@ nav.bottom i.ic .nbadge,.nbadge{position:absolute;top:-4px;left:calc(50% + 2px);
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums;
   text-align:center;border-radius:999px;box-shadow:0 0 0 2px var(--card)}
 .nbadge.hidden{display:none!important}
+
+/* ===== الرسائل في الشاشات الكبيرة: القائمة بجانب الدردشة بدل التغطية ===== */
+.chat-bar .x{display:grid;place-items:center;padding:0;width:40px;height:40px;line-height:0;flex:none}
+.chat-bar .x svg{display:block}
+@media(min-width:700px) and (max-width:999px){
+  .chatv{max-width:none;width:100%;margin:0;border-inline:0}
+}
+@media(min-width:1000px){
+  body:has(nav.bottom button[data-tab="chats"].on):has(.chatv){--lw:clamp(360px,38vw,460px)}
+  body:has(nav.bottom button[data-tab="chats"].on) .chatv{left:0;right:auto;margin:0;max-width:none;width:calc(100% - var(--lw));
+    border-inline:0;border-inline-end:1px solid var(--line);animation:none}
+  body:has(nav.bottom button[data-tab="chats"].on):has(.chatv) #scroller{left:auto;right:0;width:var(--lw)}
+  body:has(nav.bottom button[data-tab="chats"].on):has(.chatv) #scroller .list{grid-template-columns:1fr}
+  body:has(nav.bottom button[data-tab="chats"].on):has(.chatv) #scroller main,
+  body:has(nav.bottom button[data-tab="chats"].on):has(.chatv) #scroller .topbar{max-width:none}
+  body:has(nav.bottom button[data-tab="chats"].on):has(.chatv) nav.bottom{left:auto;right:12px;transform:none;width:calc(var(--lw) - 24px);z-index:80}
+}
 </style>
 </head>
 <body>
@@ -2187,7 +2204,7 @@ async function openChat(id,admin=false){
   }
   const me=S.user.uid, other=me===chat.ownerUid?chat.userName:chat.ownerName;
   const ov=document.createElement("div"); ov.className="chatv";
-  ov.innerHTML=`<div class="chat-bar"><button class="x" id="cX" aria-label="رجوع">→</button>
+  ov.innerHTML=`<div class="chat-bar"><button class="x" id="cX" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5.5 19.5 12 13 18.5"></path></svg></button>
       <div class="chat-t"><b>${esc(admin?`${chat.ownerName} ⇄ ${chat.userName}`:other)}</b><small>${esc(chat.jobTitle)}</small></div></div>
     <div class="chat-note">${admin?"🛡 وضع المراقبة — للقراءة فقط":"⚠️ المحادثات محفوظة وقد تراجعها الإدارة عند الحاجة. لا ترسل كلمات مرور أو بيانات بنكية، ولا تدفع مقابل وظيفة."}</div>
     <div class="chat-body" id="cB"></div>
