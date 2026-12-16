@@ -984,7 +984,27 @@ function authModal(mode="login"){
 
 /* ============== Firestore: jobs ============== */
 let _unsubJobs=null, _firstJobs=null;
-const jobSig=j=>JSON.stringify(j,function(k,v){ if(k==="views"||k==="favCount") return undefined; const o=this[k]; return (o&&typeof o.toMillis==="function")?o.toMillis():v; });
+const jobSig=j=>JSON.stringify(j,function(k,v){ if(k==="views"||k==="favCount") return undefined; const o=this[k]; if(o&&typeof o.toMillis==="function") return o.toMillis();
+  return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v; });   // ترتيب الحقول من الخادم لا يُعد تغييراً
+/* تحديث القائمة دون إعادة رسمها: تتغير البطاقة المقصودة فقط */
+function syncList(){
+  const box=$("#list");
+  const items=(S.tab==="fav"?S.jobs.filter(j=>S.favs.has(j.id)):filtered());
+  if(!box||!S.loaded||!items.length||!box.querySelector(".card")) return render();
+  const have=new Map([...box.children].map(el=>[el.dataset.id,el])), still=el=>{ el.style.animationDelay="-1s"; };
+  items.slice(0,S.shown).forEach((j,i)=>{
+    const sig=jobSig(j); let el=have.get(j.id); have.delete(j.id);
+    if(!el||el._sig!==sig){
+      const t=document.createElement("template"); t.innerHTML=jobCard(j).trim(); const n=t.content.firstElementChild; n._sig=sig;
+      if(el){ still(n); el.replaceWith(n); }
+      el=n;
+    }
+    if(box.children[i]!==el){ if(el.isConnected) still(el); box.insertBefore(el,box.children[i]||null); }
+  });
+  have.forEach(el=>el.remove());
+  const cnt=$("#cnt"); if(cnt) cnt.textContent=`${items.length} إعلان`;
+  const more=$("#more"); if(more) more.classList.toggle("hidden",items.length<=S.shown);
+}
 function bumpViews(j){ document.querySelectorAll(`[data-views="${j.id}"]`).forEach(el=>{ el.textContent=j.views||0; el.classList.remove("vpulse"); void el.offsetWidth; el.classList.add("vpulse"); }); }
 function onJobs(snap,client){
   let list=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}));
@@ -998,8 +1018,8 @@ function onJobs(snap,client){
     if(!structural&&jobSig(o)!==jobSig(j)) structural=true; });
   S.jobs=list; S.loaded=true;
   if(!snap.metadata.fromCache){ cacheSet("jobs",list); cacheSet("sync",Date.now()); updOffline(); }
-  if(structural){ if(S.tab==="home"||S.tab==="fav") render(); }
-  else{ vch.forEach(bumpViews); fch.forEach(x=>setFavUI(x.id)); }                                          // المشاهدات تتحدث لحظياً للجميع
+  if(structural){ if(S.tab==="home"||S.tab==="fav") syncList(); }
+  vch.forEach(bumpViews); fch.forEach(x=>setFavUI(x.id));                                          // المشاهدات تتحدث لحظياً للجميع
   if(_firstJobs){ _firstJobs(); _firstJobs=null; }
 }
 function startJobs(){
@@ -1174,6 +1194,7 @@ function fillList(box,items,cnt,more){
   if(cnt) cnt.textContent=`${items.length} إعلان`;
   if(!items.length){ box.innerHTML=`<div class="empty"><b>🔍</b>${navigator.onLine?"لا توجد إعلانات مطابقة":"لا يوجد اتصال بالإنترنت ولا توجد بيانات محفوظة بعد"}</div>`; more?.classList.add("hidden"); return; }
   box.innerHTML=items.slice(0,S.shown).map(jobCard).join("");
+  [...box.children].forEach((el,i)=>{ el._sig=jobSig(items[i]); });
   if(more){ more.classList.toggle("hidden",items.length<=S.shown); more.onclick=()=>{S.shown+=PAGE;fillList(box,items,cnt,more)}; }
 }
 
@@ -1237,7 +1258,7 @@ function toggleFav(id,src){
   setFavUI(id);
   animHeart((src&&src.id==="fv")?$("#fv .hrt"):src,adding);
   toast(adding?"أُضيفت للمفضلة ❤️":"أُزيلت من المفضلة");
-  if(S.tab==="fav"&&!adding) setTimeout(renderFav,380);
+  if(S.tab==="fav"&&!adding) setTimeout(()=>{ if(S.tab==="fav") syncList(); },380);
 }
 
 function renderFav(){
