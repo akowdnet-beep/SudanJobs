@@ -937,7 +937,12 @@ function trackUser(u){
   if(isNew) addDoc(collection(db,"accounts",u.uid,"logins"),{at:serverTimestamp(),device:data.device,kind:kind||"visit"}).catch(e=>console.warn("login log",e));
 }
 document.addEventListener("visibilitychange",()=>{ const u=auth.currentUser; if(u) { if(document.hidden) LSset("seen_"+u.uid,String(Date.now())); else trackUser(u); } });
-async function saveProfile(name,org){
+async function savePhone(phone){
+  S.phone=phone; cacheSet("phone_"+S.user.uid,phone);
+  setDoc(doc(db,"accounts",S.user.uid),{phone},{merge:true}).catch(e=>console.warn("phone",e));
+}
+async function saveProfile(name,org,phone){
+  if(phone!==undefined) savePhone(phone);
   await updateProfile(S.user,{displayName:name}); S.org=org; cacheSet("org_"+S.user.uid,org);
   try{ await setDoc(doc(db,"users",S.user.uid),{name,org,updatedAt:serverTimestamp()},{merge:true}); }catch(e){ console.warn("users",e); }
   setDoc(doc(db,"accounts",S.user.uid),{name,org,email:S.user.email||""},{merge:true}).catch(e=>console.warn("account",e));
@@ -948,7 +953,8 @@ const RESUME=(()=>{ const t=+LSget("wz_resume")||0; LSset("wz_resume","0"); retu
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) LSset("wz_resume","0"); });
 let _resumed=false, _chatBack=false;
 onAuthStateChanged(auth, async u=>{
-  stopChats(); S.user=u; S.isAdmin=false; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):"";
+  stopChats(); S.user=u; S.isAdmin=false; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):"";
+  if(u) getDoc(doc(db,"accounts",u.uid)).then(d=>{ const p=d.exists()&&d.data().phone; if(typeof p==="string"){ S.phone=p; cacheSet("phone_"+u.uid,p); } }).catch(()=>{});
   if(u){ trackUser(u); getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org);
     if(S.org) setDoc(doc(db,"accounts",u.uid),{org:S.org},{merge:true}).catch(()=>{}); } }).catch(()=>{}); }
   if(u){
@@ -969,7 +975,7 @@ function authModal(mode="login"){
   openModal(`
     <div class="sheet-head"><h2>${mode==="login"?"تسجيل الدخول":"إنشاء حساب جديد"}</h2><button class="x" onclick="closeModal()">✕</button></div>
     <form id="af">
-      ${mode==="signup"?`<label>الاسم الكامل * <span class="hint">(يظهر مع إعلاناتك)</span></label><input name="name" required minlength="2" maxlength="50" placeholder="مثال: أحمد محمد" autocomplete="name"><label>اسم المؤسسة أو الشركة <span class="hint">(اختياري — يظهر مع اسمك)</span></label><input name="org" maxlength="60" placeholder="مثال: شركة النيل للتجارة" autocomplete="organization">`:""}
+      ${mode==="signup"?`<label>الاسم الكامل * <span class="hint">(يظهر مع إعلاناتك)</span></label><input name="name" required minlength="2" maxlength="50" placeholder="مثال: أحمد محمد" autocomplete="name"><label>اسم المؤسسة أو الشركة <span class="hint">(اختياري — يظهر مع اسمك)</span></label><input name="org" maxlength="60" placeholder="مثال: شركة النيل للتجارة" autocomplete="organization"><label>رقم الهاتف <span class="hint">(اختياري — يُعبّأ تلقائياً في إعلاناتك)</span></label><input name="phone" type="tel" dir="ltr" maxlength="20" autocomplete="tel" placeholder="09XXXXXXXX">`:""}
       <label>البريد الإلكتروني</label><input name="email" type="email" required dir="ltr" autocomplete="email">
       <label>كلمة المرور</label><input name="pass" type="password" required minlength="6" dir="ltr" autocomplete="${mode==="login"?"current-password":"new-password"}">
       <div class="err" id="aerr"></div>
@@ -991,7 +997,7 @@ function authModal(mode="login"){
         if(mode==="login") await signInWithEmailAndPassword(auth,f.get("email").trim(),f.get("pass"));
         else{ const c=await createUserWithEmailAndPassword(auth,f.get("email").trim(),f.get("pass"));
           const nm=String(f.get("name")||"").trim(); if(nm.length<2) throw {message:"اكتب اسمك"};
-          await updateProfile(c.user,{displayName:nm}); S.user=c.user; await saveProfile(nm,String(f.get("org")||"").trim()); }
+          await updateProfile(c.user,{displayName:nm}); S.user=c.user; await saveProfile(nm,String(f.get("org")||"").trim(),String(f.get("phone")||"").trim()); }
         closeModal(); toast("تم بنجاح ✅");
       }catch(x){ _authKind=""; $("#aerr",sh).textContent=fireErr(x); b.disabled=false; }
     };
@@ -1363,7 +1369,6 @@ function jobText(j){
     if(j.fullName) L.push(`👤 ${j.fullName}${j.age?` (${j.age} سنة)`:""}`);
     if(j.education) L.push(`🎓 ${j.education}`);
     if(j.experience) L.push(`🧰 الخبرة: ${j.experience}`);
-    if(j.skills) L.push(`🛠 المهارات: ${j.skills}`);
   } else if(j.company) L.push(`🏢 ${j.company}`);
   L.push(`📍 ${j.state}${j.city?" - "+j.city:""}`);
   L.push(`💼 ${j.category} • ${j.type}`);
@@ -1372,7 +1377,8 @@ function jobText(j){
   const d=(j.description||"").trim(); L.push("", `📝 ${d.length>350?d.slice(0,350)+"…":d}`);
   if(j.requirements) L.push("", `✅ المتطلبات: ${j.requirements.length>200?j.requirements.slice(0,200)+"…":j.requirements}`);
   if(cvOn(j)) L.push("", "📄 السيرة الذاتية (PDF) متاحة داخل الإعلان");
-  L.push("", `📞 ${j.phone}`, `🔗 ${link}`, "", "عبر تطبيق "+CFG.appName);
+  if(seek&&j.skills) L.push("", `🛠 المهارات: ${j.skills}`);
+  L.push("", `📞 ${j.phone}`, ...(j.email?[`✉️ ${j.email}`]:[]), `🔗 ${link}`, "", "عبر تطبيق "+CFG.appName);
   return L.join("\n");
 }
 
@@ -1432,7 +1438,6 @@ async function makeJobImage(j){
     rows.push(["الموقع",`${j.state}${j.city?" - "+j.city:""}`]);
     if(j.education) rows.push(["المؤهل",j.education]);
     if(j.experience) rows.push(["الخبرة",j.experience]);
-    if(j.skills) rows.push(["المهارات",j.skills]);
     rows.push(["التخصص",`${j.category} • ${j.type}`]);
     if(j.salary) rows.push(["الراتب المتوقع",j.salary]);
   } else {
@@ -1453,14 +1458,20 @@ async function makeJobImage(j){
   // الوصف
   x.font=`700 34px ${F}`; x.fillStyle="#14231d"; x.fillText(seek?"نبذة":"التفاصيل",R,y+22); y+=72;
   x.font=`400 33px ${F}`; x.fillStyle="#4a5a53";
-  const room=Math.max(2,Math.floor((1090-y)/52));
+  const exT=seek?"المهارات":"المتطلبات", exV=String((seek?j.skills:j.requirements)||"").trim();
+  const exL=exV?wrapLines(x,exV,R-90,2):[], exH=exL.length?70+exL.length*52:0;
+  const room=Math.max(1,Math.floor((1100-y-exH)/52));
   for(const l of wrapLines(x,j.description,R-90,Math.min(7,room))){ x.fillText(l,R,y); y+=52; }
+  if(exL.length){ y+=18; x.font=`700 34px ${F}`; x.fillStyle="#14231d"; x.fillText(exT,R,y); y+=52;
+    x.font=`400 33px ${F}`; x.fillStyle="#4a5a53"; for(const l of exL){ x.fillText(l,R,y); y+=52; } }
   // شريط التواصل
   const bg=x.createLinearGradient(0,0,W,0); bg.addColorStop(0,B1); bg.addColorStop(1,B2);
-  x.fillStyle=bg; rr(x,45,1150,W-90,130,40); x.fill();
-  x.fillStyle="rgba(255,255,255,.85)"; x.font=`400 28px ${F}`; x.fillText("للتواصل والتقديم",R-30,1200);
-  x.fillStyle="#fff"; x.font=`800 54px ${F}`; x.textAlign="right"; x.fillText(String(j.phone||""),R-30,1262);
-  x.textAlign="left"; x.font=`400 26px ${F}`; x.fillStyle="rgba(255,255,255,.9)"; x.fillText(CFG.appName,90,1262);
+  x.fillStyle=bg; rr(x,45,1145,W-90,185,40); x.fill();
+  x.fillStyle="rgba(255,255,255,.85)"; x.font=`400 28px ${F}`; x.fillText("للتواصل والتقديم",R-30,1188);
+  x.fillStyle="#fff"; x.font=`800 54px ${F}`; x.textAlign="right"; x.fillText(String(j.phone||""),R-30,1248);
+  if(j.email){ let fs=34; do{ x.font=`700 ${fs}px ${F}`; fs-=2; }while(x.measureText("✉️ "+j.email).width>W-200&&fs>16);
+    x.direction="ltr"; x.fillText("✉️ "+j.email,R-30,1305); x.direction="rtl"; }
+  x.textAlign="left"; x.font=`400 26px ${F}`; x.fillStyle="rgba(255,255,255,.9)"; x.fillText(CFG.appName,90,1248);
   x.textAlign="right";
   const blob=await new Promise(r=>c.toBlob(r,"image/png"));
   return blob;
@@ -1534,13 +1545,15 @@ async function openJob(id){
       ${j.age?`<div><small class="hint">العمر</small><br><b>${esc(j.age)} سنة</b></div>`:""}
       ${j.gender?`<div><small class="hint">الجنس</small><br><b>${esc(j.gender)}</b></div>`:""}
       ${j.education?`<div><small class="hint">المؤهل</small><br><b>${esc(j.education)}</b></div>`:""}
-      ${j.experience?`<div><small class="hint">الخبرة</small><br><b>${esc(j.experience)}</b></div>`:""}</div>
-      ${j.skills?`<p style="margin-top:10px"><b>المهارات:</b> ${esc(j.skills)}</p>`:""}</div>`:""}
+      ${j.experience?`<div><small class="hint">الخبرة</small><br><b>${esc(j.experience)}</b></div>`:""}</div></div>`:""}
     <div class="box"><h4>${j.kind==="seek"?"نبذة":"التفاصيل"}</h4><p>${esc(j.description)}</p></div>
-    ${(j.cvUrl||j.cvId)?`<button class="btn full" id="cvOpen" style="margin-bottom:12px">📄 ${(canManage||cvPub(j))?"عرض السيرة الذاتية (PDF)":"طلب عرض السيرة الذاتية (PDF)"}</button>`:""}
     ${j.requirements?`<div class="box"><h4>المتطلبات</h4><p>${esc(j.requirements)}</p></div>`:""}
+    ${j.kind==="seek"&&j.skills?`<div class="box"><h4>المهارات</h4><p>${esc(j.skills)}</p></div>`:""}
+    ${(j.cvUrl||j.cvId)?`<button class="btn full" id="cvOpen" style="margin-bottom:12px">📄 ${(canManage||cvPub(j))?"عرض السيرة الذاتية (PDF)":"طلب عرض السيرة الذاتية (PDF)"}</button>`:""}
     <div class="actions">
-      ${S.user&&S.user.uid===j.uid?"":`<button class="btn" id="cm" style="grid-column:1/-1">💬 ${j.kind==="seek"?"مراسلة الباحث عن عمل":"مراسلة صاحب الإعلان"}</button>`}
+      ${(S.user&&S.user.uid===j.uid)||j.uid==="admin"?"":(j.chatOn===false
+        ?`<button class="btn danger" id="cmOff" style="grid-column:1/-1">🚫 أوقف المعلن المراسلة</button>`
+        :`<button class="btn" id="cm" style="grid-column:1/-1">💬 ${j.kind==="seek"?"مراسلة الباحث عن عمل":"مراسلة صاحب الإعلان"}</button>`)}
       ${ph?`<a class="btn" href="tel:${ph}" style="text-align:center">📞 اتصال</a>`:""}
       ${wa?`<a class="btn wa" target="_blank" rel="noopener" style="text-align:center"
         href="https://wa.me/${wa}?text=${encodeURIComponent(`السلام عليكم، بخصوص إعلان "${j.title}" على ${CFG.appName}`)}">واتساب</a>`:""}
@@ -1552,7 +1565,8 @@ async function openJob(id){
     ${canManage?`<div class="box" style="margin-top:12px"><h4>إدارة</h4><div class="actions" style="grid-template-columns:repeat(3,1fr)">
       <button class="btn alt" id="ed">تعديل</button>
       ${S.isAdmin?`<button class="btn ghost" id="ft">${j.featured?"إلغاء التمييز":"⭐ تمييز"}</button>`:`<span></span>`}
-      <button class="btn danger" id="dl">حذف</button></div></div>`:""}
+      <button class="btn danger" id="dl">حذف</button>
+      ${j.uid==="admin"?"":`<button class="btn ${j.chatOn===false?"danger":"wa"}" id="tc" style="grid-column:1/-1">${j.chatOn===false?"🚫 المراسلة متوقفة — اضغط للتفعيل":"💬 المراسلة مفعّلة — اضغط للإيقاف"}</button>`}</div></div>`:""}
     <p class="hint" style="text-align:center;margin-top:12px">${esc(CFG.warnText)}</p>`,
   sh=>{
     if(j.imgIds&&j.imgIds.length){ const g=$("#galBox .gal",sh);
@@ -1564,6 +1578,10 @@ async function openJob(id){
         g.onclick=e=>{ const im=e.target.closest("img[data-i]"); if(im) lightbox(ok,+im.dataset.i); }; }); }
     $("#sh",sh).onclick=()=>shareJob(id);
     const cm=$("#cm",sh); if(cm) cm.onclick=()=>startChat(j);
+    const off=$("#cmOff",sh); if(off) off.onclick=()=>toast("أوقف المعلن المراسلة");
+    const tc=$("#tc",sh); if(tc) tc.onclick=async()=>{ tc.disabled=true; const on=j.chatOn===false;
+      try{ await updateDoc(doc(db,"jobs",id),{chatOn:on}); j.chatOn=on; toast(on?"تم تفعيل المراسلة ✅":"تم إيقاف المراسلة"); openJob(id); }
+      catch(x){ toast(fireErr(x)); tc.disabled=false; } };
     const co=$("#cvOpen",sh); if(co) co.onclick=()=>requestCv(j,canManage||cvPub(j));
     $("#fv",sh).onclick=()=>toggleFav(id,$("#fv",sh));
     $("#rp",sh).onclick=()=>reportForm(id);
@@ -1788,6 +1806,7 @@ function accountModal(done){
       <p class="hint" style="margin:0 0 4px">يظهر اسمك واسم مؤسستك مع إعلاناتك.</p>
       <label>الاسم الكامل *</label><input name="n" required minlength="2" maxlength="50" autocomplete="name" value="${esc(u.displayName||"")}">
       <label>اسم المؤسسة أو الشركة <span class="hint">(اختياري)</span></label><input name="o" maxlength="60" autocomplete="organization" value="${esc(orgOf())}">
+      <label>رقم الهاتف <span class="hint">(يُعبّأ تلقائياً في إعلاناتك)</span></label><input name="ph" type="tel" dir="ltr" maxlength="20" autocomplete="tel" value="${esc(S.phone||"")}" placeholder="09XXXXXXXX">
       <div class="err" id="nerr"></div><button class="btn full" type="submit">حفظ البيانات</button></form>
     <form id="ef" class="sec"><h4>✉️ البريد الإلكتروني</h4>
       <div class="hint" dir="ltr" style="text-align:right;margin:0 0 4px">${esc(u.email)}</div>
@@ -1808,7 +1827,7 @@ function accountModal(done){
     sh.querySelectorAll(".sec").forEach(sec=>{ sec.classList.add("acc"); const h=sec.querySelector("h4"); if(h) h.onclick=()=>sec.classList.toggle("open"); });
     $("#nf",sh).onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target), v=fd.get("n").trim(), o=String(fd.get("o")||"").trim(), er=$("#nerr",sh);
       if(v.length<2) return er.textContent="اكتب اسمك";
-      try{ await saveProfile(v,o); toast("تم حفظ البيانات ✅"); done&&done(); }catch(x){ er.textContent=fireErr(x); } };
+      try{ await saveProfile(v,o,String(new FormData(e.target).get("ph")||"").trim()); toast("تم حفظ البيانات ✅"); done&&done(); }catch(x){ er.textContent=fireErr(x); } };
     $("#ef",sh).onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target), ne=fd.get("e").trim(), er=$("#eerr",sh), b=$("button",e.target);
       er.textContent=""; if(ne.toLowerCase()===u.email.toLowerCase()) return er.textContent="هذا هو بريدك الحالي";
       b.disabled=true;
@@ -1862,7 +1881,6 @@ function postForm(job){
           <div><label>المؤهل العلمي *</label><select name="education" required>${opts(EDU,"اختر")}</select></div>
           <div><label>سنوات الخبرة</label><select name="experience">${opts(EXP,"اختر")}</select></div>
         </div>
-        <label>المهارات</label><input name="skills" maxlength="200" value="${esc(job.skills||"")}" placeholder="مثال: محاسبة، إكسل، قيادة سيارة، لغة إنجليزية">
         <label>السيرة الذاتية (PDF)</label>
         <div class="cvbox">
           <label class="swrow"><span><b>إتاحة السيرة الذاتية للجميع</b><div class="hint" style="margin:0">عند التفعيل يستطيع أي زائر عرضها مباشرة. عند الإيقاف لا تُفتح إلا بعد موافقتك على طلب كل زائر.</div></span><input type="checkbox" id="cvOn" ${job.cvPublic===true?"checked":""}><span class="sl"></span></label>
@@ -1884,6 +1902,12 @@ function postForm(job){
       <label id="lsal">الراتب (اختياري)</label><input name="salary" maxlength="40" value="${esc(job.salary||"")}" placeholder="مثال: 300,000 جنيه أو 400 دولار">
       <label id="ldesc">التفاصيل *</label>
       <textarea name="description" required minlength="20" maxlength="2000" placeholder="اكتب وصف الوظيفة بوضوح">${esc(job.description||"")}</textarea>
+      <div id="reqBox">
+        <label>المتطلبات / المهارات</label><textarea name="requirements" maxlength="1000" style="min-height:80px">${esc(job.requirements||"")}</textarea>
+      </div>
+      <div id="skBox">
+        <label>المهارات</label><input name="skills" maxlength="200" value="${esc(job.skills||"")}" placeholder="مثال: محاسبة، إكسل، قيادة سيارة، لغة إنجليزية">
+      </div>
       <div class="box" style="margin:12px 0 0;padding:12px">
         <label style="margin-top:0">📷 صور (اختياري — حتى ${MAX_IMGS})</label>
         <div class="pthumbs" id="pthumbs"></div>
@@ -1900,14 +1924,14 @@ function postForm(job){
           <label>أو الصق رابط الموقع من خرائط جوجل</label>
           <input name="mapUrl" type="url" dir="ltr" maxlength="300" value="${esc(job.mapUrl||"")}" placeholder="https://maps.app.goo.gl/...">
         </div>
-        <label>المتطلبات / المهارات</label><textarea name="requirements" maxlength="1000" style="min-height:80px">${esc(job.requirements||"")}</textarea>
         <label>آخر موعد للتقديم</label><input name="deadline" maxlength="30" value="${esc(job.deadline||"")}" placeholder="مثال: 30 ديسمبر 2026">
       </div>
       <div class="grid2">
-        <div><label>رقم الهاتف *</label><input name="phone" type="tel" required dir="ltr" value="${esc(job.phone||"")}" placeholder="09XXXXXXXX"></div>
+        <div><label>رقم الهاتف *</label><input name="phone" type="tel" required dir="ltr" value="${esc(e?(job.phone||""):(S.phone||""))}" placeholder="09XXXXXXXX"></div>
         <div><label>واتساب</label><input name="whatsapp" type="tel" dir="ltr" value="${esc(job.whatsapp||"")}" placeholder="نفس الهاتف إن تُرك فارغاً"></div>
       </div>
-      <label>البريد الإلكتروني</label><input name="email" type="email" dir="ltr" value="${esc(job.email||"")}">
+      <label>البريد الإلكتروني</label><input name="email" type="email" dir="ltr" value="${esc(e?(job.email||""):(S.user.email||""))}">
+      <label class="swrow"><span><b>💬 تفعيل المراسلة</b><div class="hint" style="margin:0">عند الإيقاف لن يستطيع أحد مراسلتك عبر التطبيق بخصوص هذا الإعلان.</div></span><input type="checkbox" name="chatOn" ${job.chatOn===false?"":"checked"}><span class="sl"></span></label>
       <div class="err" id="perr"></div>
       <button class="btn full" type="submit" style="margin-top:8px">${e?"حفظ التعديلات":"نشر الإعلان مجاناً"}</button>
     </form>`;
@@ -1933,9 +1957,9 @@ function postForm(job){
       $("#ldesc",root).textContent=seek?"نبذة عنك وخبراتك *":"التفاصيل *";
       f.title.placeholder=seek?"مثال: محاسب / سائق / مهندس مدني":"مثال: مطلوب محاسب بخبرة سنتين";
       f.description.placeholder=seek?"عرّف بنفسك وبخبراتك السابقة وما تبحث عنه":"اكتب وصف الوظيفة بوضوح";
-      tgl($("#hireBox",root),!seek); tgl($("#hireBox2",root),!seek); tgl($("#seekBox",root),seek); };
+      tgl($("#hireBox",root),!seek); tgl($("#hireBox2",root),!seek); tgl($("#seekBox",root),seek); tgl($("#reqBox",root),!seek); tgl($("#skBox",root),seek); };
     let _dr=null; if(draftOn){ const d0=cacheGet("draft"); if(d0&&d0.v&&Date.now()-d0.t<30*60000) _dr=d0; }
-    if(_dr){ kind=_dr.kind||kind; [...f.elements].forEach(el=>{ if(!el.name||el.type==="file"||el.type==="password"||!(el.name in _dr.v)) return;
+    if(_dr){ kind=_dr.kind||kind; [...f.elements].forEach(el=>{ if(!el.name||el.type==="file"||el.type==="password"||!(el.name in _dr.v)||((el.name==="phone"||el.name==="email")&&!_dr.v[el.name])) return;
         if(el.type==="checkbox") el.checked=!!_dr.v[el.name]; else el.value=_dr.v[el.name]; });
       const co=$("#cvOn",root); if(co) co.checked=!!_dr.cvOn; toast("تم استرجاع مسودة إعلانك ✅"); }
     root.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>setKind(b.dataset.k)); setKind(kind);
@@ -2005,7 +2029,8 @@ function postForm(job){
         }
         if(seek) cv.cvPublic=!!($("#cvOn",root)&&$("#cvOn",root).checked);
         const base={kind,showName:!!d.showName,title:d.title.trim(),category:d.category,type:d.type,state:d.state,city:(d.city||"").trim(),
-          salary:(d.salary||"").trim(),description:d.description.trim(),phone:d.phone.trim(),whatsapp:(d.whatsapp||"").trim(),email:(d.email||"").trim(),imgIds};
+          salary:(d.salary||"").trim(),description:d.description.trim(),phone:d.phone.trim(),whatsapp:(d.whatsapp||"").trim(),email:(d.email||"").trim(),chatOn:!!d.chatOn,imgIds};
+        if(!S.phone) savePhone(base.phone);
         const data=seek
           ? {...base,fullName:d.fullName.trim(),company:d.fullName.trim(),age:d.age?Number(d.age):"",gender:d.gender||"",
              education:d.education,experience:d.experience||"",skills:(d.skills||"").trim(),...cv}
@@ -2067,6 +2092,11 @@ function renderChats(){
 }
 
 /* ===== طلب الاطلاع على السيرة: يُرسَل لصاحبها كرسالة مباشرة فيها أزرار موافقة/رفض ===== */
+async function chatClosed(jobId){
+  let j=S.jobs.find(x=>x.id===jobId);
+  if(!j){ try{ const s=await getDoc(doc(db,"jobs",jobId)); j=s.exists()?s.data():null; }catch{} }
+  return !!j&&j.chatOn===false;
+}
 async function ensureChat(j){
   const id=chatId(j.id,S.user.uid), ref=doc(db,"chats",id), s=await getDoc(ref);
   if(!s.exists()) await setDoc(ref,{
@@ -2080,6 +2110,7 @@ async function requestCv(j,canManage){
   const open=()=>openPdf({url:j.cvUrl,id:j.cvId,name:j.cvName,path:j.cvPath,host:j.cvHost});
   if(canManage) return open();
   if(!requireAuth()) return;
+  const closed=await chatClosed(j.id);
   const rid=chatId(j.id,S.user.uid), ref=doc(db,"cvRequests",rid);
   try{
     const s=await getDoc(ref);
@@ -2089,6 +2120,7 @@ async function requestCv(j,canManage){
       if(st==="pending") return toast("طلبك قيد الانتظار ⏳ — بانتظار موافقة صاحب السيرة");
       if(st==="rejected") return toast("لم يوافق صاحب الإعلان على عرض سيرته الذاتية");
     }
+    if(closed) return toast("أوقف المعلن المراسلة، ولا يمكن إرسال الطلب");
     if(!confirm("سيصل صاحب الإعلان طلب موافقة برسالة مباشرة، ولن تُفتح السيرة إلا إذا وافق. المتابعة؟")) return;
     await setDoc(ref,{jobId:j.id,ownerUid:j.uid,requesterUid:S.user.uid,requesterName:myName().slice(0,60),
       status:"pending",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
@@ -2132,6 +2164,8 @@ async function openChat(id,admin=false){
     ${admin?"":`<form class="chat-form" id="cF"><textarea id="cT" maxlength="1000" rows="1" placeholder="اكتب رسالتك..."></textarea><button class="btn" type="submit">إرسال</button></form>`}`;
   document.body.appendChild(ov); document.body.style.overflow="hidden";
   const body=$("#cB",ov);
+  if(!admin&&me!==chat.ownerUid) chatClosed(chat.jobId).then(off=>{ const f=$("#cF",ov); if(!off||!f) return;
+    f.innerHTML=`<button type="button" class="btn danger full">🚫 أوقف المعلن المراسلة</button>`; f.onsubmit=e=>e.preventDefault(); });
   body.innerHTML=`<div class="empty" style="margin:auto">⏳</div>`;
   const markRead=()=>{ if(!admin&&navigator.onLine) updateDoc(doc(db,"chats",id),{["reads."+me]:serverTimestamp()}).catch(()=>{}); };
   const mkey="msgs_"+id;
@@ -2338,7 +2372,8 @@ service cloud.firestore {
         && request.resource.data.participants[0] == request.resource.data.ownerUid
         && request.resource.data.participants[1] == request.auth.uid
         && chatId == request.resource.data.jobId + '_' + request.auth.uid
-        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.uid == request.resource.data.ownerUid;
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.uid == request.resource.data.ownerUid
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.get('chatOn', true) == true;
       allow update: if signedIn() && request.auth.uid in resource.data.participants
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastAt','lastSender','reads'])
         && (!('lastSender' in request.resource.data.diff(resource.data).affectedKeys())
@@ -2352,7 +2387,11 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
-          && request.resource.data.createdAt == request.time;
+          && request.resource.data.createdAt == request.time
+          // المعلن يرد دائماً، والطرف الآخر فقط إن كانت المراسلة مفعّلة
+          && (get(/databases/$(database)/documents/chats/$(chatId)).data.ownerUid == request.auth.uid
+              || !exists(/databases/$(database)/documents/jobs/$(get(/databases/$(database)/documents/chats/$(chatId)).data.jobId))
+              || get(/databases/$(database)/documents/jobs/$(get(/databases/$(database)/documents/chats/$(chatId)).data.jobId)).data.get('chatOn', true) == true);
         allow update, delete: if false;   // الرسائل لا تُعدَّل ولا تُحذف
       }
     }
