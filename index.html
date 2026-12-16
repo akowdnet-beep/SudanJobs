@@ -893,7 +893,7 @@ const settingsBox=()=>{ const ds=LSget("defState")||"";
   <label style="margin-top:4px">حجم الخط</label>
   <div class="seg4" id="fsSeg">${[["sm","صغير"],["md","عادي"],["lg","كبير"],["xl","أكبر"]].map(([k,n])=>`<button type="button" data-f="${k}" class="${_fs===k?"on":""}">${n}</button>`).join("")}</div>
   <label class="swrow"><span><b>تقليل الحركة والتأثيرات</b><div class="hint" style="margin:0">يوقف الحركات المتحركة لتوفير البطارية وتسهيل القراءة.</div></span><input type="checkbox" id="rmChk" ${_rm?"checked":""}><span class="sl"></span></label>
-  <label class="swrow"><span><b>تأثيرات الضغط</b><div class="hint" style="margin:0">نبض وتموج عند لمس الأزرار والبطاقات. متوقفة افتراضياً؛ وعند إيقافها يعود التطبيق كما كان.</div></span><input type="checkbox" id="pfChk" ${_pf?"checked":""}><span class="sl"></span></label>
+  <label class="swrow"><span><b>تأثيرات الضغط</b><div class="hint" style="margin:0">نبض وتموج خفيف عند لمس الأزرار والبطاقات.</div></span><input type="checkbox" id="pfChk" ${_pf?"checked":""}><span class="sl"></span></label>
   <label>الولاية الافتراضية في الرئيسية</label>
   <select id="defState">${opts(STATES,"كل الولايات")}</select>
   <div class="hint">تُطبَّق تلقائياً كفلتر عند فتح التطبيق.</div>
