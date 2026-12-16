@@ -602,6 +602,20 @@ nav.bottom i.ic .nbadge,.nbadge{position:absolute;top:-4px;left:calc(50% + 2px);
   body:has(nav.bottom button[data-tab="chats"].on):has(.chatv) #scroller .topbar{max-width:none}
   body:has(nav.bottom button[data-tab="chats"].on):has(.chatv) nav.bottom{left:auto;right:12px;transform:none;width:calc(var(--lw) - 24px);z-index:80}
 }
+
+/* ===== تأثير الضغط: نبض + تموج (Ripple) على الأزرار ===== */
+.btn,.mini,.chip,.icon-btn,.x,.seg button,.seg3 button,.seg4 button,.menu button,.hbtn{overflow:hidden;outline:none;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation}
+button:focus,button:focus-visible{outline:none}
+@keyframes pls{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(var(--brand-rgb),.32)}
+  40%{transform:scale(.97)}
+  70%{transform:scale(1.01);box-shadow:0 0 0 7px rgba(var(--brand-rgb),0)}
+  100%{transform:scale(1);box-shadow:0 0 0 0 rgba(var(--brand-rgb),0)}}
+.pls{animation:pls .42s ease-out}
+.rp{position:absolute;border-radius:50%;background:currentColor;opacity:.3;transform:scale(0);
+  animation:rpl .6s ease-out forwards;pointer-events:none}
+@keyframes rpl{to{transform:scale(2.4);opacity:0}}
+@media(prefers-reduced-motion:reduce){.pls{animation:none}.rp{animation-duration:.01s}}
 </style>
 </head>
 <body>
@@ -2343,6 +2357,25 @@ else if(UI){
 
 /* PWA بسيط: يسمح بإضافة الموقع لشاشة الهاتف */
 if("serviceWorker" in navigator && location.protocol.startsWith("http")){ /* أضف sw.js لاحقاً إن أردت العمل دون إنترنت */ }
+
+/* ===== تأثير الضغط (نبض + تموج) على الأزرار ===== */
+(function(){
+  const RIP=".btn,.mini,.chip,.icon-btn,.x,.seg button,.seg3 button,.seg4 button,.menu button,.hbtn";
+  const PULSE=RIP+",nav.bottom button:not(.plus)";
+  document.addEventListener("pointerdown",e=>{
+    const t=e.target.closest&&e.target.closest(PULSE);
+    if(!t||t.disabled) return;
+    if(t.matches(RIP)){
+      if(getComputedStyle(t).position==="static") t.style.position="relative";
+      const r=t.getBoundingClientRect(), z=Math.max(r.width,r.height)*1.2, p=document.createElement("span");
+      p.className="rp";
+      p.style.cssText="width:"+z+"px;height:"+z+"px;left:"+(e.clientX-r.left-z/2)+"px;top:"+(e.clientY-r.top-z/2)+"px";
+      t.appendChild(p); setTimeout(()=>p.remove(),650);
+    }
+    t.classList.remove("pls"); void t.offsetWidth; t.classList.add("pls");
+    setTimeout(()=>t.classList.remove("pls"),450);
+  },{passive:true});
+})();
 </script>
 
 <!--
