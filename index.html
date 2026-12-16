@@ -818,7 +818,39 @@ let _hw=0;
 if(window.ResizeObserver) new ResizeObserver(()=>{ const w=$(".hero").clientWidth; if(w&&w!==_hw){ _hw=w; fitHero(); } }).observe($(".hero"));
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitHero);
 addEventListener("resize",fitHero);
-$("#shareApp").onclick=()=>shareLink("وظائف السودان","ابحث عن وظيفة أو انشر إعلان توظيف مجاناً",location.href);
+const PLAY_URL="https://play.google.com/store/apps/details?id=akwdnet.jobs";
+const appShareText=()=>`🇸🇩 ${CFG.appName||"وظائف السودان"} 💼
+
+تبحث عن وظيفة؟ أو تحتاج موظفاً مناسباً؟
+كل الفرص أقرب إليك في تطبيق واحد ✨
+
+✅ إعلانات مجانية
+✅ كل ولايات السودان
+✅ تواصل مباشر مع صاحب الإعلان
+
+📲 حمّل التطبيق الآن:
+${PLAY_URL}
+
+شاركه مع من تحب، فقد تكون سبباً في رزقه 🤝`;
+async function copyText(t){
+  try{ await navigator.clipboard.writeText(t); return true; }catch{}
+  const a=document.createElement("textarea"); a.value=t; a.style.cssText="position:fixed;opacity:0"; document.body.appendChild(a); a.select();
+  let ok=false; try{ ok=document.execCommand("copy"); }catch{} a.remove(); return ok;
+}
+function shareApp(){
+  const text=appShareText();
+  openModal(`<div class="sheet-head"><h2>شارك التطبيق</h2><button class="x" onclick="closeModal()">✕</button></div>
+    <div class="box" id="shTxt" style="white-space:pre-wrap;line-height:1.9;overflow-wrap:anywhere"></div>
+    <div class="actions"><button class="btn" id="a1">مشاركة</button><button class="btn wa" id="a2">واتساب</button><button class="btn ghost" id="a3">نسخ الرسالة</button></div>`,
+  sh=>{
+    $("#shTxt",sh).textContent=text;
+    const copy=async()=>{ if(await copyText(text)) toast("تم نسخ الرسالة ✅"); else prompt("انسخ الرسالة",text); };
+    $("#a1",sh).onclick=async()=>{ if(navigator.share){ try{ await navigator.share({text}); return; }catch(e){ if(e&&e.name==="AbortError") return; } } copy(); };
+    $("#a2",sh).onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank","noopener");
+    $("#a3",sh).onclick=copy;
+  });
+}
+$("#shareApp").onclick=shareApp;
 
 async function shareLink(title,text,url){
   if(navigator.share){ try{await navigator.share({title,text,url});return}catch{} }
