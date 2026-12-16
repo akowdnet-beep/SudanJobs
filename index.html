@@ -549,6 +549,12 @@ label.btn{display:inline-block;margin:0;font-size:15px;font-weight:700;text-alig
   .sheet{max-height:96vh}
   #scroller{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 }
+#thBox>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;-webkit-user-select:none;user-select:none}
+#thBox>summary::-webkit-details-marker{display:none}
+#thBox>summary h4{margin:0}
+#thBox>summary::after{content:"▾";font-size:20px;color:var(--muted)}
+#thBox[open]>summary::after{content:"▴"}
+#thBox[open]>summary{margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -764,9 +770,19 @@ const setAccent=a=>{ _accent=a; LSset("accent",a); applyAppearance(); };
 if(_mq.addEventListener) _mq.addEventListener("change",()=>{ if(_mode==="auto") applyAppearance(); });
 applyAppearance();
 themeBtn.onclick=()=>{ setMode(document.documentElement.dataset.theme==="dark"?"light":"dark"); if(S.tab==="me") renderMe(); };
-const appearanceBox=()=>`<div class="box"><h4>🎨 المظهر</h4>
+const appearanceBox=()=>`<details class="box" id="thBox" ${LSget("thOpen")==="1"?"open":""}><summary><h4>🎨 المظهر</h4></summary>
   <div class="seg3" id="modeSeg">${MODES.map(([k,i,n])=>`<button type="button" data-m="${k}" class="${_mode===k?"on":""}">${i} ${n}</button>`).join("")}</div>
-  <div class="themes" id="accGrid">${ACCENTS.map(a=>`<button type="button" class="sw ${_accent===a.id?"on":""}" data-a="${a.id}"><i style="background:linear-gradient(135deg,${a.c[0]},${a.c[1]})">${_accent===a.id?"✓":""}</i>${a.n}</button>`).join("")}</div></div>`;
+  <div class="themes" id="accGrid">${ACCENTS.map(a=>`<button type="button" class="sw ${_accent===a.id?"on":""}" data-a="${a.id}"><i style="background:linear-gradient(135deg,${a.c[0]},${a.c[1]})">${_accent===a.id?"✓":""}</i>${a.n}</button>`).join("")}</div></details>`;
+// حفظ حالة الطي حتى لا تنغلق القائمة عند اختيار لون أو وضع
+document.addEventListener("toggle",e=>{ if(e.target.id==="thBox") LSset("thOpen",e.target.open?"1":"0"); },true);
+function confirmLogout(){
+  openModal(`<div class="sheet-head"><h2>تسجيل الخروج</h2><button class="x" onclick="closeModal()">✕</button></div>
+    <p style="text-align:center;line-height:1.9">هل أنت متأكد أنك تريد تسجيل الخروج؟</p>
+    <div class="actions"><button class="btn danger" id="lgY">نعم، تسجيل الخروج</button><button class="btn ghost" onclick="closeModal()">إلغاء</button></div>`,
+  sh=>{ $("#lgY",sh).onclick=async e=>{ e.target.disabled=true;
+      try{ await signOut(auth); closeModal(); toast("تم تسجيل الخروج"); go("home"); }
+      catch(x){ toast(fireErr(x)); e.target.disabled=false; } }; });
+}
 const settingsBox=()=>{ const ds=LSget("defState")||"";
   return `<div class="box"><h4>⚙️ الإعدادات</h4>
   <label style="margin-top:4px">حجم الخط</label>
@@ -1327,7 +1343,7 @@ function renderMe(){
   $("#mkpost").onclick=()=>go("post");
   $("#edp").onclick=()=>accountModal(()=>renderMe());
   $("#myads").onclick=()=>go("mine");
-  $("#out").onclick=async()=>{await signOut(auth);toast("تم تسجيل الخروج");go("home")};
+  $("#out").onclick=confirmLogout;
   const rp=$("#rep"); if(rp) rp.onclick=showReports;
   const ac=$("#achats"); if(ac) ac.onclick=()=>adminChats();
 }
