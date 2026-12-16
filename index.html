@@ -603,24 +603,32 @@ nav.bottom i.ic .nbadge,.nbadge{position:absolute;top:-4px;left:calc(50% + 2px);
   body:has(nav.bottom button[data-tab="chats"].on):has(.chatv) nav.bottom{left:auto;right:12px;transform:none;width:calc(var(--lw) - 24px);z-index:80}
 }
 
-/* ===== تأثير الضغط: نبض + تموج (Ripple) على الأزرار ===== */
-.btn,.mini,.chip,.icon-btn,.x,.seg button,.seg3 button,.seg4 button,.menu button,.hbtn{overflow:hidden;outline:none;
-  -webkit-user-select:none;user-select:none;touch-action:manipulation}
-button:focus,button:focus-visible{outline:none}
+/* ===== تأثير الضغط (اختياري من «حسابي»، متوقف افتراضياً) ===== */
+html.pf .btn,html.pf .mini,html.pf .chip,html.pf .icon-btn,html.pf .x,html.pf .seg button,html.pf .seg3 button,html.pf .seg4 button,html.pf .menu button,html.pf .hbtn{overflow:hidden;outline:none;
+  touch-action:manipulation}
+html.pf button:focus,html.pf button:focus-visible{outline:none}
 @keyframes pls{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(var(--brand-rgb),.32)}
   40%{transform:scale(.97)}
   70%{transform:scale(1.01);box-shadow:0 0 0 7px rgba(var(--brand-rgb),0)}
   100%{transform:scale(1);box-shadow:0 0 0 0 rgba(var(--brand-rgb),0)}}
-.pls{animation:pls .42s ease-out}
+html.pf .pls{animation:pls .45s cubic-bezier(.2,.7,.3,1)}
 .rp{position:absolute;border-radius:50%;background:currentColor;opacity:.3;transform:scale(0);
-  animation:rpl .6s ease-out forwards;pointer-events:none}
+  animation:rpl .65s cubic-bezier(.2,.7,.3,1) forwards;pointer-events:none}
 @keyframes rpl{to{transform:scale(2.4);opacity:0}}
-@media(prefers-reduced-motion:reduce){.pls{animation:none}.rp{animation-duration:.01s}}
-
-/* بطاقات قابلة للضغط: تموج + ضغط خفيف */
-.card[data-id],.card[data-chat]{overflow:hidden;transition:transform .15s ease,box-shadow .2s ease}
-.card[data-id]:active,.card[data-chat]:active{transform:scale(.985)}
+html.pf .card[data-id],html.pf .card[data-chat]{overflow:hidden}
+html.pf .card[data-id]:active,html.pf .card[data-chat]:active{transform:scale(.985)}
 .rp.rpc{opacity:.13;background:rgb(var(--brand-rgb))}
+html.rm .rp,html.rm .pls{animation:none!important}
+
+/* ===== نعومة ووضوح عامّان ===== */
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;-webkit-text-size-adjust:100%}
+.btn,.chip,.mini,.icon-btn,.seg button,.seg3 button,.seg4 button,.menu button,.hbtn,.x{
+  transition:background-color .22s ease,color .22s ease,border-color .22s ease,box-shadow .25s ease,transform .18s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
+.card{transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,border-color .22s ease}
+.sheet{animation:slide .32s cubic-bezier(.2,.8,.2,1)}
+.overlay{animation:fade .22s ease}
+input,select,textarea{transition:border-color .2s ease,box-shadow .2s ease}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(var(--brand-rgb),.18)}
 </style>
 </head>
 <body>
@@ -674,6 +682,7 @@ button:focus,button:focus-visible{outline:none}
     t.appendChild(p); setTimeout(function(){p.remove()},650);
   }
   function down(e){
+    var h=document.documentElement; if(!h.classList.contains("pf")||h.classList.contains("rm")) return;
     var el=e.target; if(!el||!el.closest) return;
     var t=el.closest(PULSE);
     if(t){
@@ -847,8 +856,8 @@ const MODES=[["auto","🌓","تلقائي"],["light","☀️","فاتح"],["dark
 const _mq=matchMedia("(prefers-color-scheme:dark)");
 let _mode=LSget("tmode")||LSget("theme")||"auto", _accent=LSget("accent")||"green";
 if(!ACCENTS.some(a=>a.id===_accent)) _accent="green";
-let _fs=LSget("fs")||"md", _rm=LSget("rm")==="1";
-function applyPrefs(){ const r=document.documentElement; if(_fs==="md") delete r.dataset.fs; else r.dataset.fs=_fs; r.classList.toggle("rm",_rm); }
+let _fs=LSget("fs")||"md", _rm=LSget("rm")==="1", _pf=LSget("pf")==="1";
+function applyPrefs(){ const r=document.documentElement; if(_fs==="md") delete r.dataset.fs; else r.dataset.fs=_fs; r.classList.toggle("rm",_rm); r.classList.toggle("pf",_pf); }
 applyPrefs();
 function applyAppearance(){
   const root=document.documentElement, dark=_mode==="dark"||(_mode==="auto"&&_mq.matches);
@@ -860,6 +869,7 @@ function applyAppearance(){
 }
 const setFs=v=>{ _fs=v; LSset("fs",v); applyPrefs(); };
 const setRm=v=>{ _rm=!!v; LSset("rm",_rm?"1":"0"); applyPrefs(); };
+const setPf=v=>{ _pf=!!v; LSset("pf",_pf?"1":"0"); applyPrefs(); };
 const setMode=m=>{ _mode=m; LSset("tmode",m); applyAppearance(); };
 const setAccent=a=>{ _accent=a; LSset("accent",a); applyAppearance(); };
 if(_mq.addEventListener) _mq.addEventListener("change",()=>{ if(_mode==="auto") applyAppearance(); });
@@ -883,6 +893,7 @@ const settingsBox=()=>{ const ds=LSget("defState")||"";
   <label style="margin-top:4px">حجم الخط</label>
   <div class="seg4" id="fsSeg">${[["sm","صغير"],["md","عادي"],["lg","كبير"],["xl","أكبر"]].map(([k,n])=>`<button type="button" data-f="${k}" class="${_fs===k?"on":""}">${n}</button>`).join("")}</div>
   <label class="swrow"><span><b>تقليل الحركة والتأثيرات</b><div class="hint" style="margin:0">يوقف الحركات المتحركة لتوفير البطارية وتسهيل القراءة.</div></span><input type="checkbox" id="rmChk" ${_rm?"checked":""}><span class="sl"></span></label>
+  <label class="swrow"><span><b>تأثيرات الضغط</b><div class="hint" style="margin:0">نبض وتموج عند لمس الأزرار والبطاقات. متوقفة افتراضياً؛ وعند إيقافها يعود التطبيق كما كان.</div></span><input type="checkbox" id="pfChk" ${_pf?"checked":""}><span class="sl"></span></label>
   <label>الولاية الافتراضية في الرئيسية</label>
   <select id="defState">${opts(STATES,"كل الولايات")}</select>
   <div class="hint">تُطبَّق تلقائياً كفلتر عند فتح التطبيق.</div>
@@ -891,13 +902,14 @@ function bindSettings(){
   const fs=$("#fsSeg"); if(!fs) return;
   fs.onclick=e=>{ const b=e.target.closest("[data-f]"); if(b){ setFs(b.dataset.f); renderMe(); } };
   $("#rmChk").onchange=e=>setRm(e.target.checked);
+  $("#pfChk").onchange=e=>setPf(e.target.checked);
   const ds=$("#defState"); ds.value=LSget("defState")||"";
   ds.onchange=e=>{ LSset("defState",e.target.value); S.filters.state=e.target.value; toast("تم الحفظ ✅"); };
   $("#clrCache").onclick=()=>{ if(!confirm("مسح الإعلانات والرسائل المحفوظة على جهازك؟ (لن يتأثر حسابك)")) return;
     try{ Object.keys(localStorage).filter(k=>k.startsWith("wz_")||k.startsWith("v_")).forEach(k=>localStorage.removeItem(k)); }catch{}
     toast("تم مسح البيانات المحفوظة"); };
   $("#rstSet").onclick=()=>{ ["fs","rm","defState","tmode","theme","accent"].forEach(k=>{ try{localStorage.removeItem(k)}catch{} });
-    _fs="md"; _rm=false; _mode="auto"; _accent="green"; S.filters.state=""; applyPrefs(); applyAppearance(); toast("تمت استعادة الإعدادات"); renderMe(); };
+    _fs="md"; _rm=false; _pf=false; _mode="auto"; _accent="green"; S.filters.state=""; applyPrefs(); applyAppearance(); toast("تمت استعادة الإعدادات"); renderMe(); };
 }
 function bindAppearance(){
   const ms=$("#modeSeg"), ag=$("#accGrid"); if(!ms||!ag) return;
