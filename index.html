@@ -865,9 +865,34 @@ function watchCfg(){
 
 /* ============== Auth ============== */
 const orgOf=()=>S.org||"";
+
+/* ---------- سجل الحساب والدخول (تقرؤه لوحة الإدارة فقط) ---------- */
+const VISIT_GAP=30*60000;               // العودة بعد 30 دقيقة خمول تُحسب دخولاً جديداً
+let _authKind="";                       // "signup" أو "login" عند الدخول من النموذج
+const dayKey=d=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Khartoum"}).format(d||new Date());
+function deviceName(){ const a=navigator.userAgent;
+  const os=/android/i.test(a)?"أندرويد":/iphone|ipad|ipod/i.test(a)?"آيفون / آيباد":/windows/i.test(a)?"ويندوز":/mac/i.test(a)?"ماك":/linux/i.test(a)?"لينكس":"غير معروف";
+  const br=/; wv\)/.test(a)?"تطبيق":/edg/i.test(a)?"Edge":/opr|opera/i.test(a)?"Opera":/samsungbrowser/i.test(a)?"Samsung":/firefox|fxios/i.test(a)?"Firefox":/chrome|crios/i.test(a)?"Chrome":/safari/i.test(a)?"Safari":"متصفح";
+  return os+" • "+br; }
+function trackUser(u){
+  const kind=_authKind; _authKind="";
+  const key="seen_"+u.uid, last=+LSget(key)||0, now=Date.now();
+  LSset(key,String(now));
+  const isNew=!!kind||now-last>VISIT_GAP;
+  const made=Date.parse(u.metadata&&u.metadata.creationTime||"");
+  const data={email:u.email||"",emailVerified:!!u.emailVerified,device:deviceName(),lang:navigator.language||"",lastSeen:serverTimestamp()};
+  if(u.displayName) data.name=u.displayName;
+  if(made) data.createdAt=new Date(made);
+  if(isNew){ data.lastLogin=serverTimestamp(); data.loginCount=increment(1); data.days={[dayKey()]:increment(1)}; }
+  // لا ننتظر النتيجة حتى يعمل التطبيق بدون إنترنت
+  setDoc(doc(db,"accounts",u.uid),data,{merge:true}).catch(e=>console.warn("account",e));
+  if(isNew) addDoc(collection(db,"accounts",u.uid,"logins"),{at:serverTimestamp(),device:data.device,kind:kind||"visit"}).catch(e=>console.warn("login log",e));
+}
+document.addEventListener("visibilitychange",()=>{ const u=auth.currentUser; if(u) { if(document.hidden) LSset("seen_"+u.uid,String(Date.now())); else trackUser(u); } });
 async function saveProfile(name,org){
   await updateProfile(S.user,{displayName:name}); S.org=org; cacheSet("org_"+S.user.uid,org);
   try{ await setDoc(doc(db,"users",S.user.uid),{name,org,updatedAt:serverTimestamp()},{merge:true}); }catch(e){ console.warn("users",e); }
+  setDoc(doc(db,"accounts",S.user.uid),{name,org,email:S.user.email||""},{merge:true}).catch(e=>console.warn("account",e));
   S.jobs.filter(j=>j.uid===S.user.uid).forEach(j=>{ updateDoc(doc(db,"jobs",j.id),{ownerName:name,ownerOrg:org}).catch(()=>{}); j.ownerName=name; j.ownerOrg=org; });
 }
 let markResume=()=>{};
@@ -876,7 +901,8 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) LSset("w
 let _resumed=false, _chatBack=false;
 onAuthStateChanged(auth, async u=>{
   stopChats(); S.user=u; S.isAdmin=false; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):"";
-  if(u){ getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org); } }).catch(()=>{}); }
+  if(u){ trackUser(u); getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org);
+    if(S.org) setDoc(doc(db,"accounts",u.uid),{org:S.org},{merge:true}).catch(()=>{}); } }).catch(()=>{}); }
   if(u){
     S.favs=new Set(cacheGet("favs_"+u.uid)||[]); S.isAdmin=!!cacheGet("adm_"+u.uid);   // يظهر فوراً حتى بدون إنترنت
     startChats(); render();
@@ -913,12 +939,13 @@ function authModal(mode="login"){
     $("#af",sh).onsubmit=async e=>{ e.preventDefault(); const f=new FormData(e.target), b=$("button[type=submit]",sh);
       b.disabled=true; $("#aerr",sh).textContent="";
       try{
+        _authKind=mode==="login"?"login":"signup";
         if(mode==="login") await signInWithEmailAndPassword(auth,f.get("email").trim(),f.get("pass"));
         else{ const c=await createUserWithEmailAndPassword(auth,f.get("email").trim(),f.get("pass"));
           const nm=String(f.get("name")||"").trim(); if(nm.length<2) throw {message:"اكتب اسمك"};
           await updateProfile(c.user,{displayName:nm}); S.user=c.user; await saveProfile(nm,String(f.get("org")||"").trim()); }
         closeModal(); toast("تم بنجاح ✅");
-      }catch(x){ $("#aerr",sh).textContent=fireErr(x); b.disabled=false; }
+      }catch(x){ _authKind=""; $("#aerr",sh).textContent=fireErr(x); b.disabled=false; }
     };
   });
 }
@@ -1734,6 +1761,9 @@ function accountModal(done){
         const mine=await getDocs(query(collection(db,"jobs"),where("uid","==",S.user.uid)));
         for(const d of mine.docs){ try{ await removeJob(d.id); }catch(e2){ console.warn(e2); } }
         try{ await deleteDoc(doc(db,"users",S.user.uid)); }catch{}
+        try{ const lg=await getDocs(collection(db,"accounts",S.user.uid,"logins"));
+          for(const d of lg.docs) await deleteDoc(d.ref);
+          await deleteDoc(doc(db,"accounts",S.user.uid)); }catch(e2){ console.warn(e2); }
         await deleteUser(S.user); closeModal(); toast("تم حذف حسابك"); go("home");
       }catch(x){ er.textContent=fireErr(x); b.disabled=false; } };
   });
@@ -2255,6 +2285,18 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
           && request.resource.data.createdAt == request.time;
         allow update, delete: if false;   // الرسائل لا تُعدَّل ولا تُحذف
+      }
+    }
+
+    // ===== حسابات المستخدمين وسجل الدخول (خاصة: صاحب الحساب والمدير فقط) =====
+    match /accounts/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if signedIn() && request.auth.uid == uid;
+      allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+      match /logins/{lid} {
+        allow read, delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+        allow create: if signedIn() && request.auth.uid == uid;
       }
     }
 
