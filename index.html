@@ -149,13 +149,14 @@ main{max-width:900px;margin:0 auto;padding:16px}
 .ann.ok{background:rgba(var(--brand-rgb),.12);color:var(--brand);border-color:rgba(var(--brand-rgb),.3)}
 .ann.bad{background:rgba(214,69,69,.12);color:#d64545;border-color:rgba(214,69,69,.3)}
 .pub{display:flex;align-items:center;gap:9px;margin:2px 0 8px;padding:6px 12px 6px 7px;width:fit-content;max-width:100%;border-radius:14px;background:linear-gradient(135deg,rgba(var(--brand-rgb),.14),rgba(var(--brand-rgb),.04));border:1px solid rgba(var(--brand-rgb),.28)}
-.pub .pav{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+.pub .pav{overflow:hidden;width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand-2))}
 .pub .pn{font-weight:800;font-size:13px;color:var(--brand);white-space:normal;overflow-wrap:anywhere;line-height:1.5}
 .pub .ptx{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;line-height:1.5}
 .shw{display:flex;align-items:flex-start;gap:10px;margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font-size:14px}
 .shw input{width:auto;margin-top:4px}
 .pub .po{font-size:11.5px;font-weight:700;color:var(--muted);white-space:normal;overflow-wrap:anywhere;line-height:1.5}
 .pub .pk{font-size:11px;color:var(--muted)}
+.pav img{width:100%;height:100%;object-fit:cover;display:block}
 .pub.big{padding:8px 16px 8px 8px;border-radius:16px}.pub.big .pav{width:36px;height:36px;font-size:17px}.pub.big .pn{font-size:15px}
 [data-theme="dark"] .pub .pn{color:var(--brand-l)}
 .tag.feat{background:var(--accent);color:#3a2500}
@@ -1078,10 +1079,10 @@ const RESUME=(()=>{ const t=+LSget("wz_resume")||0; LSset("wz_resume","0"); retu
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) LSset("wz_resume","0"); });
 let _resumed=false, _chatBack=false;
 onAuthStateChanged(auth, async u=>{
-  stopChats(); S.user=u; S.isAdmin=false; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):""; S.photo=u?(cacheGet("photo_"+u.uid)||""):"";
+  stopChats(); S.user=u; S.isAdmin=false; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):""; S.photo=u?(cacheGet("photo_"+u.uid)||""):""; S.thumb=u?(cacheGet("thumb_"+u.uid)||""):"";
   if(u) getDoc(doc(db,"accounts",u.uid)).then(d=>{ const p=d.exists()&&d.data().phone; if(typeof p==="string"){ S.phone=p; cacheSet("phone_"+u.uid,p); } }).catch(()=>{});
   if(u){ trackUser(u); getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org);
-    { const ph=typeof d.data().photo==="string"?d.data().photo:""; if(ph!==S.photo){ S.photo=ph; cacheSet("photo_"+u.uid,ph); if(S.tab==="me") renderMe(); } }
+    { const ph=typeof d.data().photo==="string"?d.data().photo:""; const th=typeof d.data().thumb==="string"?d.data().thumb:""; if(th!==S.thumb){ S.thumb=th; cacheSet("thumb_"+u.uid,th); } if(ph!==S.photo){ S.photo=ph; cacheSet("photo_"+u.uid,ph); if(S.tab==="me") renderMe(); } }
     if(S.org) setDoc(doc(db,"accounts",u.uid),{org:S.org},{merge:true}).catch(()=>{}); } }).catch(()=>{}); }
   if(u){
     S.favs=new Set(cacheGet("favs_"+u.uid)||[]); S.isAdmin=!!cacheGet("adm_"+u.uid);   // يظهر فوراً حتى بدون إنترنت
@@ -1265,7 +1266,7 @@ const pubBadge=(j,big)=>{
   const n=pubName(j), o=String(j.ownerOrg||"").trim(), showN=j.showName!==false;
   const main=showN?n:o; if(!main) return "";
   const sub=(showN&&o)?o:"";
-  return `<div class="pub${big?" big":""}" title="ناشر الإعلان"><span class="pav">${esc(main[0])}</span><span class="ptx"><span class="pn">${esc(main)}</span>${sub?`<span class="po">🏢 ${esc(sub)}</span>`:""}${big?`<span class="pk">${j.uid==="admin"?"✓ حساب الإدارة":"ناشر الإعلان"}</span>`:""}</span></div>`};
+  return `<div class="pub${big?" big":""}" title="ناشر الإعلان"><span class="pav">${(()=>{ const t=(S.user&&j.uid===S.user.uid&&S.thumb)||j.ownerThumb; return t?`<img src="${esc(t)}" alt="">`:esc(main[0]); })()}</span><span class="ptx"><span class="pn">${esc(main)}</span>${sub?`<span class="po">🏢 ${esc(sub)}</span>`:""}${big?`<span class="pk">${j.uid==="admin"?"✓ حساب الإدارة":"ناشر الإعلان"}</span>`:""}</span></div>`};
 const FXPAL={green:["#0e8a65","#6fe0b6"],gold:["#f5a524","#ffe08a"],blue:["#2b7de9","#7fd4ff"],pink:["#ff4d8d","#ffb3d1"],purple:["#7a4dff","#d28bff"],red:["#e5383b","#ff9f43"],rainbow:["#ff3b3b","#a855f7"]};
 const FXSP={slow:5,normal:3,fast:1.6};
 const okC=v=>/^#[0-9a-f]{3,8}$/i.test(String(v||""));
@@ -1447,31 +1448,32 @@ async function renderMine(){
   }catch(x){ view.innerHTML=`<div class="empty"><b>⚠️</b>${esc(fireErr(x))}</div>`; }
 }
 
-function resizeImg(file,max=256){
+function resizeImg(file,max=256,q=.82){
   return new Promise((res,rej)=>{
     const url=URL.createObjectURL(file), im=new Image();
     im.onload=()=>{ try{
       const side=Math.min(im.width,im.height), sx=(im.width-side)/2, sy=(im.height-side)/2, out=Math.min(max,side);
       const c=document.createElement("canvas"); c.width=c.height=out;
       c.getContext("2d").drawImage(im,sx,sy,side,side,0,0,out,out);
-      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg",.82));
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg",q));
     }catch(x){ rej(x); } };
     im.onerror=()=>{ URL.revokeObjectURL(url); rej(new Error("img")); };
     im.src=url;
   });
 }
-async function saveAvatar(data){
+async function saveAvatar(data,thumb=""){
   if(!S.user) return;
   const uid=S.user.uid;
-  try{ await setDoc(doc(db,"users",uid),{photo:data,updatedAt:serverTimestamp()},{merge:true}); }
+  try{ await setDoc(doc(db,"users",uid),{photo:data,thumb,updatedAt:serverTimestamp()},{merge:true}); }
   catch(x){ toast(fireErr(x)); return; }
-  S.photo=data; cacheSet("photo_"+uid,data);
+  S.photo=data; S.thumb=thumb; cacheSet("photo_"+uid,data); cacheSet("thumb_"+uid,thumb);
+  S.jobs.filter(j=>j.uid===uid).forEach(j=>{ j.ownerThumb=thumb; updateDoc(doc(db,"jobs",j.id),{ownerThumb:thumb}).catch(()=>{}); });
   setDoc(doc(db,"accounts",uid),{photo:data},{merge:true}).catch(()=>{});
   toast(data?"تم تحديث الصورة ✅":"تمت إزالة الصورة"); renderMe();
 }
 async function setAvatar(file){
   if(!file.type.startsWith("image/")) return toast("اختر ملف صورة");
-  try{ toast("جاري معالجة الصورة..."); await saveAvatar(await resizeImg(file)); }
+  try{ toast("جاري معالجة الصورة..."); await saveAvatar(await resizeImg(file),await resizeImg(file,64,.72)); }
   catch(x){ toast("تعذّر قراءة الصورة"); }
 }
 function renderMe(){
@@ -2195,7 +2197,7 @@ function postForm(job){
              lat:d.lat!==""&&d.lat!=null&&isFinite(Number(d.lat))?Number(d.lat):null,lng:d.lng!==""&&d.lng!=null&&isFinite(Number(d.lng))?Number(d.lng):null,
              mapUrl:/^https?:\/\//i.test((d.mapUrl||"").trim())?d.mapUrl.trim():""};
         if(e){ await updateDoc(doc(db,"jobs",job.id),data); delImgs(removedIds); toast("تم حفظ التعديلات ✅"); closeModal(); }
-        else{ await addDoc(collection(db,"jobs"),{...data,uid:S.user.uid,ownerName:S.user.displayName||"",ownerOrg:orgOf(),status:"active",featured:false,views:0,createdAt:serverTimestamp()});
+        else{ await addDoc(collection(db,"jobs"),{...data,uid:S.user.uid,ownerName:S.user.displayName||"",ownerOrg:orgOf(),ownerThumb:S.thumb||"",status:"active",featured:false,views:0,createdAt:serverTimestamp()});
           try{localStorage.removeItem("wz_draft"); localStorage.setItem("wz_resume","0")}catch{}
           toast("تم نشر إعلانك 🎉"); go("mine",true,true); }
         loadJobs();
