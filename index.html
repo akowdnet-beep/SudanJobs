@@ -52,11 +52,17 @@
 [data-accent="blue"]{--brand:#1d5fd1;--brand-2:#3b82f6;--brand-rgb:29,95,209;--brand2-rgb:59,130,246;--brand-l:#8ab4ff;--bg:#f1f5fb;--line:#e0e8f3;--text:#12203a;--muted:#667794}
 [data-accent="purple"]{--brand:#6a3fc8;--brand-2:#8b5cf6;--brand-rgb:106,63,200;--brand2-rgb:139,92,246;--brand-l:#c0a6ff;--bg:#f5f3fb;--line:#e6e1f3;--text:#1e1636;--muted:#7a7194}
 [data-accent="rose"]{--brand:#c2255c;--brand-2:#e8497f;--brand-rgb:194,37,92;--brand2-rgb:232,73,127;--brand-l:#ff9ebe;--bg:#fbf3f6;--line:#f1dfe6;--text:#2e1420;--muted:#8f6b79}
+[data-accent="red"]{--brand:#d32f2f;--brand-2:#ef5350;--brand-rgb:211,47,47;--brand2-rgb:239,83,80;--brand-l:#ff9a98;--bg:#fbf2f2;--line:#f1dcdc;--text:#2e1414;--muted:#8f6b6b}
+[data-accent="cyan"]{--brand:#0b7fa0;--brand-2:#1ba8d0;--brand-rgb:11,127,160;--brand2-rgb:27,168,208;--brand-l:#7fd6f0;--bg:#f0f7fa;--line:#dcebf1;--text:#10242c;--muted:#64818d}
+[data-accent="brown"]{--brand:#8a5232;--brand-2:#b0724a;--brand-rgb:138,82,50;--brand2-rgb:176,114,74;--brand-l:#e2b08c;--bg:#f9f4f0;--line:#eaddd3;--text:#2a1b12;--muted:#85705f}
 [data-accent="gold"]{--brand:#a86a06;--brand-2:#d9951c;--brand-rgb:168,106,6;--brand2-rgb:217,149,28;--brand-l:#f3c46a;--bg:#faf6ee;--line:#efe5d2;--text:#2b2210;--muted:#8a7a58}
 [data-accent="slate"]{--brand:#334155;--brand-2:#52627a;--brand-rgb:51,65,85;--brand2-rgb:82,98,122;--brand-l:#a9b8cf;--bg:#f2f4f7;--line:#e2e6ec;--text:#161c27;--muted:#697386}
 [data-theme="dark"][data-accent="blue"]{--bg:#0b111d;--card:#131b2b;--line:#222f47;--text:#e8eefb;--muted:#92a0bd}
 [data-theme="dark"][data-accent="purple"]{--brand:#7c52dc;--brand-rgb:124,82,220;--bg:#110d1b;--card:#1a1426;--line:#2c2342;--text:#efe9fb;--muted:#a197bd}
 [data-theme="dark"][data-accent="rose"]{--brand:#d63a73;--brand-rgb:214,58,115;--bg:#1a0e13;--card:#24151b;--line:#3a2430;--text:#fbe9f0;--muted:#bd97a6}
+[data-theme="dark"][data-accent="red"]{--brand:#e04444;--brand-rgb:224,68,68;--bg:#1a0e0e;--card:#241515;--line:#3a2424;--text:#fbe9e9;--muted:#bd9797}
+[data-theme="dark"][data-accent="cyan"]{--brand:#1d9cc4;--brand-rgb:29,156,196;--bg:#0b141a;--card:#121e26;--line:#203440;--text:#e6f3f8;--muted:#92aab5}
+[data-theme="dark"][data-accent="brown"]{--brand:#b0724a;--brand-rgb:176,114,74;--bg:#16100c;--card:#201813;--line:#37291f;--text:#f6ebe3;--muted:#b9a392}
 [data-theme="dark"][data-accent="gold"]{--bg:#17130a;--card:#211b0e;--line:#382e18;--text:#faf1da;--muted:#bba982}
 [data-theme="dark"][data-accent="slate"]{--brand:#5b6f8c;--brand-2:#7387a6;--brand-rgb:91,111,140;--brand2-rgb:115,135,166;--bg:#0e1218;--card:#161c25;--line:#252e3b;--text:#e8edf5;--muted:#97a3b6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -343,6 +349,9 @@ nav.bottom button[data-tab="fav"].glow{animation:navGlow 1s ease-out}
 .sw i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-size:17px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
 .sw.on{border-color:var(--brand);box-shadow:0 0 0 3px rgba(var(--brand-rgb),.18)}
 .sw:active{transform:scale(.95)}
+footer .f-app{color:var(--text);font-weight:700;font-size:clamp(12px,3.8vw,14px);white-space:nowrap}
+footer .f-note{color:var(--brand);font-weight:700;font-size:clamp(10px,3.1vw,12px);margin-top:4px;white-space:nowrap}
+[data-theme="dark"] footer .f-note{color:var(--brand-l)}
 footer .credit{margin-top:6px;font-weight:700;font-size:12px}
 footer .rights{margin-top:3px;font-size:10px;font-weight:700;color:#e5383b}
 /* Chat */
@@ -552,8 +561,8 @@ label.btn{display:inline-block;margin:0;font-size:15px;font-weight:700;text-alig
 #thBox>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;-webkit-user-select:none;user-select:none}
 #thBox>summary::-webkit-details-marker{display:none}
 #thBox>summary h4{margin:0}
-#thBox>summary::after{content:"▾";font-size:20px;color:var(--muted)}
-#thBox[open]>summary::after{content:"▴"}
+#thBox>summary::after{content:"";flex:none;width:36px;height:36px;border-radius:50%;background:rgba(var(--brand-rgb),.14) no-repeat center/20px 20px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");transition:transform .25s}
+#thBox[open]>summary::after{transform:rotate(180deg)}
 #thBox[open]>summary{margin-bottom:12px}
 
 /* ===== إصلاح تداخل القائمة السفلية في الشاشات الصغيرة + توسيط رقم الإشعار ===== */
@@ -850,6 +859,9 @@ const ACCENTS=[
   {id:"blue",n:"الأزرق",c:["#1d5fd1","#3b82f6"]},
   {id:"purple",n:"البنفسجي",c:["#6a3fc8","#8b5cf6"]},
   {id:"rose",n:"الوردي",c:["#c2255c","#e8497f"]},
+  {id:"red",n:"الأحمر",c:["#d32f2f","#ef5350"]},
+  {id:"cyan",n:"السماوي",c:["#0b7fa0","#1ba8d0"]},
+  {id:"brown",n:"البني",c:["#8a5232","#b0724a"]},
   {id:"gold",n:"الذهبي",c:["#a86a06","#d9951c"]},
   {id:"slate",n:"الرمادي",c:["#334155","#52627a"]}];
 const MODES=[["auto","🌓","تلقائي"],["light","☀️","فاتح"],["dark","🌙","داكن"]];
@@ -877,7 +889,11 @@ applyAppearance();
 themeBtn.onclick=()=>{ setMode(document.documentElement.dataset.theme==="dark"?"light":"dark"); if(S.tab==="me") renderMe(); };
 const appearanceBox=()=>`<details class="box" id="thBox" ${LSget("thOpen")==="1"?"open":""}><summary><h4>🎨 المظهر</h4></summary>
   <div class="seg3" id="modeSeg">${MODES.map(([k,i,n])=>`<button type="button" data-m="${k}" class="${_mode===k?"on":""}">${i} ${n}</button>`).join("")}</div>
-  <div class="themes" id="accGrid">${ACCENTS.map(a=>`<button type="button" class="sw ${_accent===a.id?"on":""}" data-a="${a.id}"><i style="background:linear-gradient(135deg,${a.c[0]},${a.c[1]})">${_accent===a.id?"✓":""}</i>${a.n}</button>`).join("")}</div></details>`;
+  <div class="themes" id="accGrid">${ACCENTS.map(a=>`<button type="button" class="sw ${_accent===a.id?"on":""}" data-a="${a.id}"><i style="background:linear-gradient(135deg,${a.c[0]},${a.c[1]})">${_accent===a.id?"✓":""}</i>${a.n}</button>`).join("")}</div>
+</details>
+<div class="box">
+  <label class="swrow"><span><b>تقليل الحركة والتأثيرات</b><div class="hint" style="margin:0">يوقف الحركات المتحركة لتوفير البطارية وتسهيل القراءة.</div></span><input type="checkbox" id="rmChk" ${_rm?"checked":""}><span class="sl"></span></label>
+  <label class="swrow"><span><b>تأثيرات الضغط</b><div class="hint" style="margin:0">نبض وتموج خفيف عند لمس الأزرار والبطاقات.</div></span><input type="checkbox" id="pfChk" ${_pf?"checked":""}><span class="sl"></span></label></div>`;
 // حفظ حالة الطي حتى لا تنغلق القائمة عند اختيار لون أو وضع
 document.addEventListener("toggle",e=>{ if(e.target.id==="thBox") LSset("thOpen",e.target.open?"1":"0"); },true);
 function confirmLogout(){
@@ -889,14 +905,12 @@ function confirmLogout(){
       catch(x){ toast(fireErr(x)); e.target.disabled=false; } }; });
 }
 const settingsBox=()=>{ const ds=LSget("defState")||"";
-  return `<div class="box"><h4>⚙️ الإعدادات</h4>
-  <label style="margin-top:4px">حجم الخط</label>
-  <div class="seg4" id="fsSeg">${[["sm","صغير"],["md","عادي"],["lg","كبير"],["xl","أكبر"]].map(([k,n])=>`<button type="button" data-f="${k}" class="${_fs===k?"on":""}">${n}</button>`).join("")}</div>
-  <label class="swrow"><span><b>تقليل الحركة والتأثيرات</b><div class="hint" style="margin:0">يوقف الحركات المتحركة لتوفير البطارية وتسهيل القراءة.</div></span><input type="checkbox" id="rmChk" ${_rm?"checked":""}><span class="sl"></span></label>
-  <label class="swrow"><span><b>تأثيرات الضغط</b><div class="hint" style="margin:0">نبض وتموج خفيف عند لمس الأزرار والبطاقات.</div></span><input type="checkbox" id="pfChk" ${_pf?"checked":""}><span class="sl"></span></label>
+  return `<div class="box">
   <label>الولاية الافتراضية في الرئيسية</label>
   <select id="defState">${opts(STATES,"كل الولايات")}</select>
   <div class="hint">تُطبَّق تلقائياً كفلتر عند فتح التطبيق.</div>
+  <label style="margin-top:12px">حجم الخط</label>
+  <div class="seg4" id="fsSeg">${[["sm","صغير"],["md","عادي"],["lg","كبير"],["xl","أكبر"]].map(([k,n])=>`<button type="button" data-f="${k}" class="${_fs===k?"on":""}">${n}</button>`).join("")}</div>
   <div class="actions" style="margin-top:12px"><button type="button" class="btn ghost" id="clrCache">🧹 مسح البيانات المحفوظة</button><button type="button" class="btn ghost" id="rstSet">↺ استعادة الافتراضي</button></div></div>`; };
 function bindSettings(){
   const fs=$("#fsSeg"); if(!fs) return;
@@ -916,7 +930,7 @@ function bindAppearance(){
   ms.onclick=e=>{ const b=e.target.closest("[data-m]"); if(b){ setMode(b.dataset.m); renderMe(); } };
   ag.onclick=e=>{ const b=e.target.closest("[data-a]"); if(b){ setAccent(b.dataset.a); renderMe(); } };
 }
-const FOOT=(extra="")=>`<footer>© ${esc(CFG.appName)}${esc(extra)}<div class="credit">${esc(CFG.creditText)}</div><div class="rights">${esc(CFG.rightsText)}</div></footer>`;
+const FOOT=(extra="")=>`<footer><div class="f-app">© ${esc(CFG.appName)}</div>${extra?`<div class="f-note">${esc(extra)}</div>`:""}<div class="credit">${esc(CFG.creditText)}</div><div class="rights">${esc(CFG.rightsText)}</div></footer>`;
 
 /* ===== شعار الشنطة: حركة مختلفة كلما عدت للتطبيق ===== */
 const LOGO_ANIMS=["heart","bounce","swing","wiggle","flip","float","pop","spin"];
@@ -1307,7 +1321,7 @@ function renderHome(){
     <div class="meta"><span id="cnt"></span>${(f.state||f.cat||f.type||f.q||f.kind)?`<a href="#" id="clr" style="color:var(--brand);font-weight:700">مسح الفلاتر</a>`:""}</div>
     <div class="list" id="list"></div>
     <button class="btn alt more hidden" id="more">عرض المزيد</button>
-    ${FOOT(CFG.footNote?" — "+CFG.footNote:"")}`;
+    ${FOOT(CFG.footNote||"")}`;
   $("#fState").value=f.state; $("#fCat").value=f.cat; $("#fType").value=f.type; $("#q").value=f.q;
   const upd=()=>{ S.shown=PAGE; renderHome(); };
   $("#fState").onchange=e=>{f.state=e.target.value;upd()};
