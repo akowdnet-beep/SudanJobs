@@ -930,7 +930,7 @@ function bindAppearance(){
   ms.onclick=e=>{ const b=e.target.closest("[data-m]"); if(b){ setMode(b.dataset.m); renderMe(); } };
   ag.onclick=e=>{ const b=e.target.closest("[data-a]"); if(b){ setAccent(b.dataset.a); renderMe(); } };
 }
-const FOOT=(extra="")=>`<footer><div class="f-app">© ${esc(CFG.appName)}</div>${extra?`<div class="f-note">${esc(extra)}</div>`:""}<div class="credit">${esc(CFG.creditText)}</div><div class="rights">${esc(CFG.rightsText)}</div></footer>`;
+const FOOT=(extra="")=>`<footer><div class="f-app">${esc(CFG.appName)} ©</div>${extra?`<div class="f-note">${esc(extra)}</div>`:""}<div class="credit">${esc(CFG.creditText)}</div><div class="rights">${esc(CFG.rightsText)}</div></footer>`;
 
 /* ===== شعار الشنطة: حركة مختلفة كلما عدت للتطبيق ===== */
 const LOGO_ANIMS=["heart","bounce","swing","wiggle","flip","float","pop","spin"];
