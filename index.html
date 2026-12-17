@@ -1494,6 +1494,12 @@ async function setAvatar(file){
   try{ toast("جاري معالجة الصورة..."); await saveAvatar(await resizeImg(file),await resizeImg(file,64,.72)); }
   catch(x){ toast("تعذّر قراءة الصورة"); }
 }
+function confirmDelPhoto(){
+  openModal(`<div class="sheet-head"><h2>حذف الصورة</h2><button class="x" onclick="closeModal()">✕</button></div>
+    <p style="text-align:center;line-height:1.9">هل أنت متأكد من حذف صورتك الشخصية؟</p>
+    <div class="actions"><button class="btn danger" id="dpY">نعم</button><button class="btn ghost" onclick="closeModal()">إلغاء</button></div>`,
+  sh=>{ $("#dpY",sh).onclick=async e=>{ e.target.disabled=true; await saveAvatar(""); closeModal(); }; });
+}
 function renderMe(){
   if(!S.user){ view.innerHTML=`<div style="height:12px"></div>`+gate("مرحباً بك في "+CFG.appName)+appearanceBox()+settingsBox()+FOOT(); bindAppearance(); bindSettings(); return bindGate(); }
   const u=S.user, name=u.displayName||u.email.split("@")[0];
@@ -1522,7 +1528,7 @@ function renderMe(){
   bindAppearance(); bindSettings();
   $("#avPick").onclick=()=>$("#avFile").click();
   $("#avFile").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) setAvatar(f); };
-  $("#avBadge").onclick=e=>{ if(S.photo){ e.stopPropagation(); if(confirm("إزالة صورتك الشخصية؟")) saveAvatar(""); } };
+  $("#avBadge").onclick=e=>{ if(S.photo){ e.stopPropagation(); confirmDelPhoto(); } };
   $("#mkpost").onclick=()=>go("post");
   $("#edp").onclick=()=>accountModal(()=>renderMe());
   $("#myads").onclick=()=>go("mine");
