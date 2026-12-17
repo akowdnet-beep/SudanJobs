@@ -286,6 +286,10 @@ textarea{min-height:110px;resize:vertical}
 .avatar{width:56px;height:56px;border-radius:50%;background:var(--brand);color:#fff;display:grid;
   place-items:center;font-size:24px;font-weight:800;overflow:hidden}
 .avatar img{width:100%;height:100%;object-fit:cover}
+.avwrap{position:relative;flex:none;width:72px;height:72px;cursor:pointer}
+.avwrap .avatar{width:72px;height:72px;font-size:30px}
+.avwrap .cam{position:absolute;bottom:-2px;inset-inline-start:-2px;width:26px;height:26px;border-radius:50%;background:var(--card);border:2px solid var(--brand);display:grid;place-items:center;font-size:13px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.rmphoto{background:none;border:0;color:var(--danger);font-size:12px;font-weight:700;cursor:pointer;padding:4px 0;margin-top:2px;font-family:inherit}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
 .stat b{display:block;font-size:20px;color:var(--brand)}
@@ -1074,9 +1078,10 @@ const RESUME=(()=>{ const t=+LSget("wz_resume")||0; LSset("wz_resume","0"); retu
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) LSset("wz_resume","0"); });
 let _resumed=false, _chatBack=false;
 onAuthStateChanged(auth, async u=>{
-  stopChats(); S.user=u; S.isAdmin=false; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):"";
+  stopChats(); S.user=u; S.isAdmin=false; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):""; S.photo=u?(cacheGet("photo_"+u.uid)||""):"";
   if(u) getDoc(doc(db,"accounts",u.uid)).then(d=>{ const p=d.exists()&&d.data().phone; if(typeof p==="string"){ S.phone=p; cacheSet("phone_"+u.uid,p); } }).catch(()=>{});
   if(u){ trackUser(u); getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org);
+    { const ph=typeof d.data().photo==="string"?d.data().photo:""; if(ph!==S.photo){ S.photo=ph; cacheSet("photo_"+u.uid,ph); if(S.tab==="me") renderMe(); } }
     if(S.org) setDoc(doc(db,"accounts",u.uid),{org:S.org},{merge:true}).catch(()=>{}); } }).catch(()=>{}); }
   if(u){
     S.favs=new Set(cacheGet("favs_"+u.uid)||[]); S.isAdmin=!!cacheGet("adm_"+u.uid);   // يظهر فوراً حتى بدون إنترنت
@@ -1442,14 +1447,42 @@ async function renderMine(){
   }catch(x){ view.innerHTML=`<div class="empty"><b>⚠️</b>${esc(fireErr(x))}</div>`; }
 }
 
+function resizeImg(file,max=256){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file), im=new Image();
+    im.onload=()=>{ try{
+      const side=Math.min(im.width,im.height), sx=(im.width-side)/2, sy=(im.height-side)/2, out=Math.min(max,side);
+      const c=document.createElement("canvas"); c.width=c.height=out;
+      c.getContext("2d").drawImage(im,sx,sy,side,side,0,0,out,out);
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg",.82));
+    }catch(x){ rej(x); } };
+    im.onerror=()=>{ URL.revokeObjectURL(url); rej(new Error("img")); };
+    im.src=url;
+  });
+}
+async function saveAvatar(data){
+  if(!S.user) return;
+  const uid=S.user.uid;
+  try{ await setDoc(doc(db,"users",uid),{photo:data,updatedAt:serverTimestamp()},{merge:true}); }
+  catch(x){ toast(fireErr(x)); return; }
+  S.photo=data; cacheSet("photo_"+uid,data);
+  setDoc(doc(db,"accounts",uid),{photo:data},{merge:true}).catch(()=>{});
+  toast(data?"تم تحديث الصورة ✅":"تمت إزالة الصورة"); renderMe();
+}
+async function setAvatar(file){
+  if(!file.type.startsWith("image/")) return toast("اختر ملف صورة");
+  try{ toast("جاري معالجة الصورة..."); await saveAvatar(await resizeImg(file)); }
+  catch(x){ toast("تعذّر قراءة الصورة"); }
+}
 function renderMe(){
   if(!S.user){ view.innerHTML=`<div style="height:12px"></div>`+gate("مرحباً بك في "+CFG.appName)+appearanceBox()+settingsBox()+FOOT(); bindAppearance(); bindSettings(); return bindGate(); }
   const u=S.user, name=u.displayName||u.email.split("@")[0];
   view.innerHTML=`
     <div class="box"><div class="profile">
-      <div class="avatar">${u.photoURL?`<img src="${esc(u.photoURL)}" alt="">`:esc(name[0]||"م")}</div>
+      <div class="avwrap" id="avPick" title="تغيير الصورة"><div class="avatar">${(S.photo||u.photoURL)?`<img src="${esc(S.photo||u.photoURL)}" alt="">`:esc(name[0]||"م")}</div><span class="cam">📷</span></div>
+      <input type="file" id="avFile" accept="image/*" hidden>
       <div><b style="font-size:18px">${esc(name)}</b>${orgOf()?`<div class="hint">🏢 ${esc(orgOf())}</div>`:""}<div class="hint" dir="ltr" style="text-align:right">${esc(u.email)}</div>
-      ${S.isAdmin?`<span class="tag feat">مشرف</span>`:""}</div></div>
+      ${S.isAdmin?`<span class="tag feat">مشرف</span>`:""}${S.photo?`<div><button type="button" class="rmphoto" id="avDel">🗑 إزالة الصورة</button></div>`:""}</div></div>
       <button class="btn alt full" id="edp" style="margin-top:12px">✏️ تعديل بياناتي (الاسم، البريد، كلمة المرور)</button></div>
     <div class="stats">
       <div class="stat"><b>${S.jobs.filter(j=>j.uid===u.uid).length}</b><small>إعلاناتي</small></div>
@@ -1467,6 +1500,9 @@ function renderMe(){
     <div class="menu"><button id="out" class="dng"><span class="mi">🚪</span><span class="mt">تسجيل الخروج</span></button></div>
     ${FOOT()}`;
   bindAppearance(); bindSettings();
+  $("#avPick").onclick=()=>$("#avFile").click();
+  $("#avFile").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) setAvatar(f); };
+  const avd=$("#avDel"); if(avd) avd.onclick=()=>saveAvatar("");
   $("#mkpost").onclick=()=>go("post");
   $("#edp").onclick=()=>accountModal(()=>renderMe());
   $("#myads").onclick=()=>go("mine");
