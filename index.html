@@ -875,7 +875,7 @@ const MODES=[["auto","🌓","تلقائي"],["light","☀️","فاتح"],["dark
 const _mq=matchMedia("(prefers-color-scheme:dark)");
 let _mode=LSget("tmode")||LSget("theme")||"auto", _accent=LSget("accent")||"green";
 if(!ACCENTS.some(a=>a.id===_accent)) _accent="green";
-let _fs=LSget("fs")||"md", _rm=LSget("rm")==="1", _pf=LSget("pf")==="1", _cmp=LSget("cmp")==="1", _vib=LSget("vib")==="1", _sort=LSget("sort")||"new";
+let _fs=LSget("fs")||"md", _rm=LSget("rm")==="1", _pf=LSget("pf")==="1", _cmp=LSget("cmp")==="1", _sort=LSget("sort")||"new";
 function applyPrefs(){ const r=document.documentElement; if(_fs==="md") delete r.dataset.fs; else r.dataset.fs=_fs; r.classList.toggle("rm",_rm); r.classList.toggle("pf",_pf); r.classList.toggle("cmp",_cmp); }
 applyPrefs();
 function applyAppearance(){
@@ -889,8 +889,6 @@ function applyAppearance(){
 const setFs=v=>{ _fs=v; LSset("fs",v); applyPrefs(); };
 const setRm=v=>{ _rm=!!v; LSset("rm",_rm?"1":"0"); applyPrefs(); };
 const setCmp=v=>{ _cmp=!!v; LSset("cmp",_cmp?"1":"0"); applyPrefs(); };
-const setVib=v=>{ _vib=!!v; LSset("vib",_vib?"1":"0"); if(_vib&&navigator.vibrate) navigator.vibrate(30); };
-document.addEventListener("click",e=>{ if(_vib&&navigator.vibrate&&e.target.closest("button,.chip,.card,nav.bottom,.sw")) try{navigator.vibrate(8)}catch{} },true);
 const setPf=v=>{ _pf=!!v; LSset("pf",_pf?"1":"0"); applyPrefs(); };
 const setMode=m=>{ _mode=m; LSset("tmode",m); applyAppearance(); };
 const setAccent=a=>{ _accent=a; LSset("accent",a); applyAppearance(); };
@@ -903,7 +901,8 @@ const appearanceBox=()=>`<details class="box" id="thBox" ${LSget("thOpen")==="1"
 </details>
 <div class="box">
   <label class="swrow"><span><b>تقليل الحركة والتأثيرات</b><div class="hint" style="margin:0">يوقف الحركات المتحركة لتوفير البطارية وتسهيل القراءة.</div></span><input type="checkbox" id="rmChk" ${_rm?"checked":""}><span class="sl"></span></label>
-  <label class="swrow"><span><b>تأثيرات الضغط</b><div class="hint" style="margin:0">نبض وتموج خفيف عند لمس الأزرار والبطاقات.</div></span><input type="checkbox" id="pfChk" ${_pf?"checked":""}><span class="sl"></span></label></div>`;
+  <label class="swrow"><span><b>تأثيرات الضغط</b><div class="hint" style="margin:0">نبض وتموج خفيف عند لمس الأزرار والبطاقات.</div></span><input type="checkbox" id="pfChk" ${_pf?"checked":""}><span class="sl"></span></label>
+  <label class="swrow"><span><b>عرض مضغوط للبطاقات</b><div class="hint" style="margin:0">يخفي الوصف والوسوم الإضافية لعرض إعلانات أكثر في الشاشة.</div></span><input type="checkbox" id="cmpChk" ${_cmp?"checked":""}><span class="sl"></span></label></div>`;
 // حفظ حالة الطي حتى لا تنغلق القائمة عند اختيار لون أو وضع
 document.addEventListener("toggle",e=>{ if(e.target.id==="thBox") LSset("thOpen",e.target.open?"1":"0"); },true);
 function confirmLogout(){
@@ -926,8 +925,6 @@ const settingsBox=()=>{ const ds=LSget("defState")||"";
   <div class="hint">الإعلانات المميزة ⭐ تبقى في الأعلى دائماً.</div>
   <label style="margin-top:12px">حجم الخط</label>
   <div class="seg4" id="fsSeg">${[["sm","صغير"],["md","عادي"],["lg","كبير"],["xl","أكبر"]].map(([k,n])=>`<button type="button" data-f="${k}" class="${_fs===k?"on":""}">${n}</button>`).join("")}</div>
-  <label class="swrow"><span><b>عرض مضغوط للبطاقات</b><div class="hint" style="margin:0">يخفي الوصف والوسوم الإضافية لعرض إعلانات أكثر في الشاشة.</div></span><input type="checkbox" id="cmpChk" ${_cmp?"checked":""}><span class="sl"></span></label>
-  <label class="swrow"><span><b>الاهتزاز عند اللمس</b><div class="hint" style="margin:0">اهتزاز خفيف عند الضغط على الأزرار (إن دعمه جهازك).</div></span><input type="checkbox" id="vibChk" ${_vib?"checked":""}><span class="sl"></span></label>
   <div class="actions" style="margin-top:12px"><button type="button" class="btn ghost" id="clrCache">🧹 مسح البيانات المحفوظة</button><button type="button" class="btn ghost" id="rstSet">↺ استعادة الافتراضي</button></div></div>`; };
 function bindSettings(){
   const fs=$("#fsSeg"); if(!fs) return;
@@ -935,7 +932,6 @@ function bindSettings(){
   $("#rmChk").onchange=e=>setRm(e.target.checked);
   $("#pfChk").onchange=e=>setPf(e.target.checked);
   $("#cmpChk").onchange=e=>setCmp(e.target.checked);
-  $("#vibChk").onchange=e=>setVib(e.target.checked);
   const dk=$("#defKind"); dk.value=LSget("defKind")||"";
   dk.onchange=e=>{ LSset("defKind",e.target.value); S.filters.kind=e.target.value; toast("تم الحفظ ✅"); };
   const so=$("#sortSel"); so.value=_sort;
@@ -945,8 +941,8 @@ function bindSettings(){
   $("#clrCache").onclick=()=>{ if(!confirm("مسح الإعلانات والرسائل المحفوظة على جهازك؟ (لن يتأثر حسابك)")) return;
     try{ Object.keys(localStorage).filter(k=>k.startsWith("wz_")||k.startsWith("v_")).forEach(k=>localStorage.removeItem(k)); }catch{}
     toast("تم مسح البيانات المحفوظة"); };
-  $("#rstSet").onclick=()=>{ ["fs","rm","pf","cmp","vib","sort","defKind","defState","tmode","theme","accent"].forEach(k=>{ try{localStorage.removeItem(k)}catch{} });
-    _fs="md"; _rm=false; _pf=false; _cmp=false; _vib=false; _sort="new"; S.filters.kind=""; _mode="auto"; _accent="green"; S.filters.state=""; applyPrefs(); applyAppearance(); toast("تمت استعادة الإعدادات"); renderMe(); };
+  $("#rstSet").onclick=()=>{ ["fs","rm","pf","cmp","sort","defKind","defState","tmode","theme","accent"].forEach(k=>{ try{localStorage.removeItem(k)}catch{} });
+    _fs="md"; _rm=false; _pf=false; _cmp=false; _sort="new"; S.filters.kind=""; _mode="auto"; _accent="green"; S.filters.state=""; applyPrefs(); applyAppearance(); toast("تمت استعادة الإعدادات"); renderMe(); };
 }
 function bindAppearance(){
   const ms=$("#modeSeg"), ag=$("#accGrid"); if(!ms||!ag) return;
