@@ -766,7 +766,7 @@ const EXP = ["بدون خبرة","أقل من سنة","1 - 2 سنة","3 - 5 سن
 const CFG = { appName:"وظائف السودان", heroTitle:"ابحث عن وظيفتك أو اعثر على الموظف المناسب", heroSub:"إعلانات مجانية في جميع ولايات السودان",
   searchPh:"ابحث: محاسب، سائق، مهندس...", footNote:"منصة مجانية لربط أصحاب العمل بالباحثين عن عمل",
   creditText:"تم تصميم التطبيق من قبل مؤسسة المثنى للإبداع الرقمي", rightsText:"جميع الحقوق محفوظة لسنة 2026™",
-  warnText:"⚠️ لا تدفع أي مبالغ مقابل الحصول على وظيفة. أبلغ عن أي إعلان مشبوه.", maxAds:10, postingOn:true, appCtl:{}, adminPerms:{},
+  warnText:"⚠️ لا تدفع أي مبالغ مقابل الحصول على وظيفة. أبلغ عن أي إعلان مشبوه.", maxAds:10, postingOn:true, uiTexts:[], appCtl:{}, adminPerms:{},
   announceOn:false, announceText:"", announceType:"info", fx:{on:false}, ffx:{on:false},
   reasons:["احتيال / طلب مبالغ مالية","إعلان مكرر","معلومات غير صحيحة","محتوى غير لائق","أخرى"] };
 const LIST_MAP = { states:STATES, cats:CATS, types:TYPES, edu:EDU, exp:EXP };
@@ -1046,6 +1046,30 @@ function applyCtlDefaults(){   // قيم افتراضية من الإدارة ل
   if(LSget("defKind")==null&&["hire","seek"].includes(a.defKind)&&!S.filters.kind) S.filters.kind=a.defKind;
   if(ch) applyPrefs();
 }
+/* ---- تعديل نصوص التطبيق من لوحة الإدارة (استبدال النص الكامل للعنصر) ---- */
+let _txMap=new Map(), _txObs=null, _txPend=new Set(), _txQ=false;
+const _TXA=["placeholder","title","aria-label"];
+function txFix(root){
+  if(!root||!_txMap.size) return;
+  if(root.nodeType===3){ const p=root.parentNode&&root.parentNode.nodeName; if(p==="SCRIPT"||p==="STYLE"||p==="TEXTAREA") return;
+    const v=root.nodeValue, t=v.trim(); if(t&&_txMap.has(t)){ const r=_txMap.get(t); root.nodeValue=v.replace(t,()=>r); } return; }
+  if(root.nodeType!==1) return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT); let n; const arr=[];
+  while((n=w.nextNode())) arr.push(n);
+  arr.forEach(txFix);
+  const els=[root,...root.querySelectorAll("[placeholder],[title],[aria-label]")];
+  els.forEach(el=>_TXA.forEach(a=>{ const x=el.getAttribute&&el.getAttribute(a); if(x&&_txMap.has(x.trim())) el.setAttribute(a,_txMap.get(x.trim())); }));
+}
+function txObserve(){ if(_txObs&&document.body) _txObs.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:_TXA}); }
+function setupTexts(){
+  _txMap=new Map(); (CFG.uiTexts||[]).forEach(p=>{ if(p&&typeof p.o==="string"&&typeof p.n==="string"&&p.o.trim()&&p.o.trim()!==p.n.trim()) _txMap.set(p.o.trim(),p.n); });
+  if(!_txMap.size){ if(_txObs) _txObs.disconnect(); return; }
+  if(!_txObs){ _txObs=new MutationObserver(ms=>{
+    ms.forEach(m=>{ if(m.type==="childList") m.addedNodes.forEach(x=>_txPend.add(x)); else _txPend.add(m.target); });
+    if(_txQ) return; _txQ=true;
+    requestAnimationFrame(()=>{ _txQ=false; _txObs.disconnect(); const a=[..._txPend]; _txPend.clear(); a.forEach(x=>{ try{ txFix(x); }catch{} }); txObserve(); }); }); }
+  _txObs.disconnect(); txFix(document.body); txObserve();
+}
 function applyCfg(c){
   if(!c||typeof c!=="object") return;
   for(const k in LIST_MAP){ if(Array.isArray(c[k])&&c[k].length){ LIST_MAP[k].splice(0,LIST_MAP[k].length,...c[k].map(String)); } }
@@ -1053,6 +1077,7 @@ function applyCfg(c){
   for(const k of ["appName","heroTitle","heroSub","searchPh","footNote","creditText","rightsText","warnText","announceText","announceType"]){
     if(typeof c[k]==="string") CFG[k]=c[k]; }
   for(const k of ["fx","ffx"]) if(c[k]&&typeof c[k]==="object") CFG[k]=c[k];
+  if(Array.isArray(c.uiTexts)){ CFG.uiTexts=c.uiTexts; setupTexts(); }
   if(c.appCtl&&typeof c.appCtl==="object") CFG.appCtl=c.appCtl;
   if(c.adminPerms&&typeof c.adminPerms==="object") CFG.adminPerms=c.adminPerms;
   applyCtlDefaults();
