@@ -423,6 +423,8 @@ html[data-fs="lg"] #scroller{zoom:1.1}
 html[data-fs="xl"] #scroller{zoom:1.22}
 html.cmp .cdesc,html.cmp .card .tags+.tags{display:none}
 html.cmp .card{padding-top:12px;padding-bottom:12px}
+html.nbm nav.bottom,html.nbm nav.bottom *,html.nbm nav.bottom *::before,html.nbm nav.bottom *::after{animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.tbm .hero .topbar,html.tbm .hero .topbar *,html.tbm .hero .topbar *::before,html.tbm .hero .topbar *::after{animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition:none!important}
 .sec{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;background:var(--card)}
 .sec h4{margin:0 0 4px;font-size:15px;color:var(--text)}
@@ -764,7 +766,7 @@ const EXP = ["بدون خبرة","أقل من سنة","1 - 2 سنة","3 - 5 سن
 const CFG = { appName:"وظائف السودان", heroTitle:"ابحث عن وظيفتك أو اعثر على الموظف المناسب", heroSub:"إعلانات مجانية في جميع ولايات السودان",
   searchPh:"ابحث: محاسب، سائق، مهندس...", footNote:"منصة مجانية لربط أصحاب العمل بالباحثين عن عمل",
   creditText:"تم تصميم التطبيق من قبل مؤسسة المثنى للإبداع الرقمي", rightsText:"جميع الحقوق محفوظة لسنة 2026™",
-  warnText:"⚠️ لا تدفع أي مبالغ مقابل الحصول على وظيفة. أبلغ عن أي إعلان مشبوه.", maxAds:10, postingOn:true,
+  warnText:"⚠️ لا تدفع أي مبالغ مقابل الحصول على وظيفة. أبلغ عن أي إعلان مشبوه.", maxAds:10, postingOn:true, appCtl:{}, adminPerms:{},
   announceOn:false, announceText:"", announceType:"info", fx:{on:false}, ffx:{on:false},
   reasons:["احتيال / طلب مبالغ مالية","إعلان مكرر","معلومات غير صحيحة","محتوى غير لائق","أخرى"] };
 const LIST_MAP = { states:STATES, cats:CATS, types:TYPES, edu:EDU, exp:EXP };
@@ -875,8 +877,8 @@ const MODES=[["auto","🌓","تلقائي"],["light","☀️","فاتح"],["dark
 const _mq=matchMedia("(prefers-color-scheme:dark)");
 let _mode=LSget("tmode")||LSget("theme")||"auto", _accent=LSget("accent")||"green";
 if(!ACCENTS.some(a=>a.id===_accent)) _accent="green";
-let _fs=LSget("fs")||"md", _rm=LSget("rm")==="1", _pf=LSget("pf")==="1", _cmp=LSget("cmp")==="1", _sort=LSget("sort")||"new";
-function applyPrefs(){ const r=document.documentElement; if(_fs==="md") delete r.dataset.fs; else r.dataset.fs=_fs; r.classList.toggle("rm",_rm); r.classList.toggle("pf",_pf); r.classList.toggle("cmp",_cmp); }
+let _fs=LSget("fs")||"md", _rm=LSget("rm")==="1", _pf=LSget("pf")==="1", _cmp=LSget("cmp")==="1", _nbm=LSget("nbm")==="1", _tbm=LSget("tbm")==="1", _adt=LSget("adt")!=="0", _sort=LSget("sort")||"new";
+function applyPrefs(){ const r=document.documentElement; if(_fs==="md") delete r.dataset.fs; else r.dataset.fs=_fs; r.classList.toggle("rm",_rm||!!(CFG.appCtl||{}).forceRm); r.classList.toggle("pf",_pf); r.classList.toggle("cmp",_cmp); r.classList.toggle("nbm",_nbm); r.classList.toggle("tbm",_tbm); }
 applyPrefs();
 function applyAppearance(){
   const root=document.documentElement, dark=_mode==="dark"||(_mode==="auto"&&_mq.matches);
@@ -887,6 +889,9 @@ function applyAppearance(){
   $('meta[name=theme-color]').content=(cs.getPropertyValue(dark?"--bg":"--brand")||"").trim()||"#0b6b4f";
 }
 const setFs=v=>{ _fs=v; LSset("fs",v); applyPrefs(); };
+const can=k=>{ if(!S.isAdmin) return false; const p=(CFG.adminPerms||{})[S.user&&S.user.uid]||S.perms||{}; return p[k]!==false; };
+const setNbm=v=>{ _nbm=!!v; LSset("nbm",_nbm?"1":"0"); applyPrefs(); };
+const setTbm=v=>{ _tbm=!!v; LSset("tbm",_tbm?"1":"0"); applyPrefs(); };
 const setRm=v=>{ _rm=!!v; LSset("rm",_rm?"1":"0"); applyPrefs(); };
 const setCmp=v=>{ _cmp=!!v; LSset("cmp",_cmp?"1":"0"); applyPrefs(); };
 const setPf=v=>{ _pf=!!v; LSset("pf",_pf?"1":"0"); applyPrefs(); };
@@ -900,7 +905,9 @@ const appearanceBox=()=>`<details class="box" id="thBox" ${LSget("thOpen")==="1"
   <div class="themes" id="accGrid">${ACCENTS.map(a=>`<button type="button" class="sw ${_accent===a.id?"on":""}" data-a="${a.id}"><i style="background:linear-gradient(135deg,${a.c[0]},${a.c[1]})">${_accent===a.id?"✓":""}</i>${a.n}</button>`).join("")}</div>
 </details>
 <div class="box">
-  <label class="swrow"><span><b>تقليل الحركة والتأثيرات</b><div class="hint" style="margin:0">يوقف الحركات المتحركة لتوفير البطارية وتسهيل القراءة.</div></span><input type="checkbox" id="rmChk" ${_rm?"checked":""}><span class="sl"></span></label>
+  <label class="swrow"><span><b>إيقاف الحركة والتأثيرات</b><div class="hint" style="margin:0">يوقف كل الحركات المتحركة لتوفير البطارية وتسهيل القراءة.</div></span><input type="checkbox" id="rmChk" ${_rm?"checked":""}><span class="sl"></span></label>
+  <label class="swrow"><span><b>إيقاف حركة القائمة السفلية</b><div class="hint" style="margin:0">يوقف حركة وتأثيرات الشريط السفلي وحده.</div></span><input type="checkbox" id="nbChk" ${_nbm?"checked":""}><span class="sl"></span></label>
+  <label class="swrow"><span><b>إيقاف حركة القائمة العلوية</b><div class="hint" style="margin:0">يوقف حركة وتأثيرات الشريط العلوي وحده.</div></span><input type="checkbox" id="tbChk" ${_tbm?"checked":""}><span class="sl"></span></label>
   <label class="swrow"><span><b>تأثيرات الضغط</b><div class="hint" style="margin:0">نبض وتموج خفيف عند لمس الأزرار والبطاقات.</div></span><input type="checkbox" id="pfChk" ${_pf?"checked":""}><span class="sl"></span></label>
   <label class="swrow"><span><b>عرض مضغوط للبطاقات</b><div class="hint" style="margin:0">يخفي الوصف والوسوم الإضافية لعرض إعلانات أكثر في الشاشة.</div></span><input type="checkbox" id="cmpChk" ${_cmp?"checked":""}><span class="sl"></span></label></div>`;
 // حفظ حالة الطي حتى لا تنغلق القائمة عند اختيار لون أو وضع
@@ -913,6 +920,16 @@ function confirmLogout(){
       try{ await signOut(auth); closeModal(); toast("تم تسجيل الخروج"); go("home"); }
       catch(x){ toast(fireErr(x)); e.target.disabled=false; } }; });
 }
+const adminBox=()=>{ if(!S.isAdmin||!can("panel")) return "";
+  const rows=[];
+  if(can("reports")) rows.push(`<button class="btn alt full" id="rep" style="margin-top:8px">🚩 عرض البلاغات</button>`);
+  if(can("chats")) rows.push(`<button class="btn alt full" id="achats" style="margin-top:8px">🛡 مراقبة المحادثات</button>`);
+  const tools=[can("edit")&&"تعديل",can("feature")&&"تمييز ⭐",can("delete")&&"حذف"].filter(Boolean).join(" و");
+  return `<div class="box"><h4>🛡 لوحة المشرف</h4>
+  <p>${tools?`صلاحياتك على الإعلانات: ${tools} — من داخل تفاصيل أي إعلان.`:"لا تملك صلاحيات على الإعلانات حالياً. تُحدَّد صلاحياتك من الإدارة."}</p>
+  ${rows.join("")}
+  <label class="swrow" style="margin-top:12px"><span><b>أدوات الإدارة داخل الإعلان</b><div class="hint" style="margin:0">إظهار أزرار التعديل والتمييز والحذف في تفاصيل إعلانات الآخرين.</div></span><input type="checkbox" id="admTl" ${_adt?"checked":""}><span class="sl"></span></label>
+  </div>`; };
 const settingsBox=()=>{ const ds=LSget("defState")||"";
   return `<div class="box">
   <label>الولاية الافتراضية في الرئيسية</label>
@@ -930,6 +947,8 @@ function bindSettings(){
   const fs=$("#fsSeg"); if(!fs) return;
   fs.onclick=e=>{ const b=e.target.closest("[data-f]"); if(b){ setFs(b.dataset.f); renderMe(); } };
   $("#rmChk").onchange=e=>setRm(e.target.checked);
+  $("#nbChk").onchange=e=>setNbm(e.target.checked);
+  $("#tbChk").onchange=e=>setTbm(e.target.checked);
   $("#pfChk").onchange=e=>setPf(e.target.checked);
   $("#cmpChk").onchange=e=>setCmp(e.target.checked);
   const dk=$("#defKind"); dk.value=LSget("defKind")||"";
@@ -941,8 +960,8 @@ function bindSettings(){
   $("#clrCache").onclick=()=>{ if(!confirm("مسح الإعلانات والرسائل المحفوظة على جهازك؟ (لن يتأثر حسابك)")) return;
     try{ Object.keys(localStorage).filter(k=>k.startsWith("wz_")||k.startsWith("v_")).forEach(k=>localStorage.removeItem(k)); }catch{}
     toast("تم مسح البيانات المحفوظة"); };
-  $("#rstSet").onclick=()=>{ ["fs","rm","pf","cmp","sort","defKind","defState","tmode","theme","accent"].forEach(k=>{ try{localStorage.removeItem(k)}catch{} });
-    _fs="md"; _rm=false; _pf=false; _cmp=false; _sort="new"; S.filters.kind=""; _mode="auto"; _accent="green"; S.filters.state=""; applyPrefs(); applyAppearance(); toast("تمت استعادة الإعدادات"); renderMe(); };
+  $("#rstSet").onclick=()=>{ ["fs","rm","pf","cmp","nbm","tbm","adt","sort","defKind","defState","tmode","theme","accent"].forEach(k=>{ try{localStorage.removeItem(k)}catch{} });
+    _fs="md"; _rm=false; _pf=false; _cmp=false; _nbm=false; _tbm=false; _adt=true; _sort="new"; S.filters.kind=""; _mode="auto"; _accent="green"; S.filters.state=""; applyPrefs(); applyAppearance(); toast("تمت استعادة الإعدادات"); renderMe(); };
 }
 function bindAppearance(){
   const ms=$("#modeSeg"), ag=$("#accGrid"); if(!ms||!ag) return;
@@ -1014,6 +1033,19 @@ async function shareLink(title,text,url){
 }
 
 /* ============== إعدادات من لوحة الإدارة (settings/config) ============== */
+const ctl=k=>(CFG.appCtl||{})[k];
+const phOn=()=>ctl("photosOn")!==false, phCards=()=>phOn()&&ctl("cardPhotos")!==false, phChats=()=>phOn()&&ctl("chatPhotos")!==false;
+function applyCtlDefaults(){   // قيم افتراضية من الإدارة لمن لم يختر بنفسه
+  const a=CFG.appCtl||{}; let ch=false;
+  if(LSget("rm")==null&&_rm!==!!a.defRm){ _rm=!!a.defRm; ch=true; }
+  if(LSget("cmp")==null&&_cmp!==!!a.defCmp){ _cmp=!!a.defCmp; ch=true; }
+  if(LSget("nbm")==null&&_nbm!==!!a.defNbm){ _nbm=!!a.defNbm; ch=true; }
+  if(LSget("tbm")==null&&_tbm!==!!a.defTbm){ _tbm=!!a.defTbm; ch=true; }
+  if(LSget("fs")==null&&["sm","md","lg","xl"].includes(a.defFs)&&_fs!==a.defFs){ _fs=a.defFs; ch=true; }
+  if(LSget("sort")==null&&["new","old","views"].includes(a.defSort)) _sort=a.defSort;
+  if(LSget("defKind")==null&&["hire","seek"].includes(a.defKind)&&!S.filters.kind) S.filters.kind=a.defKind;
+  if(ch) applyPrefs();
+}
 function applyCfg(c){
   if(!c||typeof c!=="object") return;
   for(const k in LIST_MAP){ if(Array.isArray(c[k])&&c[k].length){ LIST_MAP[k].splice(0,LIST_MAP[k].length,...c[k].map(String)); } }
@@ -1021,6 +1053,9 @@ function applyCfg(c){
   for(const k of ["appName","heroTitle","heroSub","searchPh","footNote","creditText","rightsText","warnText","announceText","announceType"]){
     if(typeof c[k]==="string") CFG[k]=c[k]; }
   for(const k of ["fx","ffx"]) if(c[k]&&typeof c[k]==="object") CFG[k]=c[k];
+  if(c.appCtl&&typeof c.appCtl==="object") CFG.appCtl=c.appCtl;
+  if(c.adminPerms&&typeof c.adminPerms==="object") CFG.adminPerms=c.adminPerms;
+  applyCtlDefaults();
   if(typeof c.postingOn==="boolean") CFG.postingOn=c.postingOn;
   if(typeof c.announceOn==="boolean") CFG.announceOn=c.announceOn;
   if(Number(c.maxAds)>0) CFG.maxAds=Number(c.maxAds);
@@ -1093,17 +1128,17 @@ const RESUME=(()=>{ const t=+LSget("wz_resume")||0; LSset("wz_resume","0"); retu
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) LSset("wz_resume","0"); });
 let _resumed=false, _chatBack=false;
 onAuthStateChanged(auth, async u=>{
-  stopChats(); S.user=u; S.isAdmin=false; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):""; S.photo=u?(cacheGet("photo_"+u.uid)||""):""; S.thumb=u?(cacheGet("thumb_"+u.uid)||""):"";
+  stopChats(); S.user=u; S.isAdmin=false; S.perms={}; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):""; S.photo=u?(cacheGet("photo_"+u.uid)||""):""; S.thumb=u?(cacheGet("thumb_"+u.uid)||""):"";
   if(u) getDoc(doc(db,"accounts",u.uid)).then(d=>{ const p=d.exists()&&d.data().phone; if(typeof p==="string"){ S.phone=p; cacheSet("phone_"+u.uid,p); } }).catch(()=>{});
   if(u){ trackUser(u); getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org);
     { const ph=typeof d.data().photo==="string"?d.data().photo:""; const th=typeof d.data().thumb==="string"?d.data().thumb:""; if(th!==S.thumb){ S.thumb=th; cacheSet("thumb_"+u.uid,th); } if(ph!==S.photo){ S.photo=ph; cacheSet("photo_"+u.uid,ph); if(S.tab==="me") renderMe(); } }
     if(S.org) setDoc(doc(db,"accounts",u.uid),{org:S.org},{merge:true}).catch(()=>{}); } }).catch(()=>{}); }
   if(u){
-    S.favs=new Set(cacheGet("favs_"+u.uid)||[]); S.isAdmin=!!cacheGet("adm_"+u.uid);   // يظهر فوراً حتى بدون إنترنت
+    S.favs=new Set(cacheGet("favs_"+u.uid)||[]); S.isAdmin=!!cacheGet("adm_"+u.uid); S.perms=cacheGet("admp_"+u.uid)||{};   // يظهر فوراً حتى بدون إنترنت
     startChats(); render();
     if(UI&&UI.chat&&!_chatBack){ _chatBack=true; setTimeout(()=>openChat(UI.chat),400); }
     if(RESUME&&!_resumed&&cacheGet("draft")){ _resumed=true; setTimeout(()=>go("post",true),0); }   // رجوع تلقائي لنموذج الإعلان بعد إعادة تشغيل الصفحة أثناء اختيار ملف
-    try{ S.isAdmin=(await withTimeout(getDoc(doc(db,"admins",u.uid)),6000)).exists(); cacheSet("adm_"+u.uid,S.isAdmin); }catch{}
+    try{ const ad=await withTimeout(getDoc(doc(db,"admins",u.uid)),6000); S.isAdmin=ad.exists(); S.perms=(S.isAdmin&&ad.data().perms)||{}; cacheSet("adm_"+u.uid,S.isAdmin); cacheSet("admp_"+u.uid,S.perms); }catch{}
     try{ const q=await withTimeout(getDocs(query(collection(db,"favorites"),where("uid","==",u.uid))),6000);
       if(!q.metadata.fromCache||q.size){ S.favs=new Set(q.docs.map(d=>d.data().jobId)); cacheSet("favs_"+u.uid,[...S.favs]); } }catch{}
   }
@@ -1280,7 +1315,7 @@ const pubBadge=(j,big)=>{
   const n=pubName(j), o=String(j.ownerOrg||"").trim(), showN=j.showName!==false;
   const main=showN?n:o; if(!main) return "";
   const sub=(showN&&o)?o:"";
-  return `<div class="pub${big?" big":""}" title="ناشر الإعلان"><span class="pav">${(()=>{ const t=(S.user&&j.uid===S.user.uid&&S.thumb)||j.ownerThumb; return t?`<img src="${esc(t)}" alt="">`:esc(main[0]); })()}</span><span class="ptx"><span class="pn">${esc(main)}</span>${sub?`<span class="po">🏢 ${esc(sub)}</span>`:""}${big?`<span class="pk">${j.uid==="admin"?"✓ حساب الإدارة":"ناشر الإعلان"}</span>`:""}</span></div>`};
+  return `<div class="pub${big?" big":""}" title="ناشر الإعلان"><span class="pav">${(()=>{ const t=phCards()&&((S.user&&j.uid===S.user.uid&&S.thumb)||j.ownerThumb); return t?`<img src="${esc(t)}" alt="">`:esc(main[0]); })()}</span><span class="ptx"><span class="pn">${esc(main)}</span>${sub?`<span class="po">🏢 ${esc(sub)}</span>`:""}${big?`<span class="pk">${j.uid==="admin"?"✓ حساب الإدارة":"ناشر الإعلان"}</span>`:""}</span></div>`};
 const FXPAL={green:["#0e8a65","#6fe0b6"],gold:["#f5a524","#ffe08a"],blue:["#2b7de9","#7fd4ff"],pink:["#ff4d8d","#ffb3d1"],purple:["#7a4dff","#d28bff"],red:["#e5383b","#ff9f43"],rainbow:["#ff3b3b","#a855f7"]};
 const FXSP={slow:5,normal:3,fast:1.6};
 const okC=v=>/^#[0-9a-f]{3,8}$/i.test(String(v||""));
@@ -1501,7 +1536,7 @@ function renderMe(){
   const u=S.user, name=u.displayName||u.email.split("@")[0];
   view.innerHTML=`
     <div class="box"><div class="profile">
-      <div class="avwrap" id="avPick" title="تغيير الصورة"><div class="avatar">${(S.photo||u.photoURL)?`<img src="${esc(S.photo||u.photoURL)}" alt="">`:esc(name[0]||"م")}</div><span class="cam" id="avBadge" title="${S.photo?"إزالة الصورة":"إضافة صورة"}">${S.photo?"🗑":"📷"}</span></div>
+      <div class="avwrap" id="avPick" title="تغيير الصورة"><div class="avatar">${(S.photo||u.photoURL)?`<img src="${esc(S.photo||u.photoURL)}" alt="">`:esc(name[0]||"م")}</div>${(phOn()||S.photo)?`<span class="cam" id="avBadge" title="${S.photo?"إزالة الصورة":"إضافة صورة"}">${S.photo?"🗑":"📷"}</span>`:""}</div>
       <input type="file" id="avFile" accept="image/*" hidden>
       <div><b style="font-size:18px">${esc(name)}</b>${orgOf()?`<div class="hint">🏢 ${esc(orgOf())}</div>`:""}<div class="hint" dir="ltr" style="text-align:right">${esc(u.email)}</div>
       ${S.isAdmin?`<span class="tag feat">مشرف</span>`:""}</div></div>
@@ -1514,22 +1549,21 @@ function renderMe(){
     <div class="menu">
       <button id="myads"><span class="mi">📋</span><span class="mt">إعلاناتي</span><span class="mc">${S.jobs.filter(j=>j.uid===u.uid).length} ‹</span></button>
       <button id="mkpost"><span class="mi">＋</span><span class="mt">نشر إعلان جديد</span><span class="mc">‹</span></button></div>
+    ${adminBox()}
     ${appearanceBox()}
     ${settingsBox()}
-    ${S.isAdmin?`<div class="box"><h4>لوحة المشرف</h4><p>كمشرف يمكنك حذف أي إعلان وتمييزه (⭐) وعرض البلاغات من داخل تفاصيل الإعلان.</p>
-      <button class="btn alt full" id="rep" style="margin-top:8px">عرض البلاغات</button>
-      <button class="btn alt full" id="achats" style="margin-top:8px">🛡 مراقبة المحادثات</button></div>`:""}
     <div class="menu"><button id="out" class="dng"><span class="mi">🚪</span><span class="mt">تسجيل الخروج</span></button></div>
     ${FOOT()}`;
   bindAppearance(); bindSettings();
-  $("#avPick").onclick=()=>$("#avFile").click();
+  $("#avPick").onclick=()=>{ if(!phOn()&&!S.photo) return toast("رفع الصور الشخصية متوقف من الإدارة"); if(phOn()) $("#avFile").click(); };
   $("#avFile").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) setAvatar(f); };
-  $("#avBadge").onclick=e=>{ if(S.photo){ e.stopPropagation(); confirmDelPhoto(); } };
+  const avb=$("#avBadge"); if(avb) avb.onclick=e=>{ if(S.photo){ e.stopPropagation(); confirmDelPhoto(); } };
   $("#mkpost").onclick=()=>go("post");
   $("#edp").onclick=()=>accountModal(()=>renderMe());
   $("#myads").onclick=()=>go("mine");
   $("#out").onclick=confirmLogout;
   const rp=$("#rep"); if(rp) rp.onclick=showReports;
+  const atl=$("#admTl"); if(atl) atl.onchange=e=>{ _adt=e.target.checked; LSset("adt",_adt?"1":"0"); toast("تم الحفظ ✅"); };
   const ac=$("#achats"); if(ac) ac.onclick=()=>adminChats();
 }
 
@@ -1696,7 +1730,7 @@ async function openJob(id){
   try{ const k="v_"+id; if(!localStorage.getItem(k)){ localStorage.setItem(k,1); j.views=(j.views||0)+1;
     updateDoc(doc(db,"jobs",id),{views:increment(1)}).catch(()=>{}); } }catch{}
   const ph=cleanPhone(j.phone), wa=cleanPhone(j.whatsapp||j.phone).replace("+","");
-  const canManage=S.user&&(S.user.uid===j.uid||S.isAdmin);
+  const own=!!S.user&&S.user.uid===j.uid, admTools=!own&&S.isAdmin&&_adt, cEd=own||(admTools&&can("edit")), cFt=admTools&&can("feature"), cDl=own||(admTools&&can("delete")), canManage=cEd||cFt||cDl;
   const link=`${location.origin}${location.pathname}?job=${id}`;
   openModal(`
     <div class="sheet-head"><h2>تفاصيل الإعلان</h2><button class="x" onclick="closeModal()">✕</button></div>
@@ -1742,10 +1776,10 @@ async function openJob(id){
       <button class="btn ghost" id="rp">🚩 إبلاغ</button>
     </div>
     ${canManage?`<div class="box" style="margin-top:12px"><h4>إدارة</h4><div class="actions" style="grid-template-columns:repeat(3,1fr)">
-      <button class="btn alt" id="ed">تعديل</button>
-      ${S.isAdmin?`<button class="btn ghost" id="ft">${j.featured?"إلغاء التمييز":"⭐ تمييز"}</button>`:`<span></span>`}
-      <button class="btn danger" id="dl">حذف</button>
-      ${j.uid==="admin"?"":`<button class="btn ${j.chatOn===false?"danger":"wa"}" id="tc" style="grid-column:1/-1">${j.chatOn===false?"🚫 المراسلة متوقفة — اضغط للتفعيل":"💬 المراسلة مفعّلة — اضغط للإيقاف"}</button>`}</div></div>`:""}
+      ${cEd?`<button class="btn alt" id="ed">تعديل</button>`:`<span></span>`}
+      ${cFt?`<button class="btn ghost" id="ft">${j.featured?"إلغاء التمييز":"⭐ تمييز"}</button>`:`<span></span>`}
+      ${cDl?`<button class="btn danger" id="dl">حذف</button>`:`<span></span>`}
+      ${(j.uid==="admin"||!cEd)?"":`<button class="btn ${j.chatOn===false?"danger":"wa"}" id="tc" style="grid-column:1/-1">${j.chatOn===false?"🚫 المراسلة متوقفة — اضغط للتفعيل":"💬 المراسلة مفعّلة — اضغط للإيقاف"}</button>`}</div></div>`:""}
     <p class="hint" style="text-align:center;margin-top:12px">${esc(CFG.warnText)}</p>`,
   sh=>{
     if(j.imgIds&&j.imgIds.length){ const g=$("#galBox .gal",sh);
@@ -2230,7 +2264,7 @@ function postForm(job){
 /* ============== Chat (دردشة داخل التطبيق) ============== */
 /* chats/{jobId_userUid}  +  chats/{id}/messages/{msg}
    الرسائل لا تُعدَّل ولا تُحذف، وتستطيع الإدارة قراءتها للمراجعة */
-const tms=t=>t&&t.toMillis?t.toMillis():(t||0);
+function tms(t){ return t&&t.toMillis?t.toMillis():(t||0); }
 const chatId=(jobId,uid)=>`${jobId}_${uid}`;
 const myName=()=>S.user.displayName||S.user.email.split("@")[0];
 const isUnread=c=>!!c.lastSender&&c.lastSender!==S.user.uid&&tms(c.lastAt)>tms(c.reads&&c.reads[S.user.uid]);
@@ -2255,13 +2289,20 @@ function startChats(){
     e=>console.warn("chats",e));
 }
 
+function chatThumb(c){
+  if(!S.user) return "";
+  if(S.user.uid===c.ownerUid){ return c.userThumb||""; }
+  const j=S.jobs.find(x=>x.id===c.jobId);
+  return (j&&j.ownerThumb)||c.ownerThumb||"";
+}
+const avInner=(t,name)=>(t&&phChats())?`<img src="${esc(t)}" alt="">`:esc((name||"م")[0]);
 function renderChats(){
   if(!S.user){ view.innerHTML=gate("سجّل الدخول لعرض رسائلك"); return bindGate(); }
   const items=S.chats.filter(c=>c.lastSender);
   view.innerHTML=`<h2 style="margin:6px 2px 12px">💬 الرسائل</h2><div class="list">${items.length?items.map(c=>{
     const other=S.user.uid===c.ownerUid?c.userName:c.ownerName, un=isUnread(c);
     return `<div class="card" data-chat="${esc(c.id)}"><div class="chat-row">
-      <div class="avatar" style="width:44px;height:44px;font-size:18px;flex:none">${esc((other||"م")[0])}</div>
+      <div class="avatar" style="width:44px;height:44px;font-size:18px;flex:none">${avInner(chatThumb(c),other)}</div>
       <div style="flex:1;min-width:0"><b>${esc(other)}</b>
         <div class="hint" style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.jobTitle)}</div>
         <div style="${un?"font-weight:700":"color:var(--muted)"};font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.lastSender===S.user.uid?"أنت: ":""}${esc(c.lastMessage)}</div></div>
@@ -2281,7 +2322,7 @@ async function ensureChat(j){
   if(!s.exists()) await setDoc(ref,{
     jobId:j.id, jobTitle:String(j.title||"").slice(0,90), ownerUid:j.uid,
     ownerName:String(j.ownerName||j.fullName||j.company||"صاحب الإعلان").slice(0,60),
-    userUid:S.user.uid, userName:myName().slice(0,60), participants:[j.uid,S.user.uid],
+    userUid:S.user.uid, userName:myName().slice(0,60), userThumb:S.thumb||"", ownerThumb:String(j.ownerThumb||""), participants:[j.uid,S.user.uid],
     lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, createdAt:serverTimestamp()});
   return id;
 }
@@ -2337,7 +2378,7 @@ async function openChat(id,admin=false){
   const me=S.user.uid, other=me===chat.ownerUid?chat.userName:chat.ownerName;
   const ov=document.createElement("div"); ov.className="chatv";
   ov.innerHTML=`<div class="chat-bar"><button class="x" id="cX" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5.5 19.5 12 13 18.5"></path></svg></button>
-      <div class="chat-t"><b>${esc(admin?`${chat.ownerName} ⇄ ${chat.userName}`:other)}</b><small>${esc(chat.jobTitle)}</small></div></div>
+      ${admin?"":`<div class="avatar" style="width:38px;height:38px;font-size:16px;flex:none">${avInner(chatThumb(chat),other)}</div>`}<div class="chat-t"><b>${esc(admin?`${chat.ownerName} ⇄ ${chat.userName}`:other)}</b><small>${esc(chat.jobTitle)}</small></div></div>
     <div class="chat-note">${admin?"🛡 وضع المراقبة — للقراءة فقط":"⚠️ المحادثات محفوظة وقد تراجعها الإدارة عند الحاجة. لا ترسل كلمات مرور أو بيانات بنكية، ولا تدفع مقابل وظيفة."}</div>
     <div class="chat-body" id="cB"></div>
     ${admin?"":`<form class="chat-form" id="cF"><textarea id="cT" maxlength="1000" rows="1" placeholder="اكتب رسالتك..."></textarea><button class="btn" type="submit">إرسال</button></form>`}`;
