@@ -957,7 +957,7 @@ function bindSettings(){
   so.onchange=e=>{ _sort=e.target.value; LSset("sort",_sort); toast("تم الحفظ ✅"); };
   const ds=$("#defState"); ds.value=LSget("defState")||"";
   ds.onchange=e=>{ LSset("defState",e.target.value); S.filters.state=e.target.value; toast("تم الحفظ ✅"); };
-  $("#clrCache").onclick=()=>{ if(!confirm("مسح الإعلانات والرسائل المحفوظة على جهازك؟ (لن يتأثر حسابك)")) return;
+  $("#clrCache").onclick=async()=>{ if(!await askConfirm("مسح البيانات المحفوظة","هل أنت متأكد من مسح الإعلانات والرسائل المحفوظة على جهازك؟ (لن يتأثر حسابك)","نعم، مسح")) return;
     try{ Object.keys(localStorage).filter(k=>k.startsWith("wz_")||k.startsWith("v_")).forEach(k=>localStorage.removeItem(k)); }catch{}
     toast("تم مسح البيانات المحفوظة"); };
   $("#rstSet").onclick=()=>{ ["fs","rm","pf","cmp","nbm","tbm","adt","sort","defKind","defState","tmode","theme","accent"].forEach(k=>{ try{localStorage.removeItem(k)}catch{} });
@@ -1019,7 +1019,7 @@ function shareApp(){
     <div class="actions"><button class="btn" id="a1">مشاركة</button><button class="btn wa" id="a2">واتساب</button><button class="btn ghost" id="a3">نسخ الرسالة</button></div>`,
   sh=>{
     $("#shTxt",sh).textContent=text;
-    const copy=async()=>{ if(await copyText(text)) toast("تم نسخ الرسالة ✅"); else prompt("انسخ الرسالة",text); };
+    const copy=async()=>{ if(await copyText(text)) toast("تم نسخ الرسالة ✅"); else askCopy("نسخ الرسالة",text); };
     $("#a1",sh).onclick=async()=>{ if(navigator.share){ try{ await navigator.share({text}); return; }catch(e){ if(e&&e.name==="AbortError") return; } } copy(); };
     $("#a2",sh).onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank","noopener");
     $("#a3",sh).onclick=copy;
@@ -1029,7 +1029,7 @@ $("#shareApp").onclick=shareApp;
 
 async function shareLink(title,text,url){
   if(navigator.share){ try{await navigator.share({title,text,url});return}catch{} }
-  try{ await navigator.clipboard.writeText(url); toast("تم نسخ الرابط"); }catch{ prompt("انسخ الرابط",url); }
+  try{ await navigator.clipboard.writeText(url); toast("تم نسخ الرابط"); }catch{ askCopy("نسخ الرابط",url); }
 }
 
 /* ============== إعدادات من لوحة الإدارة (settings/config) ============== */
@@ -1492,7 +1492,7 @@ async function renderMine(){
       try{await updateDoc(doc(db,"jobs",b.dataset.toggle),{status:b.dataset.st==="active"?"closed":"active"});
         toast("تم التحديث"); loadJobs(); renderMine();}catch(x){toast(fireErr(x))}});
     view.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
-      if(!confirm("حذف الإعلان نهائياً؟")) return;
+      if(!await askConfirm("حذف الإعلان","هل أنت متأكد من حذف الإعلان نهائياً؟","نعم، حذف")) return;
       try{await removeJob(b.dataset.del);toast("تم الحذف");loadJobs();renderMine();}catch(x){toast(fireErr(x))}});
   }catch(x){ view.innerHTML=`<div class="empty"><b>⚠️</b>${esc(fireErr(x))}</div>`; }
 }
@@ -1524,6 +1524,31 @@ async function setAvatar(file){
   if(!file.type.startsWith("image/")) return toast("اختر ملف صورة");
   try{ toast("جاري معالجة الصورة..."); await saveAvatar(await resizeImg(file),await resizeImg(file,64,.72)); }
   catch(x){ toast("تعذّر قراءة الصورة"); }
+}
+function askCopy(title,text){
+  const el=document.createElement("div"); el.className="overlay"; el.style.zIndex=300;
+  el.innerHTML=`<div class="sheet"><div class="sheet-head"><h2>${esc(title)}</h2><button class="x" type="button" data-n aria-label="إغلاق">✕</button></div>
+    <p class="hint" style="text-align:center">تعذّر النسخ تلقائياً — حدّد النص وانسخه يدوياً.</p>
+    <textarea readonly dir="auto" style="width:100%;min-height:110px"></textarea>
+    <div class="actions"><button class="btn" type="button" data-c>تحديد الكل</button><button class="btn ghost" type="button" data-n>إغلاق</button></div></div>`;
+  document.body.appendChild(el);
+  const ta=el.querySelector("textarea"); ta.value=text;
+  const L=pushLayer(()=>el.remove());
+  const sel=()=>{ ta.focus(); ta.select(); ta.setSelectionRange(0,ta.value.length); };
+  el.onclick=e=>{ if(e.target===el||e.target.closest("[data-n]")) L.close(); else if(e.target.closest("[data-c]")){ sel(); try{ if(document.execCommand("copy")) toast("تم النسخ ✅"); }catch{} } };
+  setTimeout(sel,50);
+}
+function askConfirm(title,msg,yes="نعم",danger=true){
+  return new Promise(res=>{
+    const el=document.createElement("div"); el.className="overlay"; el.style.zIndex=300;
+    el.innerHTML=`<div class="sheet"><div class="sheet-head"><h2>${esc(title)}</h2><button class="x" type="button" data-n aria-label="إغلاق">✕</button></div>
+      <p style="text-align:center;line-height:1.9">${esc(msg)}</p>
+      <div class="actions"><button class="btn ${danger?"danger":""}" type="button" data-y>${esc(yes)}</button><button class="btn ghost" type="button" data-n>إلغاء</button></div></div>`;
+    document.body.appendChild(el);
+    let done=false;
+    const L=pushLayer(()=>{ el.remove(); if(!done){ done=true; res(false); } });
+    el.onclick=e=>{ if(e.target===el||e.target.closest("[data-n]")) L.close(); else if(e.target.closest("[data-y]")){ done=true; res(true); L.close(); } };
+  });
 }
 function confirmDelPhoto(){
   openModal(`<div class="sheet-head"><h2>حذف الصورة</h2><button class="x" onclick="closeModal()">✕</button></div>
@@ -1717,7 +1742,7 @@ async function shareJob(id){
     };
     $("#s2",sh).onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank","noopener");
     $("#s3",sh).onclick=()=>{ const a=document.createElement("a"); a.href=_shareUrl; a.download=`وظيفة-${j.id}.png`; document.body.appendChild(a); a.click(); a.remove(); toast("جارٍ التنزيل"); };
-    $("#s4",sh).onclick=async()=>{ try{await navigator.clipboard.writeText(text); toast("تم نسخ النص ✅");}catch{ prompt("انسخ النص",text);} };
+    $("#s4",sh).onclick=async()=>{ try{await navigator.clipboard.writeText(text); toast("تم نسخ النص ✅");}catch{ askCopy("نسخ النص",text);} };
   });
 }
 window.shareJob=shareJob;
@@ -1800,7 +1825,7 @@ async function openJob(id){
     $("#rp",sh).onclick=()=>reportForm(id);
     const ed=$("#ed",sh); if(ed) ed.onclick=()=>postForm(j);
     const ft=$("#ft",sh); if(ft) ft.onclick=async()=>{await updateDoc(doc(db,"jobs",id),{featured:!j.featured});toast("تم");closeModal();loadJobs()};
-    const dl=$("#dl",sh); if(dl) dl.onclick=async()=>{ if(!confirm("حذف الإعلان نهائياً؟")) return;
+    const dl=$("#dl",sh); if(dl) dl.onclick=async()=>{ if(!await askConfirm("حذف الإعلان","هل أنت متأكد من حذف الإعلان نهائياً؟","نعم، حذف")) return;
       try{await removeJob(id);toast("تم الحذف");closeModal();loadJobs();}catch(x){toast(fireErr(x))}};
   });
 }
@@ -2056,7 +2081,7 @@ function accountModal(done){
       catch(x){ er.textContent=fireErr(x); } b.disabled=false; };
     $("#fgt",sh).onclick=async()=>{ try{ await sendPasswordResetEmail(auth,u.email); toast("تم إرسال الرابط لبريدك ✉️"); }catch(x){ toast(fireErr(x)); } };
     $("#delAcc",sh).onclick=async()=>{ const er=$("#derr",sh); er.textContent="";
-      if(!confirm("حذف حسابك وجميع إعلاناتك نهائياً؟ لا يمكن التراجع.")) return;
+      if(!await askConfirm("حذف الحساب","هل أنت متأكد من حذف حسابك وجميع إعلاناتك نهائياً؟ لا يمكن التراجع.","نعم، حذف الحساب")) return;
       const b=$("#delAcc",sh); b.disabled=true;
       try{ await reauth($("#dp",sh).value);
         const mine=await getDocs(query(collection(db,"jobs"),where("uid","==",S.user.uid)));
@@ -2341,7 +2366,7 @@ async function requestCv(j,canManage){
       if(st==="rejected") return toast("لم يوافق صاحب الإعلان على عرض سيرته الذاتية");
     }
     if(closed) return toast("أوقف المعلن المراسلة، ولا يمكن إرسال الطلب");
-    if(!confirm("سيصل صاحب الإعلان طلب موافقة برسالة مباشرة، ولن تُفتح السيرة إلا إذا وافق. المتابعة؟")) return;
+    if(!await askConfirm("طلب الاطلاع على السيرة","سيصل صاحب الإعلان طلب موافقة برسالة مباشرة، ولن تُفتح السيرة إلا إذا وافق. هل تريد المتابعة؟","نعم، متابعة",false)) return;
     await setDoc(ref,{jobId:j.id,ownerUid:j.uid,requesterUid:S.user.uid,requesterName:myName().slice(0,60),
       status:"pending",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
     const id=await ensureChat(j), uid=S.user.uid;
