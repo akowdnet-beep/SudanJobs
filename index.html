@@ -422,7 +422,9 @@ nav.bottom button[data-tab="fav"].on svg .d,nav.bottom button[data-tab="fav"] i.
 html[data-fs="sm"] #scroller{zoom:.92}
 html[data-fs="lg"] #scroller{zoom:1.1}
 html[data-fs="xl"] #scroller{zoom:1.22}
-html.cmp .cdesc,html.cmp .card .tags+.tags{display:none}
+html.cmp .cdesc{display:none}
+.cdesc.csk{margin:0 0 8px}
+.cdesc.csk b{color:var(--text);font-weight:700}
 html.cmp .card{padding-bottom:12px}
 html.nbm nav.bottom,html.nbm nav.bottom *,html.nbm nav.bottom *::before,html.nbm nav.bottom *::after{animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html.tbm .hero .topbar,html.tbm .hero .topbar *,html.tbm .hero .topbar *::before,html.tbm .hero .topbar *::after{animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
@@ -1379,8 +1381,13 @@ function jobCard(j){
       ${j.salary?`<span>💰 ${esc(j.salary)}</span>`:""}
     </div>
     ${String(j.description||"").trim()?`<p class="cdesc">${esc(j.description)}</p>`:""}
-    <div class="tags"><span class="tag">${esc(j.category)}</span><span class="tag">${esc(j.type)}</span>${(j.imgIds&&j.imgIds.length)?`<span class="tag">📷 ${j.imgIds.length}</span>`:""}${mapHref(j)?`<span class="tag">📍 موقع</span>`:""}</div>
-    ${j.kind==="seek"&&(j.education||j.experience||cvOn(j))?`<div class="tags">${j.education?`<span class="tag">🎓 ${esc(j.education)}</span>`:""}${j.experience?`<span class="tag">🧰 ${esc(j.experience)}</span>`:""}${cvOn(j)?`<span class="tag feat">📄 سيرة ذاتية</span>`:""}</div>`:""}
+    ${(()=>{ const sk=String(j.kind==="seek"?(j.skills||""):(j.requirements||"")).trim(); return sk?`<p class="cdesc csk"><b>${j.kind==="seek"?"🛠 المهارات:":"📋 المتطلبات:"}</b> ${esc(sk)}</p>`:""; })()}
+    <div class="tags">${(()=>{ const t=[`<span class="tag">${esc(j.category)}</span>`,`<span class="tag">${esc(j.type)}</span>`];
+      if(j.kind==="seek"){ if(j.education) t.push(`<span class="tag">🎓 ${esc(j.education)}</span>`); if(j.experience) t.push(`<span class="tag">🧰 ${esc(j.experience)}</span>`); }
+      if(j.imgIds&&j.imgIds.length) t.push(`<span class="tag">📷 ${j.imgIds.length}</span>`);
+      if(mapHref(j)) t.push(`<span class="tag">📍 موقع</span>`);
+      if(j.kind==="seek"&&cvOn(j)) t.push(`<span class="tag feat">📄 سيرة ذاتية</span>`);
+      return t.join(""); })()}</div>
     <div class="row card-foot"><span>🕒 ${ago(j.createdAt)}</span><span>👁 <b class="vw" data-views="${j.id}">${j.views||0}</b></span>
       <span class="acts"><span class="hwrap"><button class="mini fav hbtn ${fav?"on":""}" data-fav="${j.id}" aria-label="مفضلة" title="مفضلة">${fav?"❤️":"🤍"}</button></span><button class="mini" data-share="${j.id}" aria-label="مشاركة الإعلان" title="مشاركة كصورة">${SVG_SHARE}</button><button class="mini warn" data-report="${j.id}" aria-label="إبلاغ للإدارة" title="إبلاغ للإدارة">${SVG_FLAG}</button></span></div>
   </article>`;
