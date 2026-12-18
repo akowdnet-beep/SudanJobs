@@ -122,7 +122,7 @@ main{max-width:900px;margin:0 auto;padding:16px}
 .filters{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:none}
 .filters::-webkit-scrollbar{display:none}
 .filters select{background:var(--card);border:1px solid var(--line);border-radius:999px;
-  padding:8px 14px;min-width:max-content;cursor:pointer;max-width:170px}
+  padding:8px 12px 8px 26px;min-width:0;cursor:pointer;max-width:none;flex:none}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;padding:7px 14px;border-radius:999px;background:var(--card);
@@ -526,7 +526,7 @@ html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition
 .ffx-dk .acts .fav.hbtn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25)}
 .ffx-dk .acts .fav.hbtn.on{background:rgba(214,69,69,.3)}
 .ffx-dk .acts .hwrap .fcnt{background:#1c2430;color:#fff!important;border-color:rgba(255,255,255,.3)}
-.card h3{padding-inline-end:0}
+.card h3{padding-inline-end:0;text-align:center}
 
 /* بيانات الوظيفة بمسمياتها + الصور + الموقع */
 .kv .kr{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 0;border-bottom:1px dashed var(--line)}
@@ -1347,7 +1347,7 @@ function filtered(){
 
 const pubName=j=>String(j.ownerName||"").trim()||(j.uid==="admin"?"الإدارة":"");
 const pubBadge=(j,big)=>{
-  const n=pubName(j), o=String(j.ownerOrg||"").trim(), showN=j.showName!==false;
+  const n=pubName(j), o=j.kind==="seek"?"":String(j.ownerOrg||"").trim(), showN=j.showName!==false;
   const main=showN?n:o; if(!main) return "";
   const sub=(showN&&o)?o:"";
   return `<div class="pub${big?" big":""}" title="ناشر الإعلان"><span class="pav">${(()=>{ const t=phCards()&&((S.user&&j.uid===S.user.uid&&S.thumb)||j.ownerThumb); return t?`<img src="${esc(t)}" alt="">`:esc(main[0]); })()}</span><span class="ptx"><span class="pn">${esc(main)}</span>${sub?`<span class="po">🏢 ${esc(sub)}</span>`:""}${big?`<span class="pk">${j.uid==="admin"?"✓ حساب الإدارة":"ناشر الإعلان"}</span>`:""}</span></div>`};
@@ -1392,6 +1392,15 @@ function render(){
   ({home:renderHome,fav:renderFav,chats:renderChats,mine:renderMine,me:renderMe})[S.tab]?.();
 }
 
+function fitSelects(){
+  let cv=fitSelects.cv; if(!cv){ try{ cv=fitSelects.cv=document.createElement("canvas").getContext("2d"); }catch{} } if(!cv) return;
+  document.querySelectorAll(".filters select").forEach(sel=>{
+    const cs=getComputedStyle(sel), o=sel.options[sel.selectedIndex]; if(!o) return;
+    cv.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const w=cv.measureText(o.text).width+parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+6;
+    sel.style.width=Math.ceil(w)+"px";
+  });
+}
 function renderHome(){
   const f=S.filters;
   view.innerHTML=`
@@ -1411,6 +1420,7 @@ function renderHome(){
     ${FOOT(CFG.footNote||"")}`;
   $("#fState").value=f.state; $("#fCat").value=f.cat; $("#fType").value=f.type; $("#q").value=f.q;
   const upd=()=>{ S.shown=PAGE; renderHome(); };
+  try{ fitSelects(); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ try{fitSelects()}catch{} }); }catch{}
   $("#fState").onchange=e=>{f.state=e.target.value;upd()};
   $("#fCat").onchange=e=>{f.cat=e.target.value;upd()};
   $("#fType").onchange=e=>{f.type=e.target.value;upd()};
@@ -2137,14 +2147,15 @@ function postForm(job){
     <form id="pf">
       <div class="seg" id="seg"><button type="button" data-k="hire">🏢 مطلوب موظف</button><button type="button" data-k="seek">🙋 أبحث عن عمل</button></div>
 
+      <div id="hireBox"><label>اسم الشركة / الجهة</label><input name="company" maxlength="70" value="${esc(e?(job.kind==="seek"?"":(job.company||"")):(job.company||orgOf()))}"></div>
+      <div id="seekName" class="hidden"><label>الاسم الكامل *</label><input name="fullName" required maxlength="70" value="${esc(job.fullName||"")}"></div>
+
       <label id="lt">عنوان الإعلان *</label>
       <input name="title" required maxlength="90" value="${esc(job.title||"")}" placeholder="مثال: مطلوب محاسب بخبرة سنتين">
 
-      <div id="hireBox"><label>اسم الشركة / الجهة</label><input name="company" maxlength="70" value="${esc(e?(job.kind==="seek"?"":(job.company||"")):(job.company||orgOf()))}"></div>
-      <label class="shw"><input type="checkbox" name="showName" ${job.showName===false?"":"checked"}><span><b>إظهار اسمي مع الإعلان</b><small class="hint"> — اسم الشركة أو المؤسسة يظهر دائماً</small></span></label>
+      <label class="shw"><input type="checkbox" name="showName" ${job.showName===false?"":"checked"}><span><b>إظهار اسمي مع الإعلان</b><small class="hint"></small></span></label>
 
       <div id="seekBox" class="hidden">
-        <label>الاسم الكامل *</label><input name="fullName" required maxlength="70" value="${esc(job.fullName||"")}">
         <div class="grid2">
           <div><label>العمر</label><input name="age" type="number" inputmode="numeric" min="16" max="70" value="${esc(job.age||"")}"></div>
           <div><label>الجنس</label><select name="gender"><option value="">—</option><option>ذكر</option><option>أنثى</option></select></div>
@@ -2227,7 +2238,7 @@ function postForm(job){
       $("#ldesc",root).textContent=seek?"نبذة عنك وخبراتك *":"التفاصيل *";
       f.title.placeholder=seek?"مثال: محاسب / سائق / مهندس مدني":"مثال: مطلوب محاسب بخبرة سنتين";
       f.description.placeholder=seek?"عرّف بنفسك وبخبراتك السابقة وما تبحث عنه":"اكتب وصف الوظيفة بوضوح";
-      tgl($("#hireBox",root),!seek); tgl($("#hireBox2",root),!seek); tgl($("#seekBox",root),seek); tgl($("#reqBox",root),!seek); tgl($("#skBox",root),seek); };
+      tgl($("#hireBox",root),!seek); tgl($("#hireBox2",root),!seek); tgl($("#seekBox",root),seek); tgl($("#seekName",root),seek); tgl($("#reqBox",root),!seek); tgl($("#skBox",root),seek); };
     let _dr=null; if(draftOn){ const d0=cacheGet("draft"); if(d0&&d0.v&&Date.now()-d0.t<30*60000) _dr=d0; }
     if(_dr){ kind=_dr.kind||kind; [...f.elements].forEach(el=>{ if(!el.name||el.type==="file"||el.type==="password"||!(el.name in _dr.v)||((el.name==="phone"||el.name==="email")&&!_dr.v[el.name])) return;
         if(el.type==="checkbox") el.checked=!!_dr.v[el.name]; else el.value=_dr.v[el.name]; });
@@ -2308,7 +2319,7 @@ function postForm(job){
              lat:d.lat!==""&&d.lat!=null&&isFinite(Number(d.lat))?Number(d.lat):null,lng:d.lng!==""&&d.lng!=null&&isFinite(Number(d.lng))?Number(d.lng):null,
              mapUrl:/^https?:\/\//i.test((d.mapUrl||"").trim())?d.mapUrl.trim():""};
         if(e){ await updateDoc(doc(db,"jobs",job.id),data); delImgs(removedIds); toast("تم حفظ التعديلات ✅"); closeModal(); }
-        else{ await addDoc(collection(db,"jobs"),{...data,uid:S.user.uid,ownerName:S.user.displayName||"",ownerOrg:orgOf(),ownerThumb:S.thumb||"",status:"active",featured:false,views:0,createdAt:serverTimestamp()});
+        else{ await addDoc(collection(db,"jobs"),{...data,uid:S.user.uid,ownerName:S.user.displayName||"",ownerOrg:seek?"":orgOf(),ownerThumb:S.thumb||"",status:"active",featured:false,views:0,createdAt:serverTimestamp()});
           try{localStorage.removeItem("wz_draft"); localStorage.setItem("wz_resume","0")}catch{}
           toast("تم نشر إعلانك 🎉"); go("mine",true,true); }
         loadJobs();
