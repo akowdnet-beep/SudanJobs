@@ -743,12 +743,12 @@ import {
 
 /* ============== Firebase ============== */
 const firebaseConfig = {
-  apiKey: "AIzaSyBnCZ7tyP5-j8Uh7WAdmhyzttz295bxwVY",
-  authDomain: "my-audio-quran.firebaseapp.com",
-  projectId: "my-audio-quran",
-  storageBucket: "my-audio-quran.firebasestorage.app",
-  messagingSenderId: "210886407041",
-  appId: "1:210886407041:web:511e6903cd23bbaaf2ee80"
+  apiKey: "AIzaSyCU7jCtHUgYN31fRL--qsyAgcS3k2Rm130",
+  authDomain: "sudan-jobs-akowd.firebaseapp.com",
+  projectId: "sudan-jobs-akowd",
+  storageBucket: "sudan-jobs-akowd.firebasestorage.app",
+  messagingSenderId: "591424440261",
+  appId: "1:591424440261:web:21142f8b9ecd38fba1edac"
 };
 const app  = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -757,14 +757,7 @@ try{ db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:per
 catch(e){ console.warn("persistence unavailable",e); db=getFirestore(app); }
 auth.languageCode = "ar";
 
-/* Storage اختياري: إن فشل تحميله لا يتوقف التطبيق */
-let storage=null, sRef, uploadBytesResumable, getDownloadURL, deleteObject;
-try{
-  const m=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js");
-  ({ref:sRef,uploadBytesResumable,getDownloadURL,deleteObject}=m);
-  storage=m.getStorage(app);
-  m.setMaxUploadRetryTime(storage,15000); m.setMaxOperationRetryTime(storage,15000);   // لا ينتظر دقائق عند تعطل Storage
-}catch(e){ console.warn("Storage غير متاح",e); }
+/* ملفات السيرة عبر Cloudflare Worker فقط */
 
 /* ============== Data ============== */
 const STATES = ["الخرطوم","الجزيرة","النيل الأبيض","النيل الأزرق","سنار","القضارف","كسلا","البحر الأحمر",
@@ -785,7 +778,7 @@ const CFG = { appName:"وظائف السودان", heroTitle:"ابحث عن وظ
 const LIST_MAP = { states:STATES, cats:CATS, types:TYPES, edu:EDU, exp:EXP };
 const PAGE = 15;
 const _ds=(()=>{try{return localStorage.getItem("defState")||""}catch{return ""}})();
-const cvOn=j=>!!(j.cvUrl||j.cvId);
+const cvOn=j=>!!j.cvPath;
 const cvPub=j=>j.cvPublic===true;   // السيرة موجودة ومفعّلة
 
 /* ============== State ============== */
@@ -1843,7 +1836,7 @@ async function openJob(id){
     <div class="box"><h4>${j.kind==="seek"?"نبذة":"التفاصيل"}</h4><p>${esc(j.description)}</p></div>
     ${j.requirements?`<div class="box"><h4>المتطلبات</h4><p>${esc(j.requirements)}</p></div>`:""}
     ${j.kind==="seek"&&j.skills?`<div class="box"><h4>المهارات</h4><p>${esc(j.skills)}</p></div>`:""}
-    ${(j.cvUrl||j.cvId)?`<button class="btn full" id="cvOpen" style="margin-bottom:12px">📄 ${(canManage||cvPub(j))?"عرض السيرة الذاتية (PDF)":"طلب عرض السيرة الذاتية (PDF)"}</button>`:""}
+    ${j.cvPath?`<button class="btn full" id="cvOpen" style="margin-bottom:12px">📄 ${(canManage||cvPub(j))?"عرض السيرة الذاتية (PDF)":"طلب عرض السيرة الذاتية (PDF)"}</button>`:""}
     <div class="actions">
       ${(S.user&&S.user.uid===j.uid)||j.uid==="admin"?"":(j.chatOn===false
         ?`<button class="btn danger" id="cmOff" style="grid-column:1/-1">🚫 أوقف المعلن المراسلة</button>`
@@ -1917,83 +1910,7 @@ async function showReports(){
 }
 
 /* ============== Post / edit form ============== */
-const CV_FS_MAX=600*1024;   // حد الحفظ البديل داخل Firestore
-/* ===== رفع PDF إلى GitHub (الإعدادات تُدار من لوحة الإدارة > الإعدادات) ===== */
-let _gh=null;
-async function ghConfig(){
-  if(_gh) return _gh;
-  try{ const d=await getDoc(doc(db,"settings","github")); const c=d.exists()?d.data():null;
-    if(c&&c.enabled&&c.token&&c.owner&&c.repo) _gh=c; }catch(e){ console.warn("settings",e); }
-  return _gh;
-}
-const ghPath=p=>p.split("/").map(encodeURIComponent).join("/");
-const rndId=()=>{ const a=new Uint8Array(12); crypto.getRandomValues(a); return [...a].map(b=>b.toString(16).padStart(2,"0")).join(""); };
-const fileB64=f=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(",")[1]); r.onerror=()=>rej(r.error); r.readAsDataURL(f); });
-
-async function uploadCvGithub(file,cfg,onProgress){
-  const content=await fileB64(file);
-  const folder=String(cfg.folder||"wazaef-sudan/cvs").replace(/^\/+|\/+$/g,"");
-  const path=`${folder}/cv-${rndId()}.pdf`, branch=cfg.branch||"main";
-  const url=`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${ghPath(path)}`;
-  const res=await new Promise((resolve,reject)=>{
-    const x=new XMLHttpRequest(); x.open("PUT",url); x.timeout=90000;
-    x.setRequestHeader("Authorization","Bearer "+cfg.token);
-    x.setRequestHeader("Accept","application/vnd.github+json");
-    x.setRequestHeader("Content-Type","application/json");
-    x.upload.onprogress=e=>{ if(e.lengthComputable&&onProgress) onProgress(e.loaded/e.total); };
-    x.onload=()=>{ let j={}; try{ j=JSON.parse(x.responseText); }catch{}
-      (x.status>=200&&x.status<300)?resolve(j):reject({message:`تعذّر الرفع (${x.status})`}); };
-    x.onerror=()=>reject({message:"تعذّر الاتصال بالخادم"});
-    x.ontimeout=()=>reject({message:"انتهت مهلة الرفع"});
-    x.send(JSON.stringify({message:`Add CV ${path}`,content,branch}));
-  });
-  const base=String(cfg.pagesBase||`https://${cfg.owner}.github.io/${cfg.repo}/`).replace(/\/?$/,"/");
-  return {cvUrl:base+path,cvName:file.name.slice(0,80),cvPath:path,cvId:"",cvHost:"github",cvSha:(res.content&&res.content.sha)||""};
-}
-async function ghDelete(j){
-  const cfg=await ghConfig(); if(!cfg||!j.cvPath) return;
-  const api=`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${ghPath(j.cvPath)}`, br=cfg.branch||"main";
-  const h={Authorization:"Bearer "+cfg.token,Accept:"application/vnd.github+json","Content-Type":"application/json"};
-  let sha=j.cvSha;
-  if(!sha){ const r=await fetch(`${api}?ref=${encodeURIComponent(br)}`,{headers:h}); if(!r.ok) return; sha=(await r.json()).sha; }
-  await fetch(api,{method:"DELETE",headers:h,body:JSON.stringify({message:`Remove CV ${j.cvPath}`,sha,branch:br})});
-}
-async function uploadCvStorage(file,onProgress){
-  if(!storage) throw {code:"storage/unavailable",message:"خدمة الرفع غير متاحة"};
-  const path=`cvs/${S.user.uid}/${Date.now()}.pdf`, r=sRef(storage,path);
-  const task=uploadBytesResumable(r,file,{contentType:"application/pdf"});
-  await new Promise((res,rej)=>{
-    let last=Date.now();
-    const iv=setInterval(()=>{ if(Date.now()-last>15000){ clearInterval(iv); try{task.cancel()}catch{} rej({code:"storage/stalled"}); } },1500);
-    task.on("state_changed",st=>{ last=Date.now(); onProgress&&onProgress(st.bytesTransferred/st.totalBytes); },
-      e=>{clearInterval(iv);rej(e)}, ()=>{clearInterval(iv);res()});
-  });
-  return {cvUrl:await getDownloadURL(r),cvName:file.name.slice(0,80),cvPath:path,cvId:""};
-}
-async function saveCvFirestore(file){
-  const buf=new Uint8Array(await file.arrayBuffer()); let bin="";
-  for(let i=0;i<buf.length;i+=8192) bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
-  const r=await addDoc(collection(db,"cvfiles"),{uid:S.user.uid,name:file.name.slice(0,80),size:file.size,data:btoa(bin),createdAt:serverTimestamp()});
-  return {cvUrl:"",cvName:file.name.slice(0,80),cvPath:"",cvId:r.id};
-}
-async function uploadCv(file,onProgress){
-  const cfg=await ghConfig();
-  if(cfg){
-    try{ return await uploadCvGithub(file,cfg,onProgress); }
-    catch(e){ console.warn("GitHub upload failed:",e);
-      if(file.size<=CV_FS_MAX) return await saveCvFirestore(file);
-      throw {message:"فشل رفع الملف، حاول لاحقاً أو تواصل مع الإدارة."}; }
-  }
-  try{ return await uploadCvStorage(file,onProgress); }
-  catch(e){ console.warn("Storage upload failed:",e);
-    if(file.size<=CV_FS_MAX) return await saveCvFirestore(file);
-    throw {message:"تعذّر رفع الملف حالياً، تواصل مع الإدارة أو اختر ملفاً أصغر."};
-  }
-}
-const delCv=j=>{ if(!j) return;
-  if(j.cvHost==="github") ghDelete(j).catch(()=>{});
-  else if(j.cvPath&&storage) deleteObject(sRef(storage,j.cvPath)).catch(()=>{});
-  if(j.cvId) deleteDoc(doc(db,"cvfiles",j.cvId)).catch(()=>{}); };
+const CV_WORKER="https://sudan-jobs-cv.akowdnet.workers.dev"; async function cvIdToken(){ if(!S.user) throw new Error("سجّل الدخول أولاً"); return await S.user.getIdToken(); } async function uploadCv(file,onProg){ const token=await cvIdToken(); const fd=new FormData(); fd.append("file",file); const j=await new Promise((resolve,reject)=>{ const x=new XMLHttpRequest(); x.open("POST",CV_WORKER+"/upload"); x.setRequestHeader("Authorization","Bearer "+token); x.upload.onprogress=e=>{ if(onProg&&e.lengthComputable) onProg(e.loaded/e.total); }; x.onload=()=>{ let d=null; try{d=JSON.parse(x.responseText);}catch(e){} if(x.status>=200&&x.status<300&&d&&(d.cvPath||d.path)) resolve(d); else reject(new Error((d&&d.error)||("فشل رفع السيرة ("+x.status+")"))); }; x.onerror=()=>reject(new Error("تعذّر الاتصال بخادم السير")); x.send(fd); }); toast("تم رفع السيرة بأمان ✅"); return {cvName:file.name,cvPath:j.cvPath||j.path}; } async function delCv(job){ /* حذف ملف السيرة من المستودع الخاص يتم من الخادم فقط */ }
 /* ===== عارض PDF داخل التطبيق (PDF.js) ===== */
 const PDFJS_BASE="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 let _pdfLib=null;
@@ -2009,7 +1926,7 @@ async function getPdfJs(){
   }catch{ lib.GlobalWorkerOptions.workerSrc=PDFJS_BASE+"pdf.worker.min.js"; }
   return _pdfLib=lib;
 }
-async function openPdf({url,id,name,path,host}){
+async function openPdf({name,path}){
   name=name||"cv.pdf";
   const ov=document.createElement("div"); ov.className="pdfv";
   ov.innerHTML=`<div class="pdfv-bar">
@@ -2027,7 +1944,7 @@ async function openPdf({url,id,name,path,host}){
   $("#pvX",ov).onclick=close;
   $("#pvD",ov).onclick=()=>{
     if(blobUrl){ const a=document.createElement("a"); a.href=blobUrl; a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
-    else if(url) window.open(url,"_blank","noopener"); };
+     };
   const draw=async()=>{
     if(!pdf) return; const my=++token; body.innerHTML="";
     const w=Math.max(200,body.clientWidth-16), dpr=Math.min(window.devicePixelRatio||1,2.5);
@@ -2042,13 +1959,7 @@ async function openPdf({url,id,name,path,host}){
   $("#pvP",ov).onclick=()=>{ zoom=Math.min(3,zoom+.25); draw(); };
   $("#pvM",ov).onclick=()=>{ zoom=Math.max(.5,zoom-.25); draw(); };
   try{
-    let data;
-    if(id){
-      const d=await getDoc(doc(db,"cvfiles",id)); if(!d.exists()) throw new Error("الملف غير موجود");
-      const bin=atob(d.data().data); data=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) data[i]=bin.charCodeAt(i);
-    } else {
-      data=await fetchPdfBytes(url,path,host);
-    }
+    const data=await fetchPdfBytes(path);
     if(String.fromCharCode(...data.slice(0,4))!=="%PDF") throw new Error("الملف ليس PDF صالحاً");
     blobUrl=URL.createObjectURL(new Blob([data],{type:"application/pdf"}));
     const lib=await getPdfJs();
@@ -2058,26 +1969,10 @@ async function openPdf({url,id,name,path,host}){
     console.warn("PDF viewer:",e);
     body.innerHTML=`<div class="empty"><b>⚠️</b>تعذّر فتح الملف<br><small dir="ltr">${esc(e.message||String(e))}</small><br><br>
       <button class="btn" id="pvR">إعادة المحاولة</button></div>`;
-    $("#pvR",ov).onclick=()=>{ close(); openPdf({url,id,name,path,host}); };
+    $("#pvR",ov).onclick=()=>{ close(); openPdf({name,path}); };
   }
 }
-async function fetchPdfBytes(url,path,host){
-  let err;
-  if(url){
-    try{ const r=await fetch(url,{cache:"no-store"}); if(r.ok) return new Uint8Array(await r.arrayBuffer()); err=new Error("HTTP "+r.status+" (الملف غير جاهز بعد، حاول بعد دقيقة)"); }
-    catch(e){ err=e; }
-  }
-  if(host==="github"&&path){ // بديل فوري: القراءة عبر GitHub API بدون انتظار Pages
-    const cfg=await ghConfig();
-    if(cfg){
-      const r=await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${ghPath(path)}?ref=${encodeURIComponent(cfg.branch||"main")}`,
-        {headers:{Authorization:"Bearer "+cfg.token,Accept:"application/vnd.github.raw+json"}});
-      if(r.ok) return new Uint8Array(await r.arrayBuffer());
-      throw new Error("تعذّر فتح الملف "+r.status);
-    }
-  }
-  throw err||new Error("لا يوجد رابط للملف");
-}
+async function fetchPdfBytes(path){ if(!path) throw new Error("لا توجد سيرة مرفقة"); const token=await cvIdToken(); const r=await fetch(CV_WORKER+"/download?path="+encodeURIComponent(path),{headers:{Authorization:"Bearer "+token},cache:"no-store"}); if(!r.ok) throw new Error("تعذّر فتح الملف ("+r.status+")"); return new Uint8Array(await r.arrayBuffer()); }
 
 function nameModal(done){
   openModal(`<div class="sheet-head"><h2>${S.user.displayName?"تعديل بياناتي":"ما اسمك؟"}</h2><button class="x" onclick="closeModal()">✕</button></div>
@@ -2155,7 +2050,7 @@ function postForm(job){
   if(CFG.postingOn===false&&!S.isAdmin&&!job?.id) return toast("النشر متوقف مؤقتاً من الإدارة");
   if(!job?.id && !(S.user.displayName||"").trim()) return nameModal(()=>postForm(job));
   const e=!!job?.id; job=job||{kind:"hire"}; let kind=job.kind||"hire";
-  let cvFile=null, keepCv=!!(job.cvUrl||job.cvId);
+  let cvFile=null, keepCv=!!(job.cvPath);
   const html=`
     <div class="sheet-head"><h2>${e?"تعديل الإعلان":"نشر إعلان جديد"}</h2>${e?`<button class="x" onclick="closeModal()">✕</button>`:""}</div>
     <form id="pf">
@@ -2319,8 +2214,8 @@ function postForm(job){
           const prog=$("#prog",root), bar=$("i",prog);
           if(cvFile){ prog.classList.remove("hidden"); btn.textContent="جارٍ رفع السيرة الذاتية...";
             cv=await uploadCv(cvFile,pr=>{bar.style.width=Math.round(pr*100)+"%"; btn.textContent=`جارٍ رفع السيرة الذاتية ${Math.round(pr*100)}%`}); delCv(job); }
-          else if(keepCv) cv={cvUrl:job.cvUrl||"",cvName:job.cvName||"",cvPath:job.cvPath||"",cvId:job.cvId||"",cvHost:job.cvHost||"",cvSha:job.cvSha||""};
-          else { cv={cvUrl:"",cvName:"",cvPath:"",cvId:"",cvHost:"",cvSha:""}; delCv(job); }
+          else if(keepCv) cv={cvName:job.cvName||"",cvPath:job.cvPath||""};
+          else { cv={cvName:"",cvPath:""}; delCv(job); }
         }
         if(seek) cv.cvPublic=!!($("#cvOn",root)&&$("#cvOn",root).checked);
         const base={kind,showName:!!d.showName,title:d.title.trim(),category:d.category,type:d.type,state:d.state,city:(d.city||"").trim(),
@@ -2409,7 +2304,7 @@ async function ensureChat(j){
   return id;
 }
 async function requestCv(j,canManage){
-  const open=()=>openPdf({url:j.cvUrl,id:j.cvId,name:j.cvName,path:j.cvPath,host:j.cvHost});
+  const open=()=>openPdf({name:j.cvName,path:j.cvPath});
   if(canManage) return open();
   if(!requireAuth()) return;
   const closed=await chatClosed(j.id);
@@ -2506,7 +2401,7 @@ async function openChat(id,admin=false){
   body.addEventListener("click",async e=>{
     const b=e.target.closest("[data-cv]"); if(!b) return;
     const st=b.dataset.cv;
-    if(st==="open"){ const jb=S.jobs.find(x=>x.id===chat.jobId); if(jb) openPdf({url:jb.cvUrl,id:jb.cvId,name:jb.cvName,path:jb.cvPath,host:jb.cvHost}); else toast("افتح الإعلان لعرض السيرة"); return; }
+    if(st==="open"){ const jb=S.jobs.find(x=>x.id===chat.jobId); if(jb) openPdf({name:jb.cvName,path:jb.cvPath}); else toast("افتح الإعلان لعرض السيرة"); return; }
     if(me!==chat.ownerUid) return;
     b.disabled=true;
     try{
@@ -2636,16 +2531,9 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
     }
 
-    match /settings/{id} {           // إعدادات GitHub (يكتبها المشرف ويقرؤها التطبيق)
-      allow read, write: if true;
-    }
+    match /settings/{id} { allow read: if true; allow write: if isAdmin(); }
 
-    match /cvfiles/{id} {            // سيرة ذاتية صغيرة (بديل Storage)
-      allow get: if true;
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
-                    && request.resource.data.data.size() < 900000;
-      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
-    }
+    match /cvfiles/{id} { allow read, write: if false; }
 
     match /cvRequests/{id} {         // طلبات عرض السيرة الذاتية
       allow get: if signedIn() && (resource == null || resource.data.requesterUid == request.auth.uid
@@ -2725,21 +2613,6 @@ service cloud.firestore {
 -->
 <!--
 =====================================================================
- قواعد Firebase Storage (Storage > Rules) — للسيرة الذاتية PDF
-=====================================================================
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    match /cvs/{uid}/{file} {
-      allow read: if true;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-                            && request.resource.size < 5 * 1024 * 1024
-                            && request.resource.contentType == 'application/pdf';
-      allow delete: if request.auth != null && request.auth.uid == uid;
-    }
-  }
-}
-=====================================================================
--->
+ ملفات السيرة في مستودع خاص عبر Cloudflare Worker -->
 </body>
 </html>
