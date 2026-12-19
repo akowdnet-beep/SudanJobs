@@ -2300,7 +2300,7 @@ async function ensureChat(j){
     jobId:j.id, jobTitle:String(j.title||"").slice(0,90), ownerUid:j.uid,
     ownerName:String(j.ownerName||j.fullName||j.company||"صاحب الإعلان").slice(0,60),
     userUid:S.user.uid, userName:myName().slice(0,60), userThumb:S.thumb||"", ownerThumb:String(j.ownerThumb||""), participants:[j.uid,S.user.uid],
-    lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, createdAt:serverTimestamp()});
+    lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, participants:[j.uid,S.user.uid], createdAt:serverTimestamp()});
   return id;
 }
 async function requestCv(j,canManage){
@@ -2341,7 +2341,7 @@ async function startChat(j){
       jobId:j.id, jobTitle:String(j.title||"").slice(0,90), ownerUid:j.uid,
       ownerName:String(j.ownerName||j.fullName||j.company||"صاحب الإعلان").slice(0,60),
       userUid:S.user.uid, userName:myName().slice(0,60), participants:[j.uid,S.user.uid],
-      lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, createdAt:serverTimestamp()});
+      lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, participants:[j.uid,S.user.uid], createdAt:serverTimestamp()});
     closeModal(); openChat(id);
   }catch(x){ toast(fireErr(x)); }
 }
