@@ -738,7 +738,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, getDocs, getDoc, doc, setDoc, updateDoc, deleteDoc,
-  query, where, orderBy, limit, serverTimestamp, increment, onSnapshot, writeBatch
+  query, where, orderBy, limit, serverTimestamp, increment, onSnapshot, writeBatch, arrayUnion
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ============== Firebase ============== */
@@ -1910,7 +1910,7 @@ async function showReports(){
 }
 
 /* ============== Post / edit form ============== */
-const CV_WORKER="https://sudan-jobs-cv.akowdnet.workers.dev"; async function cvIdToken(){ if(!S.user) throw new Error("سجّل الدخول أولاً"); return await S.user.getIdToken(); } async function uploadCv(file,onProg){ const token=await cvIdToken(); const fd=new FormData(); fd.append("file",file); const j=await new Promise((resolve,reject)=>{ const x=new XMLHttpRequest(); x.open("POST",CV_WORKER+"/upload"); x.setRequestHeader("Authorization","Bearer "+token); x.upload.onprogress=e=>{ if(onProg&&e.lengthComputable) onProg(e.loaded/e.total); }; x.onload=()=>{ let d=null; try{d=JSON.parse(x.responseText);}catch(e){} if(x.status>=200&&x.status<300&&d&&(d.cvPath||d.path)) resolve(d); else reject(new Error((d&&d.error)||("فشل رفع السيرة ("+x.status+")"))); }; x.onerror=()=>reject(new Error("تعذّر الاتصال بخادم السير")); x.send(fd); }); toast("تم رفع السيرة بأمان ✅"); return {cvName:file.name,cvPath:j.cvPath||j.path}; } async function delCv(job){ /* حذف ملف السيرة من المستودع الخاص يتم من الخادم فقط */ }
+const CV_WORKER="https://sudan-jobs-cv.akowdnet.workers.dev";async function notifyPush(path,payload){try{const t=await cvIdToken();await fetch(CV_WORKER+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},body:JSON.stringify(payload)});}catch(e){}}async function saveFcmToken(tok){try{if(!tok||!S.user)return;await setDoc(doc(db,"users",S.user.uid),{fcmTokens:arrayUnion(tok)},{merge:true});}catch(e){}}window.onSudanJobsFcmToken=function(tok){saveFcmToken(tok);};function registerFcmToken(){try{const b=window.SudanJobsAndroid;if(!b)return;if(typeof b.getFcmToken==="function"){const tok=b.getFcmToken();if(tok)saveFcmToken(tok);}if(typeof b.requestFcmToken==="function")b.requestFcmToken();}catch(e){}} async function cvIdToken(){ if(!S.user) throw new Error("سجّل الدخول أولاً"); return await S.user.getIdToken(); } async function uploadCv(file,onProg){ const token=await cvIdToken(); const fd=new FormData(); fd.append("file",file); const j=await new Promise((resolve,reject)=>{ const x=new XMLHttpRequest(); x.open("POST",CV_WORKER+"/upload"); x.setRequestHeader("Authorization","Bearer "+token); x.upload.onprogress=e=>{ if(onProg&&e.lengthComputable) onProg(e.loaded/e.total); }; x.onload=()=>{ let d=null; try{d=JSON.parse(x.responseText);}catch(e){} if(x.status>=200&&x.status<300&&d&&(d.cvPath||d.path)) resolve(d); else reject(new Error((d&&d.error)||("فشل رفع السيرة ("+x.status+")"))); }; x.onerror=()=>reject(new Error("تعذّر الاتصال بخادم السير")); x.send(fd); }); toast("تم رفع السيرة بأمان ✅"); return {cvName:file.name,cvPath:j.cvPath||j.path}; } async function delCv(job){ /* حذف ملف السيرة من المستودع الخاص يتم من الخادم فقط */ }
 /* ===== عارض PDF داخل التطبيق (PDF.js) ===== */
 const PDFJS_BASE="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 let _pdfLib=null;
@@ -2228,7 +2228,7 @@ function postForm(job){
              lat:d.lat!==""&&d.lat!=null&&isFinite(Number(d.lat))?Number(d.lat):null,lng:d.lng!==""&&d.lng!=null&&isFinite(Number(d.lng))?Number(d.lng):null,
              mapUrl:/^https?:\/\//i.test((d.mapUrl||"").trim())?d.mapUrl.trim():""};
         if(e){ await updateDoc(doc(db,"jobs",job.id),data); delImgs(removedIds); toast("تم حفظ التعديلات ✅"); closeModal(); }
-        else{ await addDoc(collection(db,"jobs"),{...data,uid:S.user.uid,ownerName:S.user.displayName||"",ownerOrg:seek?"":orgOf(),ownerThumb:S.thumb||"",status:"active",featured:false,views:0,createdAt:serverTimestamp()});
+        else{ await addDoc(collection(db,"jobs"),{...data,uid:S.user.uid,ownerName:S.user.displayName||"",ownerOrg:seek?"":orgOf(),ownerThumb:S.thumb||"",status:"active",featured:false,views:0,createdAt:serverTimestamp()}).then(_jr=>notifyPush("/notify-job",{jobId:_jr.id}));
           try{localStorage.removeItem("wz_draft"); localStorage.setItem("wz_resume","0")}catch{}
           toast("تم نشر إعلانك 🎉"); go("mine",true,true); }
         loadJobs();
@@ -2326,7 +2326,7 @@ async function requestCv(j,canManage){
     const b=writeBatch(db);
     b.set(doc(collection(db,"chats",id,"messages")),{uid,text,type:"cvreq",createdAt:serverTimestamp()});
     b.update(doc(db,"chats",id),{lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:uid,["reads."+uid]:serverTimestamp()});
-    await b.commit();
+    await b.commit();notifyPush("/notify-message",{chatId:id});
     toast("تم إرسال طلب الموافقة لصاحب الإعلان ✅");
   }catch(x){ toast(fireErr(x)); }
 }
@@ -2410,7 +2410,7 @@ async function openChat(id,admin=false){
       bt.update(doc(db,"cvRequests",id),{status:st,updatedAt:serverTimestamp()});
       bt.set(doc(collection(db,"chats",id,"messages")),{uid:me,text:txt,createdAt:serverTimestamp()});
       bt.update(doc(db,"chats",id),{lastMessage:txt.slice(0,80),lastAt:serverTimestamp(),lastSender:me,["reads."+me]:serverTimestamp()});
-      await bt.commit();
+      await bt.commit();notifyPush("/notify-message",{chatId:id});
     }catch(x){ b.disabled=false; toast(fireErr(x)); }
   });
   if(!admin) _openChatId=id;
@@ -2428,7 +2428,7 @@ async function openChat(id,admin=false){
         const b=writeBatch(db);
         b.set(doc(collection(db,"chats",id,"messages")),{uid:me,text:text.slice(0,1000),createdAt:serverTimestamp()});
         b.update(doc(db,"chats",id),{lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:me,["reads."+me]:serverTimestamp()});
-        await b.commit();
+        await b.commit();notifyPush("/notify-message",{chatId:id});
       }catch(x){ ta.value=text; toast(fireErr(x)); }
     };
   }
