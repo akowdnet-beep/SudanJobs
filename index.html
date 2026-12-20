@@ -1574,7 +1574,7 @@ function fxFor(j){
   const eff=["glow","led","shimmer","neon","breathe"].includes(o.effect)?o.effect:"", pre=f?"ffx":"fx";
   let cls=" "+pre+(eff?` ${pre}-${eff}`:""), extra="";
   if(f){ if(["gold","soft","royal","midnight"].includes(o.bg)) cls+=" ffx-bg-"+o.bg+((o.bg==="royal"||o.bg==="midnight")?" ffx-dk":"");
-    if(o.ribbon){ cls+=" ffx-rb"; extra+=`<span class="fribbon">👑 إعلان مميز</span>`; }
+    /* ribbon = original .kf badge in khead only; no duplicate fribbon on card */
     if(o.sparkle) extra+=`<i class="fspk s1">✦</i><i class="fspk s2">✦</i><i class="fspk s3">✦</i>`; }
   return {cls,style:` style="${fxVars(o)}"`,extra}; }
 function jobCard(j){
