@@ -484,7 +484,8 @@ const featuredUntilFrom = (nowMs, days, currentUntilMs) =>
   Math.max(nowMs, Number(currentUntilMs) || 0) + days * 86400000;
 
 const encVal = (v) =>
-  v === null || v === undefined ? { nullValue: null }
+  v && typeof v === "object" && typeof v.__ts === "string" ? { timestampValue: v.__ts }
+  : v === null || v === undefined ? { nullValue: null }
   : typeof v === "boolean" ? { booleanValue: v }
   : typeof v === "number" ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v })
   : Array.isArray(v) ? { arrayValue: { values: v.map(encVal) } }
@@ -674,30 +675,47 @@ async function handleStarsTransfer(request, env, claims) {
       ledgerWrite({ uid: rcpt.uid, delta: amt, balanceAfter: rBal + amt,
         type: "gift_received", fromUid: claims.sub, fromEmail, note: noteTxt }),
       writeDoc(`notifications/${crypto.randomUUID()}`, {
-        audience: "user", recipientUid: rcpt.uid, senderUid: claims.sub,
-        type: "stars_gift", title: "🎁 وصلك إهداء نجوم",
-        body: `أهداك ${fromEmail || "مستخدم"} ${amt} ⭐${noteTxt ? " — " + noteTxt : ""}. رصيدك الآن ${rBal + amt} نجمة.`,
-        readBy: [], createdAt: now }, { exists: false }),
+        audience: "user", recipientUid: rcpt.uid, senderUid: claims.sub, senderName,
+        type: "stars_gift", title: "🎁 وصلك إهداء نجوم", chatId, amount: amt, note: noteTxt,
+        body: `أهداك ${senderName} ${amt} ⭐${noteTxt ? " — " + noteTxt : ""}. رصيدك الآن ${rBal + amt} نجمة.`,
+        readBy: [], createdAt: { __ts: now } }, { exists: false }),
       // Direct chat message from sender to recipient (same atomic commit),
       // so the gift arrives in Messages with unread badge, not only bell.
+      // Identity fields are ALWAYS (re)written: a chat created by an older
+      // merge without ownerUid/userUid/lastSender was invisible in the
+      // Messages list (renderChats filters on lastSender / names).
       writeDoc(`chats/${chatId}`, {
-        ...(chatRaw ? {} : { jobId: "", jobTitle: "🎁 إهداء نجوم",
-          ownerUid: rcpt.uid, ownerName: rcpt.name || rcpt.email.split("@")[0] || "مستخدم",
-          userUid: claims.sub, userName: senderName, createdAt: now }),
-        participants: chatRaw?.data?.participants?.length ? chatRaw.data.participants : [rcpt.uid, claims.sub],
-        lastMessage: giftText.slice(0, 80), lastSender: claims.sub, lastAt: now,
-        reads: { ...(chatRaw?.data?.reads || {}), [claims.sub]: now },
+        jobId: "", jobTitle: "🎁 إهداء نجوم",
+        ownerUid: rcpt.uid, ownerName: rcpt.name || rcpt.email.split("@")[0] || "مستخدم",
+        userUid: claims.sub, userName: senderName,
+        ...(chatRaw ? {} : { createdAt: { __ts: now } }),
+        participants: [rcpt.uid, claims.sub],
+        lastMessage: giftText.slice(0, 80), lastSender: claims.sub, lastAt: { __ts: now },
+        reads: { ...(chatRaw?.data?.reads || {}), [claims.sub]: { __ts: now } },
         unread: { ...(chatRaw?.data?.unread || {}),
           [claims.sub]: 0,
           [rcpt.uid]: (Math.floor(Number(chatRaw?.data?.unread?.[rcpt.uid])) || 0) + 1 },
       }, chatRaw ? { updateTime: chatRaw.updateTime } : { exists: false }),
       writeDoc(`chats/${chatId}/messages/${crypto.randomUUID()}`, {
-        uid: claims.sub, text: giftText, type: "stars_gift", amount: amt, createdAt: now,
+        uid: claims.sub, senderUid: claims.sub, senderName,
+        text: giftText, type: "stars_gift", amount: amt, note: noteTxt,
+        createdAt: { __ts: now },
       }, { exists: false }),
     ];
     const r = await fsCommit(env, writes);
-    if (r.ok) return json({ ok: true, balance: sBal - amt, sent: amt, chatId,
-      to: { uid: rcpt.uid, email: rcpt.email, name: rcpt.name } });
+    if (r.ok) {
+      // Phone push (FCM) to the recipient — previously missing, so gifts
+      // never rang the phone. Best-effort: stars/chat already committed,
+      // a push failure must not fail the gift. Deep-link opens the chat.
+      let push = { sent: 0 };
+      try {
+        push = await sendFcm(env, rcpt.uid, "🎁 وصلك إهداء نجوم",
+          `${senderName} أهداك ${amt} ⭐${noteTxt ? " — " + noteTxt : ""}`,
+          `https://akowdnet-beep.github.io/SudanJobs/?chat=${encodeURIComponent(chatId)}`);
+      } catch (e) { push = { sent: 0, error: "push_failed" }; }
+      return json({ ok: true, balance: sBal - amt, sent: amt, chatId, push,
+        to: { uid: rcpt.uid, email: rcpt.email, name: rcpt.name } });
+    }
     if (r.status !== 409 && r.status !== 400) throw new Error("firestore_commit_failed");
   }
   return json({ ok: false, error: "conflict_retry" }, 409);
