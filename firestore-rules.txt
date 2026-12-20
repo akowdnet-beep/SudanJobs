@@ -142,6 +142,15 @@ service cloud.firestore {
         || resource.data.recipientUid == request.auth.uid
         || (resource.data.audience == 'admins' && isAdmin()));
       allow create: if isAdmin()
+        // تنبيه انتهاء برو الذاتي: مرة واحدة لكل تاريخ انتهاء (معرّف ثابت)
+        || (signedIn() && request.resource.data.audience == 'user'
+            && request.resource.data.type == 'pro_expiry'
+            && request.resource.data.recipientUid == request.auth.uid
+            && request.resource.data.senderUid == request.auth.uid
+            && id.matches('pro_expiry_' + request.auth.uid + '_[0-9]+')
+            && request.resource.data.title is string && request.resource.data.title.size() <= 80
+            && request.resource.data.body is string && request.resource.data.body.size() <= 500
+            && request.resource.data.readBy.size() == 0)
         || (signedIn() && request.resource.data.audience == 'admins'
             && request.resource.data.type == 'job_review'
             && request.resource.data.senderUid == request.auth.uid
