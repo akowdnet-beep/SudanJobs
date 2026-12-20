@@ -612,19 +612,24 @@ async function resolveRecipient(env, to) {
     const email = raw.toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
     const t = await serviceAccountToken(env);
-    let pageToken = "";
-    for (let page = 0; page < 4; page++) {
-      const r = await fetch(`${FS}/accounts?pageSize=1000${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`,
-        { headers: { Authorization: `Bearer ${t}` } });
-      if (!r.ok) break;
-      const j = await r.json();
-      for (const doc of j.documents || []) {
-        const a = fields(doc);
-        if (String(a.email || "").trim().toLowerCase() === email)
-          return { uid: doc.name.split("/").pop(), email: String(a.email || email), name: String(a.name || "") };
+    // Search BOTH accounts and users: many users exist only in users/
+    // (that was why email gifting failed while UID worked).
+    for (const coll of ["accounts", "users"]) {
+      let pageToken = "";
+      for (let page = 0; page < 4; page++) {
+        const r = await fetch(`${FS}/${coll}?pageSize=1000${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`,
+          { headers: { Authorization: `Bearer ${t}` } });
+        if (!r.ok) break;
+        const j = await r.json();
+        for (const doc of j.documents || []) {
+          const a = fields(doc);
+          const em = String(a.email || a.mail || a.emailAddress || "").trim().toLowerCase();
+          if (em === email)
+            return { uid: doc.name.split("/").pop(), email: em, name: String(a.name || a.displayName || a.fullName || "") };
+        }
+        pageToken = j.nextPageToken || "";
+        if (!pageToken) break;
       }
-      pageToken = j.nextPageToken || "";
-      if (!pageToken) break;
     }
     return null;
   }
@@ -646,9 +651,15 @@ async function handleStarsTransfer(request, env, claims) {
   if (rcpt.uid === claims.sub) return json({ ok: false, error: "self_gift" }, 400);
   const noteTxt = String(note || "").slice(0, 200);
   const fromEmail = String(claims.email || "");
+  const senderAcc = await fsGet(env, `accounts/${claims.sub}`).catch(() => null)
+    || await fsGet(env, `users/${claims.sub}`).catch(() => null);
+  const senderName = String(senderAcc?.name || senderAcc?.displayName || fromEmail.split("@")[0] || "مستخدم");
+  const chatId = "gift_" + [claims.sub, rcpt.uid].sort().join("_");
+  const giftText = `🎁 أهديتك ${amt} ⭐ من النجوم${noteTxt ? " — " + noteTxt : ""}`;
   for (let attempt = 0; attempt < 4; attempt++) {
-    const [sw, rw] = await Promise.all([
-      fsGetRaw(env, `wallets/${claims.sub}`), fsGetRaw(env, `wallets/${rcpt.uid}`)]);
+    const [sw, rw, chatRaw] = await Promise.all([
+      fsGetRaw(env, `wallets/${claims.sub}`), fsGetRaw(env, `wallets/${rcpt.uid}`),
+      fsGetRaw(env, `chats/${chatId}`)]);
     const sBal = Math.floor(Number(sw?.data?.balance)) || 0;
     const rBal = Math.floor(Number(rw?.data?.balance)) || 0;
     if (sBal < amt) return json({ ok: false, error: "insufficient_stars", balance: sBal }, 409);
@@ -667,9 +678,25 @@ async function handleStarsTransfer(request, env, claims) {
         type: "stars_gift", title: "🎁 وصلك إهداء نجوم",
         body: `أهداك ${fromEmail || "مستخدم"} ${amt} ⭐${noteTxt ? " — " + noteTxt : ""}. رصيدك الآن ${rBal + amt} نجمة.`,
         readBy: [], createdAt: now }, { exists: false }),
+      // Direct chat message from sender to recipient (same atomic commit),
+      // so the gift arrives in Messages with unread badge, not only bell.
+      writeDoc(`chats/${chatId}`, {
+        ...(chatRaw ? {} : { jobId: "", jobTitle: "🎁 إهداء نجوم",
+          ownerUid: rcpt.uid, ownerName: rcpt.name || rcpt.email.split("@")[0] || "مستخدم",
+          userUid: claims.sub, userName: senderName, createdAt: now }),
+        participants: chatRaw?.data?.participants?.length ? chatRaw.data.participants : [rcpt.uid, claims.sub],
+        lastMessage: giftText.slice(0, 80), lastSender: claims.sub, lastAt: now,
+        reads: { ...(chatRaw?.data?.reads || {}), [claims.sub]: now },
+        unread: { ...(chatRaw?.data?.unread || {}),
+          [claims.sub]: 0,
+          [rcpt.uid]: (Math.floor(Number(chatRaw?.data?.unread?.[rcpt.uid])) || 0) + 1 },
+      }, chatRaw ? { updateTime: chatRaw.updateTime } : { exists: false }),
+      writeDoc(`chats/${chatId}/messages/${crypto.randomUUID()}`, {
+        uid: claims.sub, text: giftText, type: "stars_gift", amount: amt, createdAt: now,
+      }, { exists: false }),
     ];
     const r = await fsCommit(env, writes);
-    if (r.ok) return json({ ok: true, balance: sBal - amt, sent: amt,
+    if (r.ok) return json({ ok: true, balance: sBal - amt, sent: amt, chatId,
       to: { uid: rcpt.uid, email: rcpt.email, name: rcpt.name } });
     if (r.status !== 409 && r.status !== 400) throw new Error("firestore_commit_failed");
   }

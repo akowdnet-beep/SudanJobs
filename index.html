@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 2026-12-21 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 2026-12-21 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1241,8 +1241,15 @@ function openGiftStarsModal(){
         if(!await askConfirm("🎁 تأكيد الإهداء","إهداء "+amt+" ⭐ إلى "+to+"؟ سيُخصم من رصيدك فوراً ولا يمكن التراجع.","نعم، إهداء",false)) return;
         const b=e.currentTarget; b.disabled=true; b.textContent="جارٍ الإرسال…";
         try{ const d=await starsApi("/stars/transfer",{to,amount:amt,note});
-          _stars.balance=d.balance; _stars.loaded=false; loadStars(); updStarsPill(); closeModal();
-          toast("تم إهداء "+d.sent+" ⭐ إلى "+(d.to&&(d.to.name||d.to.email)||to)+" 🎁 رصيدك: "+d.balance);
+          _stars.balance=d.balance; _stars.loaded=false; loadStars(); updStarsPill();
+          const who=(d.to&&(d.to.name||d.to.email))||to;
+          // Success sheet with Close + Open messages (opens recipient chat directly)
+          openModal(`<div class="sheet-head"><h2>🎁 تم إرسال النجوم</h2><button class="x" onclick="closeModal()">✕</button></div>
+            <p style="text-align:center;line-height:1.9">تم إهداء <b>${d.sent} ⭐</b> إلى <b>${esc(who)}</b><br>وصلته رسالة مباشرة في الرسائل 💬<br>رصيدك الآن: <b>${d.balance} ⭐</b></p>
+            <div class="actions"><button class="btn" id="giftOpenChat" type="button">💬 فتح الرسائل</button><button class="btn ghost" onclick="closeModal()" type="button">إغلاق</button></div>`,
+          sh2=>{ const oc=$("#giftOpenChat",sh2); if(oc) oc.onclick=()=>{ closeModal();
+            if(d.chatId){ S.tab="chats"; render(); openChat(d.chatId); }
+            else { S.tab="chats"; render(); } }; });
         }catch(x){ err.textContent=x.message; b.disabled=false; b.textContent="🎁 إرسال الإهداء"; }
       };
     });
