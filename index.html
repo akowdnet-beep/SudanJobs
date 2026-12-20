@@ -2591,19 +2591,19 @@ function updBadge(){
   const n=S.user?S.chats.filter(isUnread).length:0;
   b.textContent=n>9?"9+":String(n); b.classList.toggle("hidden",!n);
 }
-function stopChats(){ if(_unsubChats){ _unsubChats(); _unsubChats=null; } S.chats=[]; updBadge(); }
+function stopChats(){ if(_unsubChats){ _unsubChats.forEach(f=>f()); _unsubChats=null; } S.chats=[]; updBadge(); }
 function startChats(){
   if(!S.user||_unsubChats) return;
   const uid=S.user.uid, cc=cacheGet("chats_"+uid);
   if(cc){ S.chats=cc; updBadge(); if(S.tab==="chats") renderChats(); }
-  _unsubChats=onSnapshot(query(collection(db,"chats"),where("participants","array-contains",uid)),
-    snap=>{
-      if(snap.metadata.fromCache&&snap.empty&&S.chats.length) return;
-      S.chats=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})).sort((a,b)=>tms(b.lastAt)-tms(a.lastAt));
-      if(!snap.metadata.fromCache||snap.size) cacheSet("chats_"+uid,S.chats);
-      updBadge(); if(S.tab==="chats") renderChats();
-    },
-    e=>console.warn("chats",e));
+  const parts=[[],[],[]];
+  const merge=()=>{ const m=new Map(); parts.flat().forEach(c=>m.set(c.id,c));
+    S.chats=[...m.values()].sort((a,b)=>tms(b.lastAt)-tms(a.lastAt));
+    cacheSet("chats_"+uid,S.chats); updBadge(); if(S.tab==="chats") renderChats(); };
+  _unsubChats=[["participants","array-contains"],["ownerUid","=="],["userUid","=="]].map(([f,op],i)=>
+    onSnapshot(query(collection(db,"chats"),where(f,op,uid)),
+      snap=>{ parts[i]=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})); merge(); },
+      e=>console.warn("chats",e)));
 }
 
 function chatThumb(c){
@@ -2639,8 +2639,9 @@ async function ensureChat(j){
   if(!s.exists()) await setDoc(ref,{
     jobId:j.id, jobTitle:String(j.title||"").slice(0,90), ownerUid:j.uid,
     ownerName:String(j.ownerName||j.fullName||j.company||"صاحب الإعلان").slice(0,60),
-    userUid:S.user.uid, userName:myName().slice(0,60), userThumb:S.thumb||"", ownerThumb:String(j.ownerThumb||""), participants:[j.uid,S.user.uid],
+    userUid:S.user.uid, userName:myName().slice(0,60), userThumb:S.thumb||"", ownerThumb:String(j.ownerThumb||""),
     lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, participants:[j.uid,S.user.uid], createdAt:serverTimestamp()});
+  else if(!(s.data().participants||[]).length) await updateDoc(ref,{participants:[s.data().ownerUid||j.uid,s.data().userUid||S.user.uid]}).catch(()=>{});
   return id;
 }
 async function requestCv(j,canManage){
