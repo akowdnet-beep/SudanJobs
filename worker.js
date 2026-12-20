@@ -602,6 +602,81 @@ async function handleStarsGift(request, env, claims) {
   return plan.ok ? json({ ok: true, uid, balance: plan.balance }) : starsErr(plan);
 }
 
+// POST /stars/transfer {to, amount, note?} — any signed-in user gifts stars
+// from their own balance to another user, addressed by email or UID.
+// Atomic: sender debit + recipient credit + both ledger entries + recipient
+// bell notification commit together (preconditions + retry on conflict).
+async function resolveRecipient(env, to) {
+  const raw = String(to || "").trim();
+  if (raw.includes("@")) {
+    const email = raw.toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+    const t = await serviceAccountToken(env);
+    let pageToken = "";
+    for (let page = 0; page < 4; page++) {
+      const r = await fetch(`${FS}/accounts?pageSize=1000${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`,
+        { headers: { Authorization: `Bearer ${t}` } });
+      if (!r.ok) break;
+      const j = await r.json();
+      for (const doc of j.documents || []) {
+        const a = fields(doc);
+        if (String(a.email || "").trim().toLowerCase() === email)
+          return { uid: doc.name.split("/").pop(), email: String(a.email || email), name: String(a.name || "") };
+      }
+      pageToken = j.nextPageToken || "";
+      if (!pageToken) break;
+    }
+    return null;
+  }
+  if (!/^[A-Za-z0-9_-]{6,128}$/.test(raw)) return null;
+  const acc = await fsGet(env, `accounts/${raw}`);
+  if (acc) return { uid: raw, email: String(acc.email || ""), name: String(acc.name || "") };
+  const usr = await fsGet(env, `users/${raw}`);
+  if (usr) return { uid: raw, email: String(usr.email || ""), name: String(usr.name || "") };
+  return null;
+}
+async function handleStarsTransfer(request, env, claims) {
+  const { to, amount, note } = await request.json().catch(() => ({}));
+  const amt = Math.floor(Number(amount));
+  if (!amt || amt < 1 || amt > 100000) return json({ ok: false, error: "bad_amount" }, 400);
+  const settings = await loadStarsSettings(env);
+  if (!settings.enabled) return json({ ok: false, error: "stars_disabled" }, 403);
+  const rcpt = await resolveRecipient(env, to);
+  if (!rcpt) return json({ ok: false, error: "recipient_not_found" }, 404);
+  if (rcpt.uid === claims.sub) return json({ ok: false, error: "self_gift" }, 400);
+  const noteTxt = String(note || "").slice(0, 200);
+  const fromEmail = String(claims.email || "");
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const [sw, rw] = await Promise.all([
+      fsGetRaw(env, `wallets/${claims.sub}`), fsGetRaw(env, `wallets/${rcpt.uid}`)]);
+    const sBal = Math.floor(Number(sw?.data?.balance)) || 0;
+    const rBal = Math.floor(Number(rw?.data?.balance)) || 0;
+    if (sBal < amt) return json({ ok: false, error: "insufficient_stars", balance: sBal }, 409);
+    const now = new Date().toISOString();
+    const writes = [
+      writeDoc(`wallets/${claims.sub}`, { balance: sBal - amt, updatedAt: now },
+        sw ? { updateTime: sw.updateTime } : { exists: false }),
+      writeDoc(`wallets/${rcpt.uid}`, { balance: rBal + amt, updatedAt: now },
+        rw ? { updateTime: rw.updateTime } : { exists: false }),
+      ledgerWrite({ uid: claims.sub, delta: -amt, balanceAfter: sBal - amt,
+        type: "gift_sent", toUid: rcpt.uid, toEmail: rcpt.email, note: noteTxt }),
+      ledgerWrite({ uid: rcpt.uid, delta: amt, balanceAfter: rBal + amt,
+        type: "gift_received", fromUid: claims.sub, fromEmail, note: noteTxt }),
+      writeDoc(`notifications/${crypto.randomUUID()}`, {
+        audience: "user", recipientUid: rcpt.uid, senderUid: claims.sub,
+        type: "stars_gift", title: "🎁 وصلك إهداء نجوم",
+        body: `أهداك ${fromEmail || "مستخدم"} ${amt} ⭐${noteTxt ? " — " + noteTxt : ""}. رصيدك الآن ${rBal + amt} نجمة.`,
+        readBy: [], createdAt: now }, { exists: false }),
+    ];
+    const r = await fsCommit(env, writes);
+    if (r.ok) return json({ ok: true, balance: sBal - amt, sent: amt,
+      to: { uid: rcpt.uid, email: rcpt.email, name: rcpt.name } });
+    if (r.status !== 409 && r.status !== 400) throw new Error("firestore_commit_failed");
+  }
+  return json({ ok: false, error: "conflict_retry" }, 409);
+}
+
+
 async function sha256Hex(s) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -805,6 +880,9 @@ async function routeStarsAware(request, env) {
       }
       if (request.method === "POST" && url.pathname === "/stars/gift") {
         return await handleStarsGift(request, env, claims);
+      }
+      if (request.method === "POST" && url.pathname === "/stars/transfer") {
+        return await handleStarsTransfer(request, env, claims);
       }
       if (request.method === "POST" && url.pathname === "/stars/ad-free") {
         return await handleStarsAdFree(request, env, claims);
