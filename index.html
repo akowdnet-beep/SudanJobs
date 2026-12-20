@@ -664,6 +664,14 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 .overlay{animation:fade .22s ease}
 input,select,textarea{transition:border-color .2s ease,box-shadow .2s ease}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(var(--brand-rgb),.18)}
+.top-actions{display:flex;gap:8px;align-items:center}
+.stars-pill{height:42px;border:0;border-radius:99px;padding:0 14px;display:flex;align-items:center;gap:6px;background:linear-gradient(135deg,#f6c453,#e89b0c);color:#4a2f00;font-weight:900;font-size:15px;box-shadow:0 4px 14px rgba(232,155,12,.45);cursor:pointer}
+.stars-pill:active{transform:scale(.94)}
+.pro-btn{height:42px;border:0;border-radius:99px;padding:0 16px;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-weight:900;font-size:15px;box-shadow:0 4px 14px rgba(124,58,237,.45);cursor:pointer}
+.pro-btn:active{transform:scale(.94)}
+@media(max-width:480px){.top-actions{gap:6px}.stars-pill{padding:0 10px;font-size:14px}.pro-btn{padding:0 12px;font-size:14px}}
+.settings-top{display:flex;gap:8px;justify-content:flex-end;margin:6px 0 12px}
+.settings-top .icon-btn{background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:var(--shadow)}
 .bell-badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#e02424;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}.bell-badge.hidden{display:none}.notif-item{padding:12px;border:1px solid var(--line,#e5e7eb);border-radius:14px;margin:10px 0}.notif-item.unread{background:rgba(245,165,36,.12)}
 </style>
 </head>
@@ -674,10 +682,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 <header class="hero">
   <div class="topbar">
     <div class="logo" id="logo"><i><svg viewBox="0 0 32 32" aria-hidden="true" style="overflow:visible"><defs><linearGradient id="lgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--brand-2)"></stop><stop offset="1" style="stop-color:var(--brand)"></stop></linearGradient></defs><path d="M11.5 10V8.4A2.9 2.9 0 0 1 14.4 5.5h3.2a2.9 2.9 0 0 1 2.9 2.9V10" fill="none" stroke="url(#lgG)" stroke-width="2.3" stroke-linecap="round"></path><rect x="4" y="9.6" width="24" height="16.4" rx="4.2" fill="url(#lgG)"></rect><path d="M4.6 16.6c4.6 2.2 8.6 3 11.4 3s6.8-.8 11.4-3" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1.5" stroke-linecap="round"></path><rect x="13.4" y="14.6" width="5.2" height="5" rx="1.5" fill="#fff"></rect><path class="spk" d="M26.5 2.2l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill="#f5a524"></path></svg></i> <span id="appNm">وظائف السودان</span></div>
-    <div style="display:flex;gap:8px">
+    <div class="top-actions">
       <button class="icon-btn" id="bellBtn" title="الإشعارات" aria-label="الإشعارات"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="bell-badge hidden" id="bellBadge">0</span></button>
-      <button class="icon-btn" id="themeBtn" title="الوضع الليلي" aria-label="تبديل الوضع الليلي"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg></button>
-      <button class="icon-btn" id="shareApp" title="مشاركة" aria-label="مشاركة التطبيق"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg></button>
+      <button class="stars-pill" id="starsBtn" title="نجومي" aria-label="نجومي">⭐ <span id="starsCount">…</span></button>
+      <button class="pro-btn" id="proBtn" title="اشتراك برو لإيقاف الإعلانات" aria-label="اشتراك برو">برو</button>
     </div>
   </div>
   <h1 id="heroT">ابحث عن وظيفتك أو اعثر على الموظف المناسب</h1>
@@ -896,7 +904,7 @@ function applyAppearance(){
   const root=document.documentElement, dark=_mode==="dark"||(_mode==="auto"&&_mq.matches);
   root.dataset.theme=dark?"dark":"light";
   if(_accent==="green") delete root.dataset.accent; else root.dataset.accent=_accent;
-  themeBtn.innerHTML=dark?ICON_SUN:ICON_MOON; themeBtn.title=dark?"الوضع النهاري":"الوضع الليلي";
+  document.querySelectorAll("#themeBtn2").forEach(b=>{b.innerHTML=dark?ICON_SUN:ICON_MOON;b.title=dark?"الوضع النهاري":"الوضع الليلي";});
   const cs=getComputedStyle(root);
   $('meta[name=theme-color]').content=(cs.getPropertyValue(dark?"--bg":"--brand")||"").trim()||"#0b6b4f";
 }
@@ -911,7 +919,11 @@ const setMode=m=>{ _mode=m; LSset("tmode",m); applyAppearance(); };
 const setAccent=a=>{ _accent=a; LSset("accent",a); applyAppearance(); };
 if(_mq.addEventListener) _mq.addEventListener("change",()=>{ if(_mode==="auto") applyAppearance(); });
 applyAppearance();
-themeBtn.onclick=()=>{ setMode(document.documentElement.dataset.theme==="dark"?"light":"dark"); if(S.tab==="me") renderMe(); };
+const toggleTheme=()=>{ setMode(document.documentElement.dataset.theme==="dark"?"light":"dark"); if(S.tab==="me") renderMe(); };
+const settingsTopActions=()=>`<div class="settings-top">
+  <button class="icon-btn" id="themeBtn2" title="الوضع الليلي" aria-label="تبديل الوضع الليلي">${document.documentElement.dataset.theme==="dark"?ICON_SUN:ICON_MOON}</button>
+  <button class="icon-btn" id="shareApp2" title="مشاركة" aria-label="مشاركة التطبيق"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg></button>
+</div>`;
 const appearanceBox=()=>`<details class="box" id="thBox" ${LSget("thOpen")==="1"?"open":""}><summary><h4>🎨 المظهر</h4></summary>
   <div class="seg3" id="modeSeg">${MODES.map(([k,i,n])=>`<button type="button" data-m="${k}" class="${_mode===k?"on":""}">${i} ${n}</button>`).join("")}</div>
   <div class="themes" id="accGrid">${ACCENTS.map(a=>`<button type="button" class="sw ${_accent===a.id?"on":""}" data-a="${a.id}"><i style="background:linear-gradient(135deg,${a.c[0]},${a.c[1]})">${_accent===a.id?"✓":""}</i>${a.n}</button>`).join("")}</div>
@@ -1005,7 +1017,7 @@ async function loadStars(){
         .sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).slice(0,15);
     }catch(e){ _stars.ledger=[]; }
   }
-  _stars.loaded=true;
+  _stars.loaded=true; updStarsPill(); refreshStarsModal();
   pushAdFreeToAndroid();
   const box=$("#starsBox"); if(box&&S.tab==="me") renderMe();
   requestBillingPrices();
@@ -1078,12 +1090,12 @@ function featureWithStars(jobId){
     }); });
 }
 
-function starsBox(){
+function starsBox(boxId="starsBox"){
   const c=_stars.cfg; if(c.enabled===false) return "";
   const inApp=!!(window.SudanJobsAndroid&&typeof SudanJobsAndroid.buyStars==="function");
   const packs=c.packages.filter(p=>p.active!==false);
   const typeTxt={purchase:"شراء باقة",gift:"إهداء من الإدارة",admin_deduct:"خصم من الإدارة",feature:"تمييز إعلان",adfree:"إيقاف الإعلانات",adfree_gift:"إيقاف إعلانات هدية من الإدارة",adfree_cancel:"إلغاء إيقاف الإعلانات من الإدارة"};
-  return `<div class="box" id="starsBox"><h4>⭐ نجومي</h4>
+  return `<div class="box" id="${boxId}"><h4>⭐ نجومي</h4>
     <div class="stats" style="margin:8px 0"><div class="stat"><b>${_stars.balance==null?"…":_stars.balance}</b><small>رصيد النجوم</small></div>
     <div class="stat"><b>${Math.min(...(c.featurePackages||[]).filter(x=>x.active!==false).map(x=>Number(x.stars)||0),c.featureCost)}</b><small>نجمة تبدأ باقات التمييز</small></div>
     <div class="stat"><b>${(c.featurePackages||[]).filter(x=>x.active!==false).length}</b><small>باقة تفعيل</small></div></div>
@@ -1111,11 +1123,11 @@ function starsBox(){
       <div class="row" style="justify-content:space-between"><span>${esc(typeTxt[l.type]||l.type||"عملية")}${l.jobTitle?` — ${esc(l.jobTitle)}`:""}${l.note?` — ${esc(l.note)}`:""}</span>
       <b style="color:${Number(l.delta)>=0?"var(--brand,#0e8a65)":"#c0392b"}">${Number(l.delta)>=0?"+":""}${Number(l.delta)||0} ⭐</b></div>
       <div class="hint" style="margin:0 0 6px">${l.createdAt?new Date(l.createdAt).toLocaleString("ar",{dateStyle:"medium",timeStyle:"short"}):""} — الرصيد بعدها: ${Number(l.balanceAfter)||0}</div>`).join(""):""}
-    <button class="btn ghost full" id="starsRefresh" style="margin-top:10px">↻ تحديث الرصيد</button>
+    <button class="btn ghost full stars-refresh" style="margin-top:10px">↻ تحديث الرصيد</button>
   </div>`;
 }
-function bindStars(){
-  const box=$("#starsBox"); if(!box) return;
+function bindStars(box){
+  box=box||$("#starsBox"); if(!box) return;
   if(!_stars.loaded) loadStars();
   box.querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>{
     try{ SudanJobsAndroid.buyStars(b.dataset.buy,S.user?S.user.uid:""); }
@@ -1124,14 +1136,49 @@ function bindStars(){
     const pack=(_stars.cfg.adFreePackages||[]).find(x=>x.id===b.dataset.noads); if(!pack) return;
     b.disabled=true; b.textContent="جارٍ التفعيل…";
     try{ const d=await starsApi("/stars/ad-free",{packageId:pack.id});
-      _stars.balance=d.balance; _stars.adFreeUntil=d.adFreeUntil;
+      _stars.balance=d.balance; _stars.adFreeUntil=d.adFreeUntil; updStarsPill();
       await pushAdFreeToAndroid();
       toast("توقفت الإعلانات عندك مباشرة 🚫 حتى "+new Date(d.adFreeUntil).toLocaleDateString("ar",{dateStyle:"medium"})+" — رصيدك: "+d.balance);
       loadStars();
     }catch(e){ toast(e.message); b.disabled=false; b.textContent=Number(pack.stars)+" ⭐ تفعيل"; } });
-  const r=$("#starsRefresh"); if(r) r.onclick=()=>{ _stars.loaded=false; loadStars(); };
+  const r=box.querySelector(".stars-refresh"); if(r) r.onclick=()=>{ _stars.loaded=false; loadStars(); };
 }
 
+
+function updStarsPill(){ const el=$("#starsCount"); if(el) el.textContent=_stars.balance==null?"…":_stars.balance; }
+function refreshStarsModal(){ const m=$("#starsBoxModal"); if(m){ const t=document.createElement("div"); t.innerHTML=starsBox("starsBoxModal"); const nb=t.firstElementChild; m.replaceWith(nb); bindStars(nb); } }
+function needLoginModal(title){ openModal(`<div class="sheet-head"><h2>${title}</h2><button class="x" onclick="closeModal()">✕</button></div>
+  <p style="text-align:center;line-height:1.9">سجّل الدخول أولاً لعرض رصيد نجومك والاشتراك.</p>
+  <div class="actions"><button class="btn" id="nlLogin">تسجيل الدخول</button><button class="btn ghost" onclick="closeModal()">إغلاق</button></div>`,
+  sh=>{ $("#nlLogin",sh).onclick=()=>authModal("login"); }); }
+function openStarsModal(){
+  if(!S.user) return needLoginModal("⭐ نجومي");
+  if(!_stars.loaded) loadStars();
+  openModal(`<div class="sheet-head"><h2>⭐ نجومي</h2><button class="x" onclick="closeModal()">✕</button></div>${starsBox("starsBoxModal")}`,
+    sh=>bindStars(sh.querySelector("#starsBoxModal")));
+}
+function openProModal(){
+  if(!S.user) return needLoginModal("👑 اشتراك برو");
+  if(!_stars.loaded) loadStars();
+  const c=_stars.cfg;
+  const packs=(c.adFreePackages||[]).filter(x=>x.active!==false);
+  openModal(`<div class="sheet-head"><h2>👑 اشتراك برو — بلا إعلانات</h2><button class="x" onclick="closeModal()">✕</button></div>
+    <div class="box" id="proBox">
+    <p class="hint">رصيدك: <b>${_stars.balance==null?"…":_stars.balance} ⭐</b></p>
+    ${adFreeActive()?`<p class="hint">✅ اشتراك برو مفعّل عندك حتى <b>${new Date(tms(_stars.adFreeUntil)).toLocaleDateString("ar",{dateStyle:"medium"})}</b> — التجديد يمدّد المدة فوراً.</p>`
+      :`<p class="hint">اشترك شهرياً أو سنوياً وتختفي إعلانات البانر والبيني مباشرة بعد خصم النجوم.</p>`}
+    ${c.adFreeEnabled===false?`<p class="hint">إيقاف الإعلانات متوقف حالياً من الإدارة.</p>`:
+      packs.map(x=>{const afford=_stars.balance==null||_stars.balance>=Number(x.stars);
+        return `<div class="row" style="justify-content:space-between;align-items:center;border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin-bottom:8px">
+          <div><b>👑 ${Number(x.days)>=365?"برو سنة كاملة":"برو شهر"}</b><div class="hint" style="margin:0">${Number(x.days)>=365?"365 يوماً":Number(x.days)+" يوماً"} بلا بانر ولا إعلان بيني</div></div>
+          <button class="btn" data-noads="${esc(x.id)}" ${afford?"":"disabled"}>${Number(x.stars)} ⭐ اشترك</button></div>`;}).join("")}
+    ${(_stars.balance!=null&&packs.length&&_stars.balance<Math.min(...packs.map(x=>Number(x.stars))))?`<p class="hint">رصيدك لا يكفي بعد — اشترِ نجوماً من أيقونة ⭐ في الأعلى.</p>`:""}
+    </div>`,
+    sh=>bindStars(sh.querySelector("#proBox")));
+}
+$("#starsBtn").onclick=openStarsModal;
+$("#proBtn").onclick=openProModal;
+updStarsPill();
 
 const adminBox=()=>{ if(!S.isAdmin||!can("panel")) return "";
   const rows=[];
@@ -1165,6 +1212,8 @@ const settingsBox=()=>{ const ds=LSget("defState")||"";
   <div class="seg4" id="fsSeg">${[["sm","صغير"],["md","عادي"],["lg","كبير"],["xl","أكبر"]].map(([k,n])=>`<button type="button" data-f="${k}" class="${_fs===k?"on":""}">${n}</button>`).join("")}</div>
   <div class="actions" style="margin-top:12px"><button type="button" class="btn ghost" id="clrCache">🧹 مسح البيانات المحفوظة</button><button type="button" class="btn ghost" id="rstSet">↺ استعادة الافتراضي</button></div></div>`; };
 function bindSettings(){
+  const tb=$("#themeBtn2"); if(tb) tb.onclick=toggleTheme;
+  const sa=$("#shareApp2"); if(sa) sa.onclick=shareApp;
   const fs=$("#fsSeg"); if(!fs) return;
   fs.onclick=e=>{ const b=e.target.closest("[data-f]"); if(b){ setFs(b.dataset.f); renderMe(); } };
   $("#rmChk").onchange=e=>setRm(e.target.checked);
@@ -1246,7 +1295,7 @@ function shareApp(){
     $("#a3",sh).onclick=copy;
   });
 }
-$("#shareApp").onclick=shareApp;
+/* زر المشاركة انتقل إلى أعلى الإعدادات */
 
 async function shareLink(title,text,url){
   if(navigator.share){ try{await navigator.share({title,text,url});return}catch{} }
@@ -1401,7 +1450,7 @@ $("#bellBtn").onclick=openNotifs;
 onAuthStateChanged(auth, async u=>{
   stopChats(); stopNotifs(); S.user=u; S.isAdmin=false; S.perms={}; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):""; S.photo=u?(cacheGet("photo_"+u.uid)||""):""; S.thumb=u?(cacheGet("thumb_"+u.uid)||""):"";
   if(u) getDoc(doc(db,"accounts",u.uid)).then(d=>{ const p=d.exists()&&d.data().phone; if(typeof p==="string"){ S.phone=p; cacheSet("phone_"+u.uid,p); } }).catch(()=>{});
-  if(u){ trackUser(u); registerFcmToken(); _stars.loaded=false; loadStars(); } else { _stars.balance=null; _stars.adFreeUntil=""; pushAdFreeToAndroid(); }
+  if(u){ trackUser(u); registerFcmToken(); _stars.loaded=false; loadStars(); } else { _stars.balance=null; _stars.adFreeUntil=""; updStarsPill(); pushAdFreeToAndroid(); }
   if(u){ getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org);
     { const ph=typeof d.data().photo==="string"?d.data().photo:""; const th=typeof d.data().thumb==="string"?d.data().thumb:""; if(th!==S.thumb){ S.thumb=th; cacheSet("thumb_"+u.uid,th); } if(ph!==S.photo){ S.photo=ph; cacheSet("photo_"+u.uid,ph); if(S.tab==="me") renderMe(); } }
     if(S.org) setDoc(doc(db,"accounts",u.uid),{org:S.org},{merge:true}).catch(()=>{}); } }).catch(()=>{}); }
@@ -1859,9 +1908,9 @@ function confirmDelPhoto(){
   sh=>{ $("#dpY",sh).onclick=async e=>{ e.target.disabled=true; await saveAvatar(""); closeModal(); }; });
 }
 function renderMe(){ if(S.user&&!_stars.loaded) loadStars();
-  if(!S.user){ view.innerHTML=`<div style="height:12px"></div>`+gate("مرحباً بك في "+CFG.appName)+appearanceBox()+settingsBox()+FOOT(); bindAppearance(); bindSettings(); return bindGate(); }
+  if(!S.user){ view.innerHTML=settingsTopActions()+gate("مرحباً بك في "+CFG.appName)+appearanceBox()+settingsBox()+FOOT(); bindAppearance(); bindSettings(); return bindGate(); }
   const u=S.user, name=u.displayName||u.email.split("@")[0];
-  view.innerHTML=`
+  view.innerHTML=settingsTopActions()+`
     <div class="box"><div class="profile">
       <div class="avwrap" id="avPick" title="تغيير الصورة"><div class="avatar">${(S.photo||u.photoURL)?`<img src="${esc(S.photo||u.photoURL)}" alt="">`:esc(name[0]||"م")}</div>${(phOn()||S.photo)?`<span class="cam" id="avBadge" title="${S.photo?"إزالة الصورة":"إضافة صورة"}">${S.photo?"🗑":"📷"}</span>`:""}</div>
       <input type="file" id="avFile" accept="image/*" hidden>
@@ -1876,7 +1925,6 @@ function renderMe(){ if(S.user&&!_stars.loaded) loadStars();
     <div class="menu">
       <button id="myads"><span class="mi">📋</span><span class="mt">إعلاناتي</span><span class="mc">${S.jobs.filter(j=>j.uid===u.uid).length} ‹</span></button>
       <button id="mkpost"><span class="mi">＋</span><span class="mt">نشر إعلان جديد</span><span class="mc">‹</span></button></div>
-    ${starsBox()}
     ${adminBox()}
     ${appearanceBox()}
     ${settingsBox()}
