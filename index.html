@@ -114,6 +114,7 @@ a{color:inherit;text-decoration:none}
 .btn.alt{background:var(--card);color:var(--brand);border:1.5px solid var(--brand)}
 .btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
 .btn.danger{background:var(--danger)}
+.btn.gold{background:linear-gradient(135deg,#ffe082,#f5a524 55%,#d48806);color:#3a2500;box-shadow:0 4px 14px rgba(245,165,36,.35)}
 .btn.wa{background:#25d366}
 .btn.full{width:100%}
 .btn[disabled]{opacity:.6;pointer-events:none}
@@ -1069,7 +1070,7 @@ function featureWithStars(jobId){
           jj.featuredPackageId=pack.id; jj.featuredPackageName=pack.name;
           jj.featuredTheme=pack.theme; jj.featuredRibbon=!!pack.ribbon; jj.featuredSparkle=!!pack.sparkle; }
         toast("تفعّل إعلانك المميز مباشرة ⭐ باقة «"+pack.name+"» حتى "+new Date(d.featuredUntil).toLocaleDateString("ar",{dateStyle:"medium"})+" — رصيدك: "+d.balance);
-        closeModal(); loadJobs(); loadStars();
+        closeModal(); loadJobs(); loadStars(); if(S.tab==="mine") renderMine();
       }catch(e){ toast(e.message); b.disabled=false; b.textContent=Number(pack.stars)+" ⭐ تفعيل"; }
     }); });
 }
@@ -1748,10 +1749,15 @@ async function renderMine(){
             <button class="btn alt" data-edit="${j.id}">تعديل</button>
             <button class="btn ghost" data-toggle="${j.id}" data-st="${j.status}">${j.status==="active"?"إغلاق":"إعادة نشر"}</button>
             <button class="btn danger" data-del="${j.id}">حذف</button>
+            <button class="btn gold" data-feature="${j.id}" data-st="${j.status}" style="grid-column:1/-1">⭐ ${isFeat(j)?"إعلان مميز — تمديد / تغيير الباقة":"اجعله إعلان مميز"}</button>
           </div></div>`).join(""):`<div class="empty"><b>📭</b>لم تنشر أي إعلان بعد<br><br><button class="btn" id="goPost">أنشئ إعلانك الأول</button></div>`}</div>`;
     $("#backMe").onclick=()=>go("me");
     const gp=$("#goPost"); if(gp) gp.onclick=()=>go("post");
     view.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>postForm(mine.find(j=>j.id===b.dataset.edit)));
+    view.querySelectorAll("[data-feature]").forEach(b=>b.onclick=()=>{
+      if(b.dataset.st!=="active") return toast("أعد نشر الإعلان أولاً، ثم اجعله مميزاً ⭐");
+      if(_stars.cfg.enabled===false||_stars.cfg.featureEnabled===false) return toast("تمييز الإعلانات بالنجوم متوقف حالياً من الإدارة");
+      featureWithStars(b.dataset.feature);});
     view.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=async()=>{
       try{await updateDoc(doc(db,"jobs",b.dataset.toggle),{status:b.dataset.st==="active"?"closed":"active"});
         toast("تم التحديث"); loadJobs(); renderMine();}catch(x){toast(fireErr(x))}});
