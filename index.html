@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 2026-12-21 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 2026-12-21 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1238,7 +1238,7 @@ function openGiftStarsModal(){
         if(!amt||amt<1) return err.textContent="أدخل عدد نجوم صحيحاً أكبر من صفر";
         if(_stars.balance!=null&&amt>_stars.balance) return err.textContent="رصيدك "+_stars.balance+" ⭐ فقط، لا يكفي لإهداء "+amt;
         if(to.toLowerCase()===String(S.user.email||"").toLowerCase()||to===S.user.uid) return err.textContent="لا يمكنك إهداء النجوم لنفسك";
-        if(!confirm("تأكيد إهداء "+amt+" ⭐ إلى "+to+"؟\nسيُخصم من رصيدك فوراً ولا يمكن التراجع.")) return;
+        if(!await askConfirm("🎁 تأكيد الإهداء","إهداء "+amt+" ⭐ إلى "+to+"؟ سيُخصم من رصيدك فوراً ولا يمكن التراجع.","نعم، إهداء",false)) return;
         const b=e.currentTarget; b.disabled=true; b.textContent="جارٍ الإرسال…";
         try{ const d=await starsApi("/stars/transfer",{to,amount:amt,note});
           _stars.balance=d.balance; _stars.loaded=false; loadStars(); updStarsPill(); closeModal();
