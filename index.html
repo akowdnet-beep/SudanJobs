@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
+<meta http-equiv="Cache-Control" content="no-cache">
+<!-- build: chat-badge-under-time-v2 2026-12-20 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -382,8 +384,7 @@ footer .rights{margin-top:3px;font-size:10px;font-weight:700;color:#e5383b}
 .chat-form textarea{flex:1;min-height:44px;max-height:120px;height:44px;resize:none;padding:10px 14px;border-radius:22px}
 .chat-form .btn{border-radius:22px;height:44px;padding:0 18px}
 .chat-row{display:flex;gap:10px;align-items:center}
-.unread{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--danger);margin-inline-start:7px;vertical-align:middle}
-.unread-n{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;margin-inline-start:5px;vertical-align:middle}
+.chat-time-col{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}.chat-unread-count{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;line-height:1}
 nav.bottom i.ic .nbadge{opacity:1;z-index:3;background:var(--danger);color:#fff}
 nav.bottom button{position:relative}
 .nbadge{position:absolute;top:0;left:calc(50% + 4px);background:var(--danger);color:#fff;border-radius:999px;min-width:18px;height:18px;
@@ -2635,7 +2636,7 @@ function renderChats(){
       <div style="flex:1;min-width:0"><b>${esc(other)}</b>
         <div class="hint" style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.jobTitle)}</div>
         <div style="${un?"font-weight:700":"color:var(--muted)"};font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.lastSender===S.user.uid?"أنت: ":""}${esc(c.lastMessage)}</div></div>
-      <div style="text-align:end;flex:none"><div class="hint" style="margin:0">${ago(c.lastAt)}</div>${un?`<div style="margin-top:6px"><span class="unread-n" title="رسائل غير مقروءة" style="margin:0">${uc>9?"9+":uc}</span></div>`:""}</div>
+      <div class="chat-time-col"><div class="hint" style="margin:0">${ago(c.lastAt)}</div>${un?`<span class="chat-unread-count" title="رسائل غير مقروءة">${uc>9?"9+":uc}</span>`:""}</div>
     </div></div>`}).join(""):`<div class="empty"><b>💬</b>لا توجد محادثات بعد<br>افتح أي إعلان واضغط «مراسلة»</div>`}</div>`;
   view.querySelectorAll("[data-chat]").forEach(el=>el.onclick=()=>openChat(el.dataset.chat));
 }
