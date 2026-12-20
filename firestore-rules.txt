@@ -33,7 +33,7 @@ service cloud.firestore {
         && (request.resource.data.status == resource.data.status
             || request.resource.data.status in ['closed', 'pending_review']
             || (request.resource.data.status == 'active' && (!reviewOn() || resource.data.get('approvedAt', null) != null))))
-        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views','favCount']);
+        || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views','favCount']));
       allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
     }
 
@@ -45,9 +45,11 @@ service cloud.firestore {
     }
 
     match /favorites/{id} {
-      allow read, delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
-      allow update: if false;
+      // setDoc قد يكون إنشاءً أو تحديثاً لمستند موجود؛ المعرّف يبدأ بمعرّف المستخدم
+      allow get, list, delete: if signedIn() && (resource.data.get('uid', '') == request.auth.uid
+        || id.matches(request.auth.uid + '_.*') || isAdmin());
+      allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.jobId;
     }
 
     match /blocked/{uid} {
@@ -76,23 +78,32 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.participants || isAdmin());
-      allow list: if signedIn() && (request.auth.uid in resource.data.participants || isAdmin());
+      // توافق مع محادثات قديمة قد لا تحتوي participants (فيها ownerUid/userUid فقط)
+      function chatParty(d) {
+        return signedIn() && (request.auth.uid == d.get('ownerUid', '')
+          || request.auth.uid == d.get('userUid', '')
+          || request.auth.uid in d.get('participants', []));
+      }
+      allow get: if resource == null || chatParty(resource.data) || isAdmin();
+      allow list: if chatParty(resource.data) || isAdmin();
       allow create: if signedIn() && request.resource.data.userUid == request.auth.uid
         && request.resource.data.ownerUid != request.auth.uid
-        && request.resource.data.participants.size() == 2
-        && request.resource.data.participants[0] == request.resource.data.ownerUid
-        && request.resource.data.participants[1] == request.auth.uid
+        && request.auth.uid in request.resource.data.get('participants', [])
+        && request.resource.data.ownerUid in request.resource.data.get('participants', [])
         && chatId == request.resource.data.jobId + '_' + request.auth.uid
         && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.uid == request.resource.data.ownerUid;
-      allow update: if signedIn() && request.auth.uid in resource.data.participants
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastAt','lastSender','reads']);
+      allow update: if chatParty(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['lastMessage','lastAt','lastSender','reads','participants'])
+        && (!('lastSender' in request.resource.data.diff(resource.data).affectedKeys())
+            || request.resource.data.lastSender == request.auth.uid);
       allow delete: if isAdmin();
       match /messages/{mid} {
-        allow read: if signedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
-        allow create: if signedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+        allow read: if chatParty(get(/databases/$(database)/documents/chats/$(chatId)).data) || isAdmin();
+        allow create: if chatParty(getAfter(/databases/$(database)/documents/chats/$(chatId)).data)
           && request.resource.data.uid == request.auth.uid
-          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000;
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000;
         allow update: if false;
         allow delete: if isAdmin();
       }
