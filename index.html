@@ -670,6 +670,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 .pro-btn{height:42px;border:0;border-radius:99px;padding:0 16px;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-weight:900;font-size:15px;box-shadow:0 4px 14px rgba(124,58,237,.45);cursor:pointer}
 .pro-btn:active{transform:scale(.94)}
 @media(max-width:480px){.top-actions{gap:6px}.stars-pill{padding:0 10px;font-size:14px}.pro-btn{padding:0 12px;font-size:14px}}
+.sub-active{background:linear-gradient(135deg,#fff3b0,#ffd23b 55%,#f5a524)!important;border:2px solid #e6b422!important;box-shadow:0 6px 20px rgba(245,165,36,.45)!important;color:#3a2500!important}
+.sub-active .hint,.sub-active small,.sub-active .row,.sub-active .row span{color:#6b4e00!important}
+.sub-active h3,.sub-active b{color:#3a2500!important}
+.sub-badge{display:inline-block;background:#3a2500;color:#ffe27a;padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:900;margin-inline-start:6px}
+.pro-btn.sub-on{background:linear-gradient(135deg,#ffe27a,#f5a524);color:#3a2500;box-shadow:0 4px 14px rgba(245,165,36,.6)}
 .settings-top{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:6px 0 12px}
 .settings-top .icon-btn{background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:var(--shadow)}
 .bell-badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#e02424;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}.bell-badge.hidden{display:none}.notif-item{padding:12px;border:1px solid var(--line,#e5e7eb);border-radius:14px;margin:10px 0}.notif-item.unread{background:rgba(245,165,36,.12)}
@@ -920,7 +925,7 @@ applyAppearance();
 const toggleTheme=()=>{ setMode(document.documentElement.dataset.theme==="dark"?"light":"dark"); if(S.tab==="me") renderMe(); };
 const settingsTopActions=()=>`<div class="settings-top">
   <button class="stars-pill" id="starsBtn" title="نجومي" aria-label="نجومي">⭐ <span id="starsCount">${_stars.balance==null?"…":_stars.balance}</span></button>
-  <button class="pro-btn" id="proBtn" title="اشتراك برو لإيقاف الإعلانات" aria-label="اشتراك برو">برو</button>
+  <button class="pro-btn${adFreeActive()?" sub-on":""}" id="proBtn" title="${adFreeActive()?"اشتراك برو مفعّل حتى "+adFreeUntilTxt():"اشتراك برو لإيقاف الإعلانات"}" aria-label="اشتراك برو">${adFreeActive()?"👑 برو":"برو"}</button>
   <button class="icon-btn" id="themeBtn2" title="الوضع الليلي" aria-label="تبديل الوضع الليلي">${document.documentElement.dataset.theme==="dark"?ICON_SUN:ICON_MOON}</button>
   <button class="icon-btn" id="shareApp2" title="مشاركة" aria-label="مشاركة التطبيق"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg></button>
 </div>`;
@@ -984,7 +989,7 @@ const STARS_DEF={enabled:true,purchaseEnabled:true,featureEnabled:true,adFreeEna
     {productId:"stars_30",stars:30,bonus:5,priceLabel:"",offerLabel:"عرض: +5 نجوم هدية",active:true},
     {productId:"stars_100",stars:100,bonus:25,priceLabel:"",offerLabel:"عرض: +25 نجمة هدية",active:true},
     {productId:"stars_300",stars:300,bonus:100,priceLabel:"",offerLabel:"الأفضل قيمة: +100 نجمة هدية",active:true}]};
-let _stars={cfg:JSON.parse(JSON.stringify(STARS_DEF)),balance:null,adFreeUntil:"",ledger:[],prices:{},loaded:false};
+let _stars={cfg:JSON.parse(JSON.stringify(STARS_DEF)),balance:null,adFreeUntil:"",adFreePackageId:"",ledger:[],prices:{},loaded:false};
 const isFeat=j=>!!j.featured&&(!j.featuredUntil||tms(j.featuredUntil)>Date.now());
 const featUntilTxt=j=>j.featuredUntil?new Date(tms(j.featuredUntil)).toLocaleDateString("ar",{dateStyle:"medium"}):"";
 async function starsApi(path,payload){
@@ -1011,13 +1016,13 @@ async function loadStars(){
   if(S.user){
     try{ const w=await getDoc(doc(db,"wallets",S.user.uid));
       _stars.balance=w.exists()?Math.floor(Number(w.data().balance))||0:0;
-      _stars.adFreeUntil=w.exists()?(w.data().adFreeUntil||""):""; }catch(e){ _stars.balance=null; }
+      _stars.adFreeUntil=w.exists()?(w.data().adFreeUntil||""):""; _stars.adFreePackageId=w.exists()?(w.data().adFreePackageId||""):""; }catch(e){ _stars.balance=null; }
     try{ const q=query(collection(db,"starLedger"),where("uid","==",S.user.uid),limit(50));
       const s=await getDocs(q); _stars.ledger=s.docs.map(d=>({id:d.id,...d.data()}))
         .sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).slice(0,15);
     }catch(e){ _stars.ledger=[]; }
   }
-  _stars.loaded=true; updStarsPill(); refreshStarsModal();
+  _stars.loaded=true; updStarsPill(); refreshStarsModal(); refreshProModal(); checkProExpiryNotice();
   pushAdFreeToAndroid();
   const box=$("#starsBox"); if(box&&S.tab==="me") renderMe();
   requestBillingPrices();
@@ -1037,6 +1042,27 @@ async function pushAdFreeToAndroid(){
   }catch(e){}
 }
 const adFreeActive=()=>!!_stars.adFreeUntil&&tms(_stars.adFreeUntil)>Date.now();
+const adFreeUntilTxt=()=>_stars.adFreeUntil?new Date(tms(_stars.adFreeUntil)).toLocaleDateString("ar",{dateStyle:"medium"}):"";
+/* باقة برو المفعّلة: من المحفظة، وبديل للاشتراكات القديمة/الهدايا حسب المدة المتبقية */
+const activeAdFreePackId=()=>{ if(!adFreeActive()) return "";
+  if(_stars.adFreePackageId) return _stars.adFreePackageId;
+  const left=tms(_stars.adFreeUntil)-Date.now(), packs=(_stars.cfg.adFreePackages||[]).filter(x=>x.active!==false);
+  const yr=packs.find(x=>Number(x.days)>=365), mo=packs.find(x=>Number(x.days)<365);
+  return (left>31*864e5&&yr?yr:mo||yr||{}).id||""; };
+/* إشعار جرس قبل يوم من انتهاء برو: مرة واحدة لكل تاريخ انتهاء (معرّف ثابت يمنع التكرار) */
+let _proExpiryTimer=null,_proExpirySentFor="";
+async function checkProExpiryNotice(){
+  clearTimeout(_proExpiryTimer);
+  if(!S.user||!adFreeActive()) return;
+  const left=tms(_stars.adFreeUntil)-Date.now();
+  if(left>864e5){ _proExpiryTimer=setTimeout(checkProExpiryNotice,Math.min(left-864e5,6*3600e3)); return; }
+  const key=S.user.uid+"_"+tms(_stars.adFreeUntil);
+  if(_proExpirySentFor===key) return; _proExpirySentFor=key;
+  try{ await setDoc(doc(db,"notifications","pro_expiry_"+key),{audience:"user",recipientUid:S.user.uid,senderUid:S.user.uid,
+    type:"pro_expiry",title:"👑 اشتراك برو ينتهي غداً",
+    body:"تبقّى أقل من يوم على انتهاء اشتراك برو (بلا إعلانات) بتاريخ "+adFreeUntilTxt()+". جدّد من الإعدادات ← برو حتى لا تعود الإعلانات.",
+    readBy:[],createdAt:serverTimestamp()}); }catch(e){ /* موجود مسبقاً أو بلا اتصال: لا تكرار */ }
+}
 window.onSudanJobsBillingPrices=function(json){
   try{ const arr=JSON.parse(json); (Array.isArray(arr)?arr:[]).forEach(p=>{ if(p&&p.productId) _stars.prices[p.productId]=p.formattedPrice||""; });
     if(S.tab==="me") renderMe(); }catch(e){}
@@ -1065,15 +1091,15 @@ function featureWithStars(jobId){
   const j=S.jobs.find(x=>x.id===jobId);
   openModal(`<div class="sheet-head"><h2>⭐ اختر باقة تفعيل الإعلان المميز</h2><button class="x" onclick="closeModal()">✕</button></div>
     <p class="hint">رصيدك: <b>${_stars.balance==null?"…":_stars.balance} نجمة</b>${j&&isFeat(j)&&j.featuredUntil?` — إعلانك مميز حالياً حتى ${featUntilTxt(j)}، والباقة الجديدة تمدّد المدة وتغيّر المظهر فوراً`:" — يتفعّل التمييز مباشرة بعد اختيار الباقة"}</p>
-    ${packs.map(x=>{const afford=_stars.balance==null||_stars.balance>=Number(x.stars);
-      return `<div class="featpack ffx-bg-${esc(x.theme||"gold")}${["royal","midnight"].includes(x.theme)?" ffx-dk":""}${x.ribbon?" ffx-rb":""}">
+    ${packs.map(x=>{const afford=_stars.balance==null||_stars.balance>=Number(x.stars),curFeat=j&&isFeat(j)&&j.featuredPackageId===x.id;
+      return `<div class="featpack${curFeat?" sub-active":` ffx-bg-${esc(x.theme||"gold")}${["royal","midnight"].includes(x.theme)?" ffx-dk":""}`}${x.ribbon?" ffx-rb":""}">
       ${x.ribbon?`<span class="fribbon">👑 إعلان مميز</span>`:""}
       ${x.sparkle?`<i class="fspk s1">✦</i><i class="fspk s2">✦</i><i class="fspk s3">✦</i>`:""}
       <div class="row" style="justify-content:space-between;align-items:center;${x.ribbon?"margin-top:14px":""}">
-        <div><b style="font-size:17px">${esc(x.name)}</b>
+        <div><b style="font-size:17px">${esc(x.name)}</b>${curFeat?`<span class="sub-badge">⭐ مفعّلة حتى ${featUntilTxt(j)}</span>`:""}
         <div class="hint" style="margin:2px 0">المظهر: ${FEAT_THEME_TXT[x.theme]||esc(x.theme)}${x.ribbon?" + شريط «إعلان مميز»":""}${x.sparkle?" + نجوم لامعة متحركة ✦":""}</div>
         <div class="hint" style="margin:0">المدة: ${Number(x.days)} يوماً في الأعلى</div></div>
-        <button class="btn" data-fpack="${esc(x.id)}" ${afford?"":"disabled"}>${Number(x.stars)} ⭐ تفعيل</button>
+        <button class="btn" data-fpack="${esc(x.id)}" ${afford?"":"disabled"}>${Number(x.stars)} ⭐ ${curFeat?"تمديد":"تفعيل"}</button>
       </div>${afford?"":`<div class="hint">رصيدك لا يكفي لهذه الباقة — اشترِ نجوماً من الإعدادات</div>`}</div>`;}).join("")}`,
   sh=>{ sh.querySelectorAll("[data-fpack]").forEach(b=>b.onclick=async()=>{
       const pack=packs.find(x=>x.id===b.dataset.fpack); if(!pack) return;
@@ -1102,15 +1128,15 @@ function starsBox(boxId="starsBox"){
     ${c.offerText?`<p class="hint">🎁 ${esc(c.offerText)}</p>`:""}
     ${c.featureEnabled===false?`<p class="hint">تمييز الإعلانات بالنجوم متوقف حالياً من الإدارة.</p>`:
       `<p class="hint">ميّز إعلانك من داخل تفاصيله واختر باقة التفعيل (المدة والمظهر) ليبقى في الأعلى ⭐</p>
-       ${(c.featurePackages||[]).filter(x=>x.active!==false).map(x=>`<div class="row" style="justify-content:space-between"><span>${FEAT_THEME_TXT[x.theme]||""} <b>${esc(x.name)}</b> — ${Number(x.days)} يوماً${x.ribbon?" + شريط":""}${x.sparkle?" + نجوم لامعة":""}</span><b>${Number(x.stars)} ⭐</b></div>`).join("")}`}
+       ${(c.featurePackages||[]).filter(x=>x.active!==false).map(x=>{const ownFeat=(S.jobs||[]).find(j=>S.user&&j.uid===S.user.uid&&isFeat(j)&&j.featuredPackageId===x.id);return `<div class="row${ownFeat?" sub-active":""}" style="justify-content:space-between;align-items:center;border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin-bottom:8px"><span>${FEAT_THEME_TXT[x.theme]||""} <b>${esc(x.name)}</b> — ${Number(x.days)} يوماً${x.ribbon?" + شريط":""}${x.sparkle?" + نجوم لامعة":""}${ownFeat?`<span class="sub-badge">⭐ مفعّلة حتى ${featUntilTxt(ownFeat)}</span>`:""}</span><b>${Number(x.stars)} ⭐</b></div>`;}).join("")}`}
     ${c.adFreeEnabled===false?`<p class="hint">إيقاف الإعلانات بالنجوم متوقف حالياً من الإدارة.</p>`:
       `<h4 style="margin:14px 0 8px">🚫 إيقاف الإعلانات</h4>
        ${adFreeActive()?`<p class="hint">✅ الإعلانات موقوفة عندك حتى <b>${new Date(tms(_stars.adFreeUntil)).toLocaleDateString("ar",{dateStyle:"medium"})}</b> — اختيار باقة جديدة يمدّد المدة فوراً.</p>`
         :`<p class="hint">اختر شهراً أو سنة وتختفي إعلانات البانر والبيني مباشرة بعد خصم النجوم.</p>`}
-       ${(c.adFreePackages||[]).filter(x=>x.active!==false).map(x=>{const afford=_stars.balance==null||_stars.balance>=Number(x.stars);
-         return `<div class="row" style="justify-content:space-between;align-items:center;border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin-bottom:8px">
-           <div><b>🚫 ${esc(x.name)}</b><div class="hint" style="margin:0">${Number(x.days)>=365?"سنة كاملة":Number(x.days)+" يوماً"} بلا بانر ولا إعلان بيني</div></div>
-           <button class="btn" data-noads="${esc(x.id)}" ${afford?"":"disabled"}>${Number(x.stars)} ⭐ تفعيل</button></div>`;}).join("")}`}
+       ${(c.adFreePackages||[]).filter(x=>x.active!==false).map(x=>{const afford=_stars.balance==null||_stars.balance>=Number(x.stars),curPro=activeAdFreePackId()===x.id;
+         return `<div class="row${curPro?" sub-active":""}" style="justify-content:space-between;align-items:center;border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin-bottom:8px">
+           <div><b>🚫 ${esc(x.name)}</b>${curPro?`<span class="sub-badge">👑 مفعّل حتى ${adFreeUntilTxt()}</span>`:""}<div class="hint" style="margin:0">${Number(x.days)>=365?"سنة كاملة":Number(x.days)+" يوماً"} بلا بانر ولا إعلان بيني</div></div>
+           <button class="btn" data-noads="${esc(x.id)}" ${afford?"":"disabled"}>${Number(x.stars)} ⭐ ${curPro?"تمديد":"تفعيل"}</button></div>`;}).join("")}`}
     ${c.purchaseEnabled===false?`<p class="hint">شراء النجوم متوقف حالياً من الإدارة.</p>`:
       inApp?`<h4 style="margin:14px 0 8px">شراء نجوم</h4>`+packs.map(p=>`
         <div class="row" style="justify-content:space-between;align-items:center;border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin-bottom:8px">
@@ -1136,7 +1162,7 @@ function bindStars(box){
     const pack=(_stars.cfg.adFreePackages||[]).find(x=>x.id===b.dataset.noads); if(!pack) return;
     b.disabled=true; b.textContent="جارٍ التفعيل…";
     try{ const d=await starsApi("/stars/ad-free",{packageId:pack.id});
-      _stars.balance=d.balance; _stars.adFreeUntil=d.adFreeUntil; updStarsPill();
+      _stars.balance=d.balance; _stars.adFreeUntil=d.adFreeUntil; _stars.adFreePackageId=pack.id; updStarsPill(); refreshProModal(); checkProExpiryNotice();
       await pushAdFreeToAndroid();
       toast("توقفت الإعلانات عندك مباشرة 🚫 حتى "+new Date(d.adFreeUntil).toLocaleDateString("ar",{dateStyle:"medium"})+" — رصيدك: "+d.balance);
       loadStars();
@@ -1145,8 +1171,10 @@ function bindStars(box){
 }
 
 
-function updStarsPill(){ document.querySelectorAll("#starsCount").forEach(el=>el.textContent=_stars.balance==null?"…":_stars.balance); }
+function updStarsPill(){ document.querySelectorAll("#starsCount").forEach(el=>el.textContent=_stars.balance==null?"…":_stars.balance);
+  document.querySelectorAll("#proBtn").forEach(b=>{b.classList.toggle("sub-on",adFreeActive());b.textContent=adFreeActive()?"👑 برو":"برو";b.title=adFreeActive()?"اشتراك برو مفعّل حتى "+adFreeUntilTxt():"اشتراك برو لإيقاف الإعلانات";}); }
 function refreshStarsModal(){ const m=$("#starsBoxModal"); if(m){ const t=document.createElement("div"); t.innerHTML=starsBox("starsBoxModal"); const nb=t.firstElementChild; m.replaceWith(nb); bindStars(nb); } }
+function refreshProModal(){ if($("#proBox")&&S.user) openProModal(); }
 function needLoginModal(title){ openModal(`<div class="sheet-head"><h2>${title}</h2><button class="x" onclick="closeModal()">✕</button></div>
   <p style="text-align:center;line-height:1.9">سجّل الدخول أولاً لعرض رصيد نجومك والاشتراك.</p>
   <div class="actions"><button class="btn" id="nlLogin">تسجيل الدخول</button><button class="btn ghost" onclick="closeModal()">إغلاق</button></div>`,
@@ -1168,10 +1196,10 @@ function openProModal(){
     ${adFreeActive()?`<p class="hint">✅ اشتراك برو مفعّل عندك حتى <b>${new Date(tms(_stars.adFreeUntil)).toLocaleDateString("ar",{dateStyle:"medium"})}</b> — التجديد يمدّد المدة فوراً.</p>`
       :`<p class="hint">اشترك شهرياً أو سنوياً وتختفي إعلانات البانر والبيني مباشرة بعد خصم النجوم.</p>`}
     ${c.adFreeEnabled===false?`<p class="hint">إيقاف الإعلانات متوقف حالياً من الإدارة.</p>`:
-      packs.map(x=>{const afford=_stars.balance==null||_stars.balance>=Number(x.stars);
-        return `<div class="row" style="justify-content:space-between;align-items:center;border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin-bottom:8px">
-          <div><b>👑 ${Number(x.days)>=365?"برو سنة كاملة":"برو شهر"}</b><div class="hint" style="margin:0">${Number(x.days)>=365?"365 يوماً":Number(x.days)+" يوماً"} بلا بانر ولا إعلان بيني</div></div>
-          <button class="btn" data-noads="${esc(x.id)}" ${afford?"":"disabled"}>${Number(x.stars)} ⭐ اشترك</button></div>`;}).join("")}
+      packs.map(x=>{const afford=_stars.balance==null||_stars.balance>=Number(x.stars),curPro=activeAdFreePackId()===x.id;
+        return `<div class="row${curPro?" sub-active":""}" style="justify-content:space-between;align-items:center;border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin-bottom:8px">
+          <div><b>👑 ${Number(x.days)>=365?"برو سنة كاملة":"برو شهر"}</b>${curPro?`<span class="sub-badge">مفعّل حتى ${adFreeUntilTxt()}</span>`:""}<div class="hint" style="margin:0">${Number(x.days)>=365?"365 يوماً":Number(x.days)+" يوماً"} بلا بانر ولا إعلان بيني</div></div>
+          <button class="btn" data-noads="${esc(x.id)}" ${afford?"":"disabled"}>${Number(x.stars)} ⭐ ${curPro?"جدّد":"اشترك"}</button></div>`;}).join("")}
     ${(_stars.balance!=null&&packs.length&&_stars.balance<Math.min(...packs.map(x=>Number(x.stars))))?`<p class="hint">رصيدك لا يكفي بعد — اشترِ نجوماً من زر ⭐ نجومي في الإعدادات.</p>`:""}
     </div>`,
     sh=>bindStars(sh.querySelector("#proBox")));
@@ -1203,7 +1231,7 @@ const settingsBox=()=>{ const ds=LSget("defState")||"";
   <select id="defState">${opts(STATES,"كل الولايات")}</select>
   <div class="hint">تُطبَّق تلقائياً كفلتر عند فتح التطبيق.</div>
   <label style="margin-top:12px">نوع الإعلانات الافتراضي</label>
-  <select id="defKind"><option value="">الكل</option><option value="hire">مطلوب موظفين</option><option value="seek">باحثون عن عمل</option></select>
+  <select id="defKind"><option value="">الكل</option><option value="views">الأكثر مشاهدة</option><option value="hire">مطلوب موظفين</option><option value="seek">باحثون عن عمل</option></select>
   <label style="margin-top:12px">ترتيب الإعلانات</label>
   <select id="sortSel"><option value="new">الأحدث أولاً</option><option value="old">الأقدم أولاً</option><option value="views">الأكثر مشاهدة</option></select>
   <div class="hint">الإعلانات المميزة ⭐ تبقى في الأعلى دائماً.</div>
@@ -1315,7 +1343,7 @@ function applyCtlDefaults(){   // قيم افتراضية من الإدارة ل
   if(LSget("tbm")==null&&_tbm!==!!a.defTbm){ _tbm=!!a.defTbm; ch=true; }
   if(LSget("fs")==null&&["sm","md","lg","xl"].includes(a.defFs)&&_fs!==a.defFs){ _fs=a.defFs; ch=true; }
   if(LSget("sort")==null&&["new","old","views"].includes(a.defSort)) _sort=a.defSort;
-  if(LSget("defKind")==null&&["hire","seek"].includes(a.defKind)&&!S.filters.kind) S.filters.kind=a.defKind;
+  if(LSget("defKind")==null&&["views","hire","seek"].includes(a.defKind)&&!S.filters.kind) S.filters.kind=a.defKind;
   if(ch) applyPrefs();
 }
 /* ---- تعديل نصوص التطبيق من لوحة الإدارة (استبدال النص الكامل للعنصر) ---- */
@@ -1452,7 +1480,7 @@ $("#bellBtn").onclick=openNotifs;
 onAuthStateChanged(auth, async u=>{
   stopChats(); stopNotifs(); S.user=u; S.isAdmin=false; S.perms={}; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):""; S.photo=u?(cacheGet("photo_"+u.uid)||""):""; S.thumb=u?(cacheGet("thumb_"+u.uid)||""):"";
   if(u) getDoc(doc(db,"accounts",u.uid)).then(d=>{ const p=d.exists()&&d.data().phone; if(typeof p==="string"){ S.phone=p; cacheSet("phone_"+u.uid,p); } }).catch(()=>{});
-  if(u){ trackUser(u); registerFcmToken(); _stars.loaded=false; loadStars(); } else { _stars.balance=null; _stars.adFreeUntil=""; updStarsPill(); pushAdFreeToAndroid(); }
+  if(u){ trackUser(u); registerFcmToken(); _stars.loaded=false; loadStars(); } else { _stars.balance=null; _stars.adFreeUntil=""; _stars.adFreePackageId=""; updStarsPill(); pushAdFreeToAndroid(); }
   if(u){ getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org);
     { const ph=typeof d.data().photo==="string"?d.data().photo:""; const th=typeof d.data().thumb==="string"?d.data().thumb:""; if(th!==S.thumb){ S.thumb=th; cacheSet("thumb_"+u.uid,th); } if(ph!==S.photo){ S.photo=ph; cacheSet("photo_"+u.uid,ph); if(S.tab==="me") renderMe(); } }
     if(S.org) setDoc(doc(db,"accounts",u.uid),{org:S.org},{merge:true}).catch(()=>{}); } }).catch(()=>{}); }
@@ -1628,9 +1656,9 @@ async function removeJob(id){
 function filtered(){
   const {q,state,cat,type,kind}=S.filters; const t=q.trim().toLowerCase();
   return S.jobs.filter(j=>
-    (!state||j.state===state)&&(!cat||j.category===cat)&&(!type||j.type===type)&&(!kind||j.kind===kind)&&
+    (!state||j.state===state)&&(!cat||j.category===cat)&&(!type||j.type===type)&&(!kind||kind==="views"||j.kind===kind)&&
     (!t||[j.title,j.company,j.fullName,j.skills,j.education,j.description,j.city,j.category].join(" ").toLowerCase().includes(t))
-  ).sort((a,b)=>(isFeat(b)?1:0)-(isFeat(a)?1:0)||(_sort==="views"?(b.views||0)-(a.views||0):_sort==="old"?tms(a.createdAt)-tms(b.createdAt):tms(b.createdAt)-tms(a.createdAt)));
+  ).sort((a,b)=>(isFeat(b)?1:0)-(isFeat(a)?1:0)||((kind==="views"||_sort==="views")?(b.views||0)-(a.views||0):_sort==="old"?tms(a.createdAt)-tms(b.createdAt):tms(b.createdAt)-tms(a.createdAt)));
 }
 
 const pubName=j=>String(j.ownerName||"").trim()||(j.uid==="admin"?"الإدارة":"");
@@ -1709,6 +1737,7 @@ function renderHome(){
   view.innerHTML=`
     <div class="chips" id="kindChips">
       <div class="chip ${!f.kind?"on":""}" data-k="">الكل</div>
+      <div class="chip ${f.kind==="views"?"on":""}" data-k="views">الأكثر مشاهدة</div>
       <div class="chip ${f.kind==="hire"?"on":""}" data-k="hire">مطلوب موظفين</div>
       <div class="chip ${f.kind==="seek"?"on":""}" data-k="seek">باحثون عن عمل</div>
     </div>
@@ -1821,8 +1850,8 @@ async function renderMine(){
     if(S.tab!=="mine") return;
     view.innerHTML=`<div class="pg-h"><button class="x" id="backMe" aria-label="رجوع">→</button><h2>📋 إعلاناتي (${mine.length})</h2></div>
       <div class="list">${mine.length?mine.map(j=>`
-        <div class="card" style="cursor:default">
-          <h3 style="padding:0">${esc(j.title)}</h3>
+        <div class="card${isFeat(j)?" sub-active":""}" style="cursor:default">
+          <h3 style="padding:0">${esc(j.title)}${isFeat(j)?`<span class="sub-badge">⭐ مميز حتى ${featUntilTxt(j)}</span>`:""}</h3>
           <div class="row"><span>📍 ${esc(j.state)}</span><span>🕒 ${ago(j.createdAt)}</span><span>👁 <b class="vw" data-views="${j.id}">${j.views||0}</b></span>
             <span>${j.status==="active"?"🟢 منشور":j.status==="pending_review"?"⏳ بانتظار مراجعة الإدارة":j.status==="rejected"?"⛔ مرفوض من الإدارة":"🔴 مغلق"}</span>${j.status==="rejected"&&j.reviewNote?`<div class="hint">سبب الرفض: ${esc(j.reviewNote)}</div>`:""}</div>
           <div class="actions" style="grid-template-columns:repeat(3,1fr)">
