@@ -1,0 +1,166 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function reviewOn() {
+      return !exists(/databases/$(database)/documents/settings/config)
+        || get(/databases/$(database)/documents/settings/config).data.get('reviewOn', true) != false;
+    }
+
+    match /jobs/{id} {
+      // المنشور للكل؛ قيد المراجعة/المرفوض لصاحبه والإدارة فقط
+      allow read: if resource.data.status == 'active'
+        || (signedIn() && (resource.data.uid == request.auth.uid || isAdmin()));
+      allow create: if isAdmin() || (signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.title is string && request.resource.data.title.size() <= 90
+        && request.resource.data.description is string && request.resource.data.description.size() <= 2000
+        && request.resource.data.featured == false
+        && request.resource.data.get('featuredUntil', null) == null
+        && request.resource.data.views == 0
+        && request.resource.data.status == (reviewOn() ? 'pending_review' : 'active')
+        && !('approvedAt' in request.resource.data));
+      allow update: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.featured == resource.data.featured
+        && request.resource.data.get('featuredUntil', null) == resource.data.get('featuredUntil', null)
+        && request.resource.data.get('featuredPackageId', null) == resource.data.get('featuredPackageId', null)
+        && request.resource.data.get('featuredTheme', null) == resource.data.get('featuredTheme', null)
+        && request.resource.data.get('featuredRibbon', null) == resource.data.get('featuredRibbon', null)
+        && request.resource.data.get('featuredSparkle', null) == resource.data.get('featuredSparkle', null)
+        && request.resource.data.get('approvedAt', null) == resource.data.get('approvedAt', null)
+        && request.resource.data.get('reviewNote', null) == resource.data.get('reviewNote', null)
+        && (request.resource.data.status == resource.data.status
+            || request.resource.data.status in ['closed', 'pending_review']
+            || (request.resource.data.status == 'active' && (!reviewOn() || resource.data.get('approvedAt', null) != null))))
+        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views','favCount']);
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+
+    match /jobimgs/{id} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if signedIn() && (request.resource.data.uid == request.auth.uid || isAdmin());
+      allow update, delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+
+    match /favorites/{id} {
+      allow read, delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
+
+    match /blocked/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if isAdmin();
+    }
+
+    match /settings/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /cvfiles/{id} { allow read, write: if false; }
+
+    match /cvRequests/{id} {
+      allow get: if signedIn() && (resource == null || resource.data.requesterUid == request.auth.uid || resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if signedIn() && request.resource.data.requesterUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && id == request.resource.data.jobId + '_' + request.auth.uid
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.uid == request.resource.data.ownerUid;
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+        && request.resource.data.status in ['approved','rejected'];
+      allow delete: if isAdmin();
+    }
+
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /chats/{chatId} {
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.participants || isAdmin());
+      allow list: if signedIn() && (request.auth.uid in resource.data.participants || isAdmin());
+      allow create: if signedIn() && request.resource.data.userUid == request.auth.uid
+        && request.resource.data.ownerUid != request.auth.uid
+        && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] == request.resource.data.ownerUid
+        && request.resource.data.participants[1] == request.auth.uid
+        && chatId == request.resource.data.jobId + '_' + request.auth.uid
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.uid == request.resource.data.ownerUid;
+      allow update: if signedIn() && request.auth.uid in resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastAt','lastSender','reads']);
+      allow delete: if isAdmin();
+      match /messages/{mid} {
+        allow read: if signedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
+        allow create: if signedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000;
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /accounts/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if signedIn() && request.auth.uid == uid;
+      allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+      match /logins/{lid} {
+        allow read, delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+        allow create: if signedIn() && request.auth.uid == uid;
+        allow update: if false;
+      }
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && (!('fcmTokens' in request.resource.data) || (request.resource.data.fcmTokens is list && request.resource.data.fcmTokens.size() <= 10));
+      allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+    }
+
+    // ===== النجوم: الرصيد وإيقاف الإعلانات (adFreeUntil داخل المحفظة) يُعدَّلان
+    // من Worker فقط (حساب خدمة يتجاوز القواعد) — العميل لا يكتب أبداً =====
+    match /wallets/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+    match /starLedger/{id} {
+      allow get: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+    match /starPurchases/{id} {
+      allow get: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // ===== جرس الإشعارات: بث الإدارة للكل + قرارات المراجعة + تنبيهات للمشرفين =====
+    match /notifications/{id} {
+      allow read: if signedIn() && (resource.data.audience == 'all'
+        || resource.data.recipientUid == request.auth.uid
+        || (resource.data.audience == 'admins' && isAdmin()));
+      allow create: if isAdmin()
+        || (signedIn() && request.resource.data.audience == 'admins'
+            && request.resource.data.type == 'job_review'
+            && request.resource.data.senderUid == request.auth.uid
+            && request.resource.data.title is string && request.resource.data.title.size() <= 80
+            && request.resource.data.body is string && request.resource.data.body.size() <= 500
+            && request.resource.data.readBy.size() == 0);
+      // تعليم كمقروء فقط: إضافة النفس إلى readBy دون أي تغيير آخر
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
+        && request.resource.data.readBy.hasAll(resource.data.get('readBy', []))
+        && request.auth.uid in request.resource.data.readBy
+        && request.resource.data.readBy.size() <= resource.data.get('readBy', []).size() + 1;
+      allow delete: if isAdmin();
+    }
+
+    match /admins/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+  }
+}
