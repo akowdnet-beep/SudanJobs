@@ -501,6 +501,9 @@ html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition
 .ffx-dk .po,.ffx-dk .pk{color:rgba(255,255,255,.75)!important}
 .ffx-dk .mini{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)}
 .fribbon{display:none!important}
+.ffx-rb .fribbon{display:block!important}
+.featpack{position:relative;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;overflow:hidden}
+.featpack .fspk{opacity:1}
 .khead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-14px -14px 12px;padding:8px 14px;border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
   font-size:12.5px;font-weight:800;color:var(--brand);background:linear-gradient(90deg,rgba(var(--brand-rgb),.15),rgba(var(--brand-rgb),.05));border-bottom:1px solid rgba(var(--brand-rgb),.16)}
 .khead.seek{color:#a96a08;background:linear-gradient(90deg,rgba(245,165,36,.24),rgba(245,165,36,.07));border-bottom-color:rgba(245,165,36,.3)}
@@ -951,6 +954,181 @@ function bindAdsCtl(){
     b.disabled=false; };
 }
 
+/* ===== نظام النجوم: رصيد + شراء باقات + تمييز إعلان (settings/stars) =====
+   الرصيد لا يُعدَّل من المتصفح أبداً: الخصم والإهداء والتحقق من شراء
+   Google Play تتم في Worker، وهنا قراءة فقط + طلبات. */
+const STARS_DEF={enabled:true,purchaseEnabled:true,featureEnabled:true,adFreeEnabled:true,featureCost:10,featureDays:7,offerText:"",
+  adFreePackages:[{id:"noads_30",name:"إيقاف الإعلانات شهر",stars:50,days:30,active:true},
+    {id:"noads_365",name:"إيقاف الإعلانات سنة",stars:300,days:365,active:true}],
+  featurePackages:[{id:"soft_3",name:"ناعمة ملونة",stars:5,days:3,theme:"soft",ribbon:false,sparkle:false,active:true},
+    {id:"gold_7",name:"ذهبية فاخرة",stars:10,days:7,theme:"gold",ribbon:true,sparkle:true,active:true},
+    {id:"royal_14",name:"ملكية",stars:18,days:14,theme:"royal",ribbon:true,sparkle:true,active:true},
+    {id:"midnight_30",name:"منتصف الليل",stars:35,days:30,theme:"midnight",ribbon:true,sparkle:true,active:true}],
+  packages:[{productId:"stars_10",stars:10,bonus:0,priceLabel:"",offerLabel:"",active:true},
+    {productId:"stars_30",stars:30,bonus:5,priceLabel:"",offerLabel:"عرض: +5 نجوم هدية",active:true},
+    {productId:"stars_100",stars:100,bonus:25,priceLabel:"",offerLabel:"عرض: +25 نجمة هدية",active:true},
+    {productId:"stars_300",stars:300,bonus:100,priceLabel:"",offerLabel:"الأفضل قيمة: +100 نجمة هدية",active:true}]};
+let _stars={cfg:JSON.parse(JSON.stringify(STARS_DEF)),balance:null,adFreeUntil:"",ledger:[],prices:{},loaded:false};
+const isFeat=j=>!!j.featured&&(!j.featuredUntil||tms(j.featuredUntil)>Date.now());
+const featUntilTxt=j=>j.featuredUntil?new Date(tms(j.featuredUntil)).toLocaleDateString("ar",{dateStyle:"medium"}):"";
+async function starsApi(path,payload){
+  const t=await cvIdToken();
+  const r=await fetch(CV_WORKER+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},body:JSON.stringify(payload)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.ok){ const m={insufficient_stars:"رصيد النجوم لا يكفي ⭐ اشترِ باقة أو انتظر إهداء من الإدارة",
+    feature_disabled:"تمييز الإعلانات بالنجوم متوقف حالياً من الإدارة",purchase_disabled:"شراء النجوم متوقف حالياً من الإدارة",
+    unknown_product:"هذه الباقة غير متاحة حالياً",unknown_feature_package:"باقة التفعيل هذه غير متاحة حالياً، حدّث الصفحة واختر غيرها",
+    adfree_disabled:"إيقاف الإعلانات بالنجوم متوقف حالياً من الإدارة",unknown_adfree_package:"باقة إيقاف الإعلانات هذه غير متاحة حالياً، حدّث الصفحة واختر غيرها",purchase_pending:"عملية الشراء قيد المعالجة في Google Play، ستُضاف النجوم بعد تأكيدها",
+    purchase_canceled:"أُلغيت عملية الشراء",purchase_not_found:"لم يتم العثور على عملية الشراء في Google Play",
+    play_verify_unavailable:"تعذّر التحقق من الشراء الآن، حاول بعد قليل ولن تُخصم مرتين",
+    conflict_retry:"حدث تعارض لحظي، حاول مرة أخرى",not_active:"الإعلان غير منشور حالياً",forbidden:"لا يمكنك تمييز إعلان غيرك"};
+    throw new Error(m[d.error]||"تعذّر إتمام العملية ("+(d.error||r.status)+")"); }
+  return d;
+}
+async function loadStars(){
+  try{ const d=await getDoc(doc(db,"settings","stars"));
+    if(d.exists()){ const x=d.data(); _stars.cfg={...STARS_DEF,...x,
+      packages:Array.isArray(x.packages)&&x.packages.length?x.packages:STARS_DEF.packages,
+      featurePackages:Array.isArray(x.featurePackages)&&x.featurePackages.length?x.featurePackages:STARS_DEF.featurePackages,
+      adFreePackages:Array.isArray(x.adFreePackages)&&x.adFreePackages.length?x.adFreePackages:STARS_DEF.adFreePackages}; }
+  }catch(e){ console.warn("stars cfg",e); }
+  if(S.user){
+    try{ const w=await getDoc(doc(db,"wallets",S.user.uid));
+      _stars.balance=w.exists()?Math.floor(Number(w.data().balance))||0:0;
+      _stars.adFreeUntil=w.exists()?(w.data().adFreeUntil||""):""; }catch(e){ _stars.balance=null; }
+    try{ const q=query(collection(db,"starLedger"),where("uid","==",S.user.uid),limit(50));
+      const s=await getDocs(q); _stars.ledger=s.docs.map(d=>({id:d.id,...d.data()}))
+        .sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).slice(0,15);
+    }catch(e){ _stars.ledger=[]; }
+  }
+  _stars.loaded=true;
+  pushAdFreeToAndroid();
+  const box=$("#starsBox"); if(box&&S.tab==="me") renderMe();
+  requestBillingPrices();
+}
+function requestBillingPrices(){
+  try{ const b=window.SudanJobsAndroid;
+    if(b&&typeof b.getBillingPrices==="function"&&_stars.cfg.purchaseEnabled)
+      b.getBillingPrices(JSON.stringify(_stars.cfg.packages.filter(p=>p.active!==false).map(p=>p.productId)));
+  }catch(e){}
+}
+/* إيقاف الإعلانات: نمرر توكن المستخدم للغلاف ليتحقق من Worker (/stars/status)
+   ويخفي البانر والبيني فوراً؛ لا يمكن تزويره من الواجهة. */
+async function pushAdFreeToAndroid(){
+  try{ const b=window.SudanJobsAndroid; if(!b) return;
+    if(S.user&&typeof b.setAdFreeSession==="function") b.setAdFreeSession(await cvIdToken());
+    else if(typeof b.clearAdFreeSession==="function") b.clearAdFreeSession();
+  }catch(e){}
+}
+const adFreeActive=()=>!!_stars.adFreeUntil&&tms(_stars.adFreeUntil)>Date.now();
+window.onSudanJobsBillingPrices=function(json){
+  try{ const arr=JSON.parse(json); (Array.isArray(arr)?arr:[]).forEach(p=>{ if(p&&p.productId) _stars.prices[p.productId]=p.formattedPrice||""; });
+    if(S.tab==="me") renderMe(); }catch(e){}
+};
+window.onSudanJobsBillingError=function(msg){ toast(String(msg||"تعذّر فتح شراء Google Play")); };
+const _verifyingTokens=new Set();
+async function verifyStarPurchase(p){
+  if(!p||!p.productId||!p.purchaseToken||_verifyingTokens.has(p.purchaseToken)) return;
+  _verifyingTokens.add(p.purchaseToken);
+  try{ const d=await starsApi("/stars/verify-purchase",{productId:p.productId,purchaseToken:p.purchaseToken,orderId:p.orderId||""});
+    _stars.balance=d.balance;
+    toast(d.alreadyCredited?"نجوم هذه العملية مضافة مسبقاً ⭐":"تمت إضافة "+d.credited+" نجمة ⭐ رصيدك: "+d.balance);
+    try{ window.SudanJobsAndroid&&SudanJobsAndroid.consumePurchase&&SudanJobsAndroid.consumePurchase(p.purchaseToken); }catch(e){}
+    loadStars();
+  }catch(e){ toast(e.message); }
+  finally{ _verifyingTokens.delete(p.purchaseToken); }
+}
+window.onSudanJobsPurchase=function(json){ try{ verifyStarPurchase(JSON.parse(json)); }catch(e){} };
+window.onSudanJobsPendingPurchases=function(json){
+  try{ (JSON.parse(json)||[]).forEach(p=>verifyStarPurchase(p)); }catch(e){}
+};
+const FEAT_THEME_TXT={gold:"ذهبية فاخرة 👑",soft:"ناعمة ملونة 🌈",royal:"ملكية 💜",midnight:"منتصف الليل 🌙"};
+function featureWithStars(jobId){
+  const c=_stars.cfg, packs=(c.featurePackages||[]).filter(x=>x.active!==false);
+  if(!packs.length) return toast("لا توجد باقات تفعيل متاحة حالياً");
+  const j=S.jobs.find(x=>x.id===jobId);
+  openModal(`<div class="sheet-head"><h2>⭐ اختر باقة تفعيل الإعلان المميز</h2><button class="x" onclick="closeModal()">✕</button></div>
+    <p class="hint">رصيدك: <b>${_stars.balance==null?"…":_stars.balance} نجمة</b>${j&&isFeat(j)&&j.featuredUntil?` — إعلانك مميز حالياً حتى ${featUntilTxt(j)}، والباقة الجديدة تمدّد المدة وتغيّر المظهر فوراً`:" — يتفعّل التمييز مباشرة بعد اختيار الباقة"}</p>
+    ${packs.map(x=>{const afford=_stars.balance==null||_stars.balance>=Number(x.stars);
+      return `<div class="featpack ffx-bg-${esc(x.theme||"gold")}${["royal","midnight"].includes(x.theme)?" ffx-dk":""}${x.ribbon?" ffx-rb":""}">
+      ${x.ribbon?`<span class="fribbon">👑 إعلان مميز</span>`:""}
+      ${x.sparkle?`<i class="fspk s1">✦</i><i class="fspk s2">✦</i><i class="fspk s3">✦</i>`:""}
+      <div class="row" style="justify-content:space-between;align-items:center;${x.ribbon?"margin-top:14px":""}">
+        <div><b style="font-size:17px">${esc(x.name)}</b>
+        <div class="hint" style="margin:2px 0">المظهر: ${FEAT_THEME_TXT[x.theme]||esc(x.theme)}${x.ribbon?" + شريط «إعلان مميز»":""}${x.sparkle?" + نجوم لامعة متحركة ✦":""}</div>
+        <div class="hint" style="margin:0">المدة: ${Number(x.days)} يوماً في الأعلى</div></div>
+        <button class="btn" data-fpack="${esc(x.id)}" ${afford?"":"disabled"}>${Number(x.stars)} ⭐ تفعيل</button>
+      </div>${afford?"":`<div class="hint">رصيدك لا يكفي لهذه الباقة — اشترِ نجوماً من الإعدادات</div>`}</div>`;}).join("")}`,
+  sh=>{ sh.querySelectorAll("[data-fpack]").forEach(b=>b.onclick=async()=>{
+      const pack=packs.find(x=>x.id===b.dataset.fpack); if(!pack) return;
+      b.disabled=true; b.textContent="جارٍ التفعيل…";
+      try{ const d=await starsApi("/stars/feature",{jobId,packageId:pack.id});
+        _stars.balance=d.balance;
+        const jj=S.jobs.find(x=>x.id===jobId);
+        if(jj){ jj.featured=true; jj.featuredUntil=d.featuredUntil;
+          jj.featuredPackageId=pack.id; jj.featuredPackageName=pack.name;
+          jj.featuredTheme=pack.theme; jj.featuredRibbon=!!pack.ribbon; jj.featuredSparkle=!!pack.sparkle; }
+        toast("تفعّل إعلانك المميز مباشرة ⭐ باقة «"+pack.name+"» حتى "+new Date(d.featuredUntil).toLocaleDateString("ar",{dateStyle:"medium"})+" — رصيدك: "+d.balance);
+        closeModal(); loadJobs(); loadStars();
+      }catch(e){ toast(e.message); b.disabled=false; b.textContent=Number(pack.stars)+" ⭐ تفعيل"; }
+    }); });
+}
+
+function starsBox(){
+  const c=_stars.cfg; if(c.enabled===false) return "";
+  const inApp=!!(window.SudanJobsAndroid&&typeof SudanJobsAndroid.buyStars==="function");
+  const packs=c.packages.filter(p=>p.active!==false);
+  const typeTxt={purchase:"شراء باقة",gift:"إهداء من الإدارة",admin_deduct:"خصم من الإدارة",feature:"تمييز إعلان",adfree:"إيقاف الإعلانات",adfree_gift:"إيقاف إعلانات هدية من الإدارة",adfree_cancel:"إلغاء إيقاف الإعلانات من الإدارة"};
+  return `<div class="box" id="starsBox"><h4>⭐ نجومي</h4>
+    <div class="stats" style="margin:8px 0"><div class="stat"><b>${_stars.balance==null?"…":_stars.balance}</b><small>رصيد النجوم</small></div>
+    <div class="stat"><b>${Math.min(...(c.featurePackages||[]).filter(x=>x.active!==false).map(x=>Number(x.stars)||0),c.featureCost)}</b><small>نجمة تبدأ باقات التمييز</small></div>
+    <div class="stat"><b>${(c.featurePackages||[]).filter(x=>x.active!==false).length}</b><small>باقة تفعيل</small></div></div>
+    ${c.offerText?`<p class="hint">🎁 ${esc(c.offerText)}</p>`:""}
+    ${c.featureEnabled===false?`<p class="hint">تمييز الإعلانات بالنجوم متوقف حالياً من الإدارة.</p>`:
+      `<p class="hint">ميّز إعلانك من داخل تفاصيله واختر باقة التفعيل (المدة والمظهر) ليبقى في الأعلى ⭐</p>
+       ${(c.featurePackages||[]).filter(x=>x.active!==false).map(x=>`<div class="row" style="justify-content:space-between"><span>${FEAT_THEME_TXT[x.theme]||""} <b>${esc(x.name)}</b> — ${Number(x.days)} يوماً${x.ribbon?" + شريط":""}${x.sparkle?" + نجوم لامعة":""}</span><b>${Number(x.stars)} ⭐</b></div>`).join("")}`}
+    ${c.adFreeEnabled===false?`<p class="hint">إيقاف الإعلانات بالنجوم متوقف حالياً من الإدارة.</p>`:
+      `<h4 style="margin:14px 0 8px">🚫 إيقاف الإعلانات</h4>
+       ${adFreeActive()?`<p class="hint">✅ الإعلانات موقوفة عندك حتى <b>${new Date(tms(_stars.adFreeUntil)).toLocaleDateString("ar",{dateStyle:"medium"})}</b> — اختيار باقة جديدة يمدّد المدة فوراً.</p>`
+        :`<p class="hint">اختر شهراً أو سنة وتختفي إعلانات البانر والبيني مباشرة بعد خصم النجوم.</p>`}
+       ${(c.adFreePackages||[]).filter(x=>x.active!==false).map(x=>{const afford=_stars.balance==null||_stars.balance>=Number(x.stars);
+         return `<div class="row" style="justify-content:space-between;align-items:center;border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin-bottom:8px">
+           <div><b>🚫 ${esc(x.name)}</b><div class="hint" style="margin:0">${Number(x.days)>=365?"سنة كاملة":Number(x.days)+" يوماً"} بلا بانر ولا إعلان بيني</div></div>
+           <button class="btn" data-noads="${esc(x.id)}" ${afford?"":"disabled"}>${Number(x.stars)} ⭐ تفعيل</button></div>`;}).join("")}`}
+    ${c.purchaseEnabled===false?`<p class="hint">شراء النجوم متوقف حالياً من الإدارة.</p>`:
+      inApp?`<h4 style="margin:14px 0 8px">شراء نجوم</h4>`+packs.map(p=>`
+        <div class="row" style="justify-content:space-between;align-items:center;border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin-bottom:8px">
+          <div><b>⭐ ${Number(p.stars)||0}${Number(p.bonus)?` + ${Number(p.bonus)} هدية`:""} نجمة</b>
+          ${p.offerLabel?`<div class="hint" style="margin:0">${esc(p.offerLabel)}</div>`:""}</div>
+          <button class="btn" data-buy="${esc(p.productId)}">${esc(_stars.prices[p.productId]||p.priceLabel||"شراء")}</button>
+        </div>`).join("")
+      :`<p class="hint">شراء النجوم متاح داخل تطبيق أندرويد عبر Google Play.</p>`}
+    ${_stars.ledger.length?`<h4 style="margin:14px 0 8px">سجل النجوم</h4>`+_stars.ledger.map(l=>`
+      <div class="row" style="justify-content:space-between"><span>${esc(typeTxt[l.type]||l.type||"عملية")}${l.jobTitle?` — ${esc(l.jobTitle)}`:""}${l.note?` — ${esc(l.note)}`:""}</span>
+      <b style="color:${Number(l.delta)>=0?"var(--brand,#0e8a65)":"#c0392b"}">${Number(l.delta)>=0?"+":""}${Number(l.delta)||0} ⭐</b></div>
+      <div class="hint" style="margin:0 0 6px">${l.createdAt?new Date(l.createdAt).toLocaleString("ar",{dateStyle:"medium",timeStyle:"short"}):""} — الرصيد بعدها: ${Number(l.balanceAfter)||0}</div>`).join(""):""}
+    <button class="btn ghost full" id="starsRefresh" style="margin-top:10px">↻ تحديث الرصيد</button>
+  </div>`;
+}
+function bindStars(){
+  const box=$("#starsBox"); if(!box) return;
+  if(!_stars.loaded) loadStars();
+  box.querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>{
+    try{ SudanJobsAndroid.buyStars(b.dataset.buy,S.user?S.user.uid:""); }
+    catch(e){ toast("تعذّر فتح شراء Google Play"); } });
+  box.querySelectorAll("[data-noads]").forEach(b=>b.onclick=async()=>{
+    const pack=(_stars.cfg.adFreePackages||[]).find(x=>x.id===b.dataset.noads); if(!pack) return;
+    b.disabled=true; b.textContent="جارٍ التفعيل…";
+    try{ const d=await starsApi("/stars/ad-free",{packageId:pack.id});
+      _stars.balance=d.balance; _stars.adFreeUntil=d.adFreeUntil;
+      await pushAdFreeToAndroid();
+      toast("توقفت الإعلانات عندك مباشرة 🚫 حتى "+new Date(d.adFreeUntil).toLocaleDateString("ar",{dateStyle:"medium"})+" — رصيدك: "+d.balance);
+      loadStars();
+    }catch(e){ toast(e.message); b.disabled=false; b.textContent=Number(pack.stars)+" ⭐ تفعيل"; } });
+  const r=$("#starsRefresh"); if(r) r.onclick=()=>{ _stars.loaded=false; loadStars(); };
+}
+
+
 const adminBox=()=>{ if(!S.isAdmin||!can("panel")) return "";
   const rows=[];
   if(can("reports")) rows.push(`<button class="btn alt full" id="rep" style="margin-top:8px">🚩 عرض البلاغات</button>`);
@@ -1193,7 +1371,8 @@ let _resumed=false, _chatBack=false;
 onAuthStateChanged(auth, async u=>{
   stopChats(); S.user=u; S.isAdmin=false; S.perms={}; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):""; S.photo=u?(cacheGet("photo_"+u.uid)||""):""; S.thumb=u?(cacheGet("thumb_"+u.uid)||""):"";
   if(u) getDoc(doc(db,"accounts",u.uid)).then(d=>{ const p=d.exists()&&d.data().phone; if(typeof p==="string"){ S.phone=p; cacheSet("phone_"+u.uid,p); } }).catch(()=>{});
-  if(u){ trackUser(u); registerFcmToken(); getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org);
+  if(u){ trackUser(u); registerFcmToken(); _stars.loaded=false; loadStars(); } else { _stars.balance=null; _stars.adFreeUntil=""; pushAdFreeToAndroid(); }
+  if(u){ getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org);
     { const ph=typeof d.data().photo==="string"?d.data().photo:""; const th=typeof d.data().thumb==="string"?d.data().thumb:""; if(th!==S.thumb){ S.thumb=th; cacheSet("thumb_"+u.uid,th); } if(ph!==S.photo){ S.photo=ph; cacheSet("photo_"+u.uid,ph); if(S.tab==="me") renderMe(); } }
     if(S.org) setDoc(doc(db,"accounts",u.uid),{org:S.org},{merge:true}).catch(()=>{}); } }).catch(()=>{}); }
   if(u){
@@ -1370,7 +1549,7 @@ function filtered(){
   return S.jobs.filter(j=>
     (!state||j.state===state)&&(!cat||j.category===cat)&&(!type||j.type===type)&&(!kind||j.kind===kind)&&
     (!t||[j.title,j.company,j.fullName,j.skills,j.education,j.description,j.city,j.category].join(" ").toLowerCase().includes(t))
-  ).sort((a,b)=>(b.featured?1:0)-(a.featured?1:0)||(_sort==="views"?(b.views||0)-(a.views||0):_sort==="old"?tms(a.createdAt)-tms(b.createdAt):tms(b.createdAt)-tms(a.createdAt)));
+  ).sort((a,b)=>(isFeat(b)?1:0)-(isFeat(a)?1:0)||(_sort==="views"?(b.views||0)-(a.views||0):_sort==="old"?tms(a.createdAt)-tms(b.createdAt):tms(b.createdAt)-tms(a.createdAt)));
 }
 
 const pubName=j=>String(j.ownerName||"").trim()||(j.uid==="admin"?"الإدارة":"");
@@ -1387,7 +1566,11 @@ function fxVars(o){ let c1,c2;
   const grad=o.color==="rainbow"?"#ff3b3b,#ffd23b,#34d058,#2b7de9,#a855f7,#ff3b3b":`${c1},${c2},${c1}`;
   return `--c1:${c1};--c2:${c2};--grad:${grad};--sp:${FXSP[o.speed]||3}s`; }
 function fxFor(j){
-  const f=!!j.featured, o=f?CFG.ffx:CFG.fx; if(!o||!o.on) return {cls:"",style:"",extra:""};
+  const f=isFeat(j);
+  let o=f?CFG.ffx:CFG.fx;
+  if(f&&j.featuredTheme) o={on:true,effect:"led",color:j.featuredTheme==="royal"?"purple":j.featuredTheme==="midnight"?"gold":"gold",
+    bg:j.featuredTheme,ribbon:!!j.featuredRibbon,sparkle:!!j.featuredSparkle,speed:"normal"};
+  if(!o||!o.on) return {cls:"",style:"",extra:""};
   const eff=["glow","led","shimmer","neon","breathe"].includes(o.effect)?o.effect:"", pre=f?"ffx":"fx";
   let cls=" "+pre+(eff?` ${pre}-${eff}`:""), extra="";
   if(f){ if(["gold","soft","royal","midnight"].includes(o.bg)) cls+=" ffx-bg-"+o.bg+((o.bg==="royal"||o.bg==="midnight")?" ffx-dk":"");
@@ -1397,7 +1580,7 @@ function fxFor(j){
 function jobCard(j){
   const fav=S.favs.has(j.id), fx=fxFor(j);
   return `<article class="card${fx.cls}" data-id="${j.id}"${fx.style}>${fx.extra}
-    <div class="khead ${j.kind==="seek"?"seek":"hire"}"><span class="kl"><i>${j.kind==="seek"?"🔎":"🏢"}</i><span>${j.kind==="seek"?"أبحث عن عمل":"مطلوب موظف"}</span></span>${j.featured?`<span class="kf">${(CFG.ffx&&CFG.ffx.on&&CFG.ffx.ribbon)?"👑 إعلان مميز":"⭐ مميز"}</span>`:""}</div>
+    <div class="khead ${j.kind==="seek"?"seek":"hire"}"><span class="kl"><i>${j.kind==="seek"?"🔎":"🏢"}</i><span>${j.kind==="seek"?"أبحث عن عمل":"مطلوب موظف"}</span></span>${isFeat(j)?`<span class="kf">${(j.featuredRibbon||(CFG.ffx&&CFG.ffx.on&&CFG.ffx.ribbon))?"👑 إعلان مميز":"⭐ مميز"}</span>`:""}</div>
     <h3>${esc(j.title)}</h3>
     ${pubBadge(j)}
     <div class="row">
@@ -1637,7 +1820,7 @@ function confirmDelPhoto(){
     <div class="actions"><button class="btn danger" id="dpY">نعم</button><button class="btn ghost" onclick="closeModal()">إلغاء</button></div>`,
   sh=>{ $("#dpY",sh).onclick=async e=>{ e.target.disabled=true; await saveAvatar(""); closeModal(); }; });
 }
-function renderMe(){
+function renderMe(){ if(S.user&&!_stars.loaded) loadStars();
   if(!S.user){ view.innerHTML=`<div style="height:12px"></div>`+gate("مرحباً بك في "+CFG.appName)+appearanceBox()+settingsBox()+FOOT(); bindAppearance(); bindSettings(); return bindGate(); }
   const u=S.user, name=u.displayName||u.email.split("@")[0];
   view.innerHTML=`
@@ -1655,6 +1838,7 @@ function renderMe(){
     <div class="menu">
       <button id="myads"><span class="mi">📋</span><span class="mt">إعلاناتي</span><span class="mc">${S.jobs.filter(j=>j.uid===u.uid).length} ‹</span></button>
       <button id="mkpost"><span class="mi">＋</span><span class="mt">نشر إعلان جديد</span><span class="mc">‹</span></button></div>
+    ${starsBox()}
     ${adminBox()}
     ${appearanceBox()}
     ${settingsBox()}
@@ -1672,6 +1856,7 @@ function renderMe(){
   const atl=$("#admTl"); if(atl) atl.onchange=e=>{ _adt=e.target.checked; LSset("adt",_adt?"1":"0"); toast("تم الحفظ ✅"); };
   const ac=$("#achats"); if(ac) ac.onclick=()=>adminChats();
   bindAdsCtl();
+  bindStars();
 }
 
 function gate(msg){ return `<div class="empty"><b>🔐</b>${esc(msg)}<br><br>
@@ -1745,7 +1930,7 @@ async function makeJobImage(j){
   x.font=`700 32px ${F}`; const tw=x.measureText(tag).width+56;
   x.fillStyle=seek?"#fdebc8":"#dff3ea"; rr(x,R-tw,y-44,tw,64,32); x.fill();
   x.fillStyle=seek?"#a8640a":B1; x.fillText(tag,R-28,y);
-  if(j.featured){ x.fillStyle="#f5a524"; const fw=190; rr(x,R-tw-fw-16,y-44,fw,64,32); x.fill(); x.fillStyle="#3a2500"; x.fillText("⭐ مميز",R-tw-16-28,y); }
+  if(isFeat(j)){ x.fillStyle="#f5a524"; const fw=190; rr(x,R-tw-fw-16,y-44,fw,64,32); x.fill(); x.fillStyle="#3a2500"; x.fillText("⭐ مميز",R-tw-16-28,y); }
   y+=84;
   // العنوان
   x.fillStyle="#14231d"; x.font=`800 62px ${F}`;
@@ -1843,7 +2028,7 @@ async function openJob(id){
     <div class="sheet-head"><h2>تفاصيل الإعلان</h2><button class="x" onclick="closeModal()">✕</button></div>
     <div class="box">
       <div class="tags" style="margin:0 0 8px"><span class="tag ${j.kind==="seek"?"seek":""}">${j.kind==="seek"?"أبحث عن عمل":"مطلوب موظف"}</span>
-        ${j.featured?`<span class="tag feat">⭐ مميز</span>`:""}</div>
+        ${isFeat(j)?`<span class="tag feat">⭐ مميز${j.featuredUntil?` حتى ${featUntilTxt(j)}`:""}</span>`:""}</div>
       <h3 style="margin:0 0 8px;font-size:20px;line-height:1.5">${esc(j.title)}</h3>
       ${pubBadge(j,true)}
       <div class="row">${j.kind==="seek"?`<span>👤 ${esc(j.fullName||j.company||"")}</span>`:(j.company?`<span>🏢 ${esc(j.company)}</span>`:"")}<span>📍 ${esc(j.state)}${j.city?` - ${esc(j.city)}`:""}</span>
@@ -1886,7 +2071,8 @@ async function openJob(id){
       ${cEd?`<button class="btn alt" id="ed">تعديل</button>`:`<span></span>`}
       ${cFt?`<button class="btn ghost" id="ft">${j.featured?"إلغاء التمييز":"⭐ تمييز"}</button>`:`<span></span>`}
       ${cDl?`<button class="btn danger" id="dl">حذف</button>`:`<span></span>`}
-      ${(j.uid==="admin"||!cEd)?"":`<button class="btn ${j.chatOn===false?"danger":"wa"}" id="tc" style="grid-column:1/-1">${j.chatOn===false?"🚫 المراسلة متوقفة — اضغط للتفعيل":"💬 المراسلة مفعّلة — اضغط للإيقاف"}</button>`}</div></div>`:""}
+      ${own&&_stars.cfg.enabled!==false&&_stars.cfg.featureEnabled!==false?`<button class="btn full" id="ftStars" style="grid-column:1/-1">⭐ ${isFeat(j)?"تمديد / تغيير باقة التمييز":"تمييز إعلاني — اختر باقة التفعيل"}${isFeat(j)&&j.featuredUntil?` — الحالي${j.featuredPackageName?` «${esc(j.featuredPackageName)}»`:""} حتى ${featUntilTxt(j)}`:""}</button>`:""}
+            ${(j.uid==="admin"||!cEd)?"":`<button class="btn ${j.chatOn===false?"danger":"wa"}" id="tc" style="grid-column:1/-1">${j.chatOn===false?"🚫 المراسلة متوقفة — اضغط للتفعيل":"💬 المراسلة مفعّلة — اضغط للإيقاف"}</button>`}</div></div>`:""}
     <p class="hint" style="text-align:center;margin-top:12px">${esc(CFG.warnText)}</p>`,
   sh=>{
     if(j.imgIds&&j.imgIds.length){ const g=$("#galBox .gal",sh);
@@ -1906,7 +2092,8 @@ async function openJob(id){
     $("#fv",sh).onclick=()=>toggleFav(id,$("#fv",sh));
     $("#rp",sh).onclick=()=>reportForm(id);
     const ed=$("#ed",sh); if(ed) ed.onclick=()=>postForm(j);
-    const ft=$("#ft",sh); if(ft) ft.onclick=async()=>{await updateDoc(doc(db,"jobs",id),{featured:!j.featured});toast("تم");closeModal();loadJobs()};
+    const fts=$("#ftStars",sh); if(fts) fts.onclick=()=>featureWithStars(id);
+        const ft=$("#ft",sh); if(ft) ft.onclick=async()=>{await updateDoc(doc(db,"jobs",id),{featured:!j.featured});toast("تم");closeModal();loadJobs()};
     const dl=$("#dl",sh); if(dl) dl.onclick=async()=>{ if(!await askConfirm("حذف الإعلان","هل أنت متأكد من حذف الإعلان نهائياً؟","نعم، حذف")) return;
       try{await removeJob(id);toast("تم الحذف");closeModal();loadJobs();}catch(x){toast(fireErr(x))}};
   });
@@ -2553,7 +2740,8 @@ service cloud.firestore {
       // المالك يعدّل إعلانه (بدون تغيير uid أو التمييز)، والجميع يزيد العدّاد فقط
       allow update: if (signedIn() && resource.data.uid == request.auth.uid
                         && request.resource.data.uid == resource.data.uid
-                        && request.resource.data.featured == resource.data.featured)
+                        && request.resource.data.featured == resource.data.featured
+                        && request.resource.data.get('featuredUntil', null) == resource.data.get('featuredUntil', null)
                     || isAdmin()
                     || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views','favCount']);
       allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
