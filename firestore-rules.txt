@@ -99,8 +99,8 @@ service cloud.firestore {
     }
 
     match /accounts/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow list: if isAdmin();
+      allow read: if isAdmin();
+      allow get: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid;
       allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
       match /logins/{lid} {
@@ -111,8 +111,8 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow list: if isAdmin();
+      allow read: if isAdmin();
+      allow get: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
         && (!('fcmTokens' in request.resource.data) || (request.resource.data.fcmTokens is list && request.resource.data.fcmTokens.size() <= 10));
       allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
@@ -121,8 +121,8 @@ service cloud.firestore {
     // ===== النجوم: الرصيد وإيقاف الإعلانات (adFreeUntil داخل المحفظة) يُعدَّلان
     // من Worker فقط (حساب خدمة يتجاوز القواعد) — العميل لا يكتب أبداً =====
     match /wallets/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow list: if isAdmin();
+      allow read: if isAdmin();
+      allow get: if signedIn() && request.auth.uid == uid;
       allow create, update, delete: if false;
     }
     match /starLedger/{id} {
