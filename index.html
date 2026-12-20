@@ -382,7 +382,9 @@ footer .rights{margin-top:3px;font-size:10px;font-weight:700;color:#e5383b}
 .chat-form textarea{flex:1;min-height:44px;max-height:120px;height:44px;resize:none;padding:10px 14px;border-radius:22px}
 .chat-form .btn{border-radius:22px;height:44px;padding:0 18px}
 .chat-row{display:flex;gap:10px;align-items:center}
-.unread{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--danger);margin-top:6px}
+.unread{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--danger);margin-inline-start:7px;vertical-align:middle}
+.unread-n{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;margin-inline-start:5px;vertical-align:middle}
+nav.bottom i.ic .nbadge{opacity:1;z-index:3;background:var(--danger);color:#fff}
 nav.bottom button{position:relative}
 .nbadge{position:absolute;top:0;left:calc(50% + 4px);background:var(--danger);color:#fff;border-radius:999px;min-width:18px;height:18px;
   font-size:11px;font-style:normal;font-weight:700;display:grid;place-items:center;padding:0 5px}
@@ -2581,14 +2583,23 @@ function postForm(job){
 /* ============== Chat (دردشة داخل التطبيق) ============== */
 /* chats/{jobId_userUid}  +  chats/{id}/messages/{msg}
    الرسائل لا تُعدَّل ولا تُحذف، وتستطيع الإدارة قراءتها للمراجعة */
-function tms(t){ return t&&t.toMillis?t.toMillis():(t||0); }
+function tms(t){ if(!t) return 0; if(typeof t==="number") return t;
+  if(typeof t.toMillis==="function") return t.toMillis();
+  if(typeof t.__ts==="number") return t.__ts;
+  const sec=t.seconds??t._seconds; if(typeof sec==="number") return sec*1000+Math.floor((t.nanoseconds??t._nanoseconds??0)/1e6);
+  const d=Date.parse(t); return isNaN(d)?0:d; }
 const chatId=(jobId,uid)=>`${jobId}_${uid}`;
 const myName=()=>S.user.displayName||S.user.email.split("@")[0];
-const isUnread=c=>!!c.lastSender&&c.lastSender!==S.user.uid&&tms(c.lastAt)>tms(c.reads&&c.reads[S.user.uid]);
+const unreadCount=c=>{ if(!S.user) return 0;
+  const n=Number(c.unread&&c.unread[S.user.uid]);
+  if(Number.isFinite(n)&&n>0) return n;
+  /* محادثات قديمة قبل عدّاد unread: مقارنة وقت آخر رسالة بوقت القراءة */
+  return (!!c.lastSender&&c.lastSender!==S.user.uid&&tms(c.lastAt)>tms(c.reads&&c.reads[S.user.uid]))?1:0; };
+const isUnread=c=>unreadCount(c)>0;
 let _unsubChats=null;
 function updBadge(){
   const b=$("#nb"); if(!b) return;
-  const n=S.user?S.chats.filter(isUnread).length:0;
+  const n=S.user?S.chats.reduce((a,c)=>a+unreadCount(c),0):0;
   b.textContent=n>9?"9+":String(n); b.classList.toggle("hidden",!n);
 }
 function stopChats(){ if(_unsubChats){ _unsubChats.forEach(f=>f()); _unsubChats=null; } S.chats=[]; updBadge(); }
@@ -2597,7 +2608,8 @@ function startChats(){
   const uid=S.user.uid, cc=cacheGet("chats_"+uid);
   if(cc){ S.chats=cc; updBadge(); if(S.tab==="chats") renderChats(); }
   const parts=[[],[],[]];
-  const merge=()=>{ const m=new Map(); parts.flat().forEach(c=>m.set(c.id,c));
+  const merge=()=>{ const m=new Map(); parts.flat().forEach(c=>{ const o=m.get(c.id);
+      if(!o||tms(c.lastAt)>tms(o.lastAt)||(tms(c.lastAt)===tms(o.lastAt)&&unreadCount(c)>=unreadCount(o))) m.set(c.id,c); });
     S.chats=[...m.values()].sort((a,b)=>tms(b.lastAt)-tms(a.lastAt));
     cacheSet("chats_"+uid,S.chats); updBadge(); if(S.tab==="chats") renderChats(); };
   _unsubChats=[["participants","array-contains"],["ownerUid","=="],["userUid","=="]].map(([f,op],i)=>
@@ -2617,10 +2629,10 @@ function renderChats(){
   if(!S.user){ view.innerHTML=gate("سجّل الدخول لعرض رسائلك"); return bindGate(); }
   const items=S.chats.filter(c=>c.lastSender);
   view.innerHTML=`<h2 style="margin:6px 2px 12px">💬 الرسائل</h2><div class="list">${items.length?items.map(c=>{
-    const other=S.user.uid===c.ownerUid?c.userName:c.ownerName, un=isUnread(c);
+    const other=S.user.uid===c.ownerUid?c.userName:c.ownerName, uc=unreadCount(c), un=uc>0;
     return `<div class="card" data-chat="${esc(c.id)}"><div class="chat-row">
       <div class="avatar" style="width:44px;height:44px;font-size:18px;flex:none">${avInner(chatThumb(c),other)}</div>
-      <div style="flex:1;min-width:0"><b>${esc(other)}</b>
+      <div style="flex:1;min-width:0"><b>${esc(other)}</b>${un?`<span class="unread" title="رسائل غير مقروءة"></span><span class="unread-n">${uc>9?"9+":uc}</span>`:""}
         <div class="hint" style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.jobTitle)}</div>
         <div style="${un?"font-weight:700":"color:var(--muted)"};font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.lastSender===S.user.uid?"أنت: ":""}${esc(c.lastMessage)}</div></div>
       <div style="text-align:end;flex:none"><div class="hint" style="margin:0">${ago(c.lastAt)}</div>${un?`<span class="unread"></span>`:""}</div>
@@ -2640,7 +2652,7 @@ async function ensureChat(j){
     jobId:j.id, jobTitle:String(j.title||"").slice(0,90), ownerUid:j.uid,
     ownerName:String(j.ownerName||j.fullName||j.company||"صاحب الإعلان").slice(0,60),
     userUid:S.user.uid, userName:myName().slice(0,60), userThumb:S.thumb||"", ownerThumb:String(j.ownerThumb||""),
-    lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, participants:[j.uid,S.user.uid], createdAt:serverTimestamp()});
+    lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, unread:{}, participants:[j.uid,S.user.uid], createdAt:serverTimestamp()});
   else if(!(s.data().participants||[]).length) await updateDoc(ref,{participants:[s.data().ownerUid||j.uid,s.data().userUid||S.user.uid]}).catch(()=>{});
   return id;
 }
@@ -2666,7 +2678,7 @@ async function requestCv(j,canManage){
     const text=`📄 ${myName()} يطلب الاطلاع على سيرتك الذاتية (PDF) في إعلان «${String(j.title||"").slice(0,50)}». هل توافق؟`;
     const b=writeBatch(db);
     b.set(doc(collection(db,"chats",id,"messages")),{uid,text,type:"cvreq",createdAt:serverTimestamp()});
-    b.update(doc(db,"chats",id),{lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:uid,["reads."+uid]:serverTimestamp()});
+    b.update(doc(db,"chats",id),{lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:uid,["reads."+uid]:serverTimestamp(),["unread."+uid]:0,["unread."+j.uid]:increment(1)});
     await b.commit();notifyPush("/notify-message",{chatId:id});
     toast("تم إرسال طلب الموافقة لصاحب الإعلان ✅");
   }catch(x){ toast(fireErr(x)); }
@@ -2682,7 +2694,7 @@ async function startChat(j){
       jobId:j.id, jobTitle:String(j.title||"").slice(0,90), ownerUid:j.uid,
       ownerName:String(j.ownerName||j.fullName||j.company||"صاحب الإعلان").slice(0,60),
       userUid:S.user.uid, userName:myName().slice(0,60), participants:[j.uid,S.user.uid],
-      lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, participants:[j.uid,S.user.uid], createdAt:serverTimestamp()});
+      lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, unread:{}, participants:[j.uid,S.user.uid], createdAt:serverTimestamp()});
     closeModal(); openChat(id);
   }catch(x){ toast(fireErr(x)); }
 }
@@ -2705,7 +2717,12 @@ async function openChat(id,admin=false){
   if(!admin&&me!==chat.ownerUid) chatClosed(chat.jobId).then(off=>{ const f=$("#cF",ov); if(!off||!f) return;
     f.innerHTML=`<button type="button" class="btn danger full">🚫 أوقف المعلن المراسلة</button>`; f.onsubmit=e=>e.preventDefault(); });
   body.innerHTML=`<div class="empty" style="margin:auto">⏳</div>`;
-  const markRead=()=>{ if(!admin&&navigator.onLine) updateDoc(doc(db,"chats",id),{["reads."+me]:serverTimestamp()}).catch(()=>{}); };
+  const markRead=()=>{ if(admin||document.visibilityState!=="visible") return;
+    const lc=S.chats.find(c=>c.id===id);
+    if(lc){ lc.unread={...(lc.unread||{}),[me]:0}; lc.reads={...(lc.reads||{}),[me]:Date.now()}; updBadge(); }
+    if(navigator.onLine) updateDoc(doc(db,"chats",id),{["reads."+me]:serverTimestamp(),["unread."+me]:0}).catch(()=>{}); };
+  const onVis=()=>{ if(document.visibilityState==="visible") markRead(); };
+  document.addEventListener("visibilitychange",onVis);
   const mkey="msgs_"+id;
   let cvSt="", lastList=null;
   const cvBox=()=>{
@@ -2750,12 +2767,12 @@ async function openChat(id,admin=false){
       const bt=writeBatch(db);
       bt.update(doc(db,"cvRequests",id),{status:st,updatedAt:serverTimestamp()});
       bt.set(doc(collection(db,"chats",id,"messages")),{uid:me,text:txt,createdAt:serverTimestamp()});
-      bt.update(doc(db,"chats",id),{lastMessage:txt.slice(0,80),lastAt:serverTimestamp(),lastSender:me,["reads."+me]:serverTimestamp()});
+      bt.update(doc(db,"chats",id),{lastMessage:txt.slice(0,80),lastAt:serverTimestamp(),lastSender:me,["reads."+me]:serverTimestamp(),["unread."+me]:0,["unread."+chat.userUid]:increment(1)});
       await bt.commit();notifyPush("/notify-message",{chatId:id});
     }catch(x){ b.disabled=false; toast(fireErr(x)); }
   });
   if(!admin) _openChatId=id;
-  const cleanup=()=>{ _openChatId=""; unsub(); if(unsubC) unsubC(); ov.remove(); document.body.style.overflow=(modalRoot.innerHTML||LAYERS.length)?"hidden":""; if(S.tab==="chats") renderChats(); };
+  const cleanup=()=>{ _openChatId=""; document.removeEventListener("visibilitychange",onVis); unsub(); if(unsubC) unsubC(); ov.remove(); document.body.style.overflow=(modalRoot.innerHTML||LAYERS.length)?"hidden":""; if(S.tab==="chats") renderChats(); };
   const CL=pushLayer(cleanup);
   $("#cX",ov).onclick=()=>CL.close();
   const form=$("#cF",ov);
@@ -2768,7 +2785,8 @@ async function openChat(id,admin=false){
       try{
         const b=writeBatch(db);
         b.set(doc(collection(db,"chats",id,"messages")),{uid:me,text:text.slice(0,1000),createdAt:serverTimestamp()});
-        b.update(doc(db,"chats",id),{lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:me,["reads."+me]:serverTimestamp()});
+        const otherUid=me===chat.ownerUid?chat.userUid:chat.ownerUid;
+        b.update(doc(db,"chats",id),{lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:me,["reads."+me]:serverTimestamp(),["unread."+me]:0,...(otherUid?{["unread."+otherUid]:increment(1)}:{})});
         await b.commit();notifyPush("/notify-message",{chatId:id});
       }catch(x){ ta.value=text; toast(fireErr(x)); }
     };
@@ -2909,7 +2927,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.uid == request.resource.data.ownerUid
         && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.get('chatOn', true) == true;
       allow update: if signedIn() && request.auth.uid in resource.data.participants
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastAt','lastSender','reads'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastAt','lastSender','reads','unread','participants'])
         && (!('lastSender' in request.resource.data.diff(resource.data).affectedKeys())
             || request.resource.data.lastSender == request.auth.uid);
       allow delete: if false;        // لا حذف: تبقى المحادثة للمراجعة
