@@ -2632,10 +2632,10 @@ function renderChats(){
     const other=S.user.uid===c.ownerUid?c.userName:c.ownerName, uc=unreadCount(c), un=uc>0;
     return `<div class="card" data-chat="${esc(c.id)}"><div class="chat-row">
       <div class="avatar" style="width:44px;height:44px;font-size:18px;flex:none">${avInner(chatThumb(c),other)}</div>
-      <div style="flex:1;min-width:0"><b>${esc(other)}</b>${un?`<span class="unread" title="رسائل غير مقروءة"></span><span class="unread-n">${uc>9?"9+":uc}</span>`:""}
+      <div style="flex:1;min-width:0"><b>${esc(other)}</b>
         <div class="hint" style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.jobTitle)}</div>
         <div style="${un?"font-weight:700":"color:var(--muted)"};font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.lastSender===S.user.uid?"أنت: ":""}${esc(c.lastMessage)}</div></div>
-      <div style="text-align:end;flex:none"><div class="hint" style="margin:0">${ago(c.lastAt)}</div>${un?`<span class="unread"></span>`:""}</div>
+      <div style="text-align:end;flex:none"><div class="hint" style="margin:0">${ago(c.lastAt)}</div>${un?`<div style="margin-top:6px"><span class="unread-n" title="رسائل غير مقروءة" style="margin:0">${uc>9?"9+":uc}</span></div>`:""}</div>
     </div></div>`}).join(""):`<div class="empty"><b>💬</b>لا توجد محادثات بعد<br>افتح أي إعلان واضغط «مراسلة»</div>`}</div>`;
   view.querySelectorAll("[data-chat]").forEach(el=>el.onclick=()=>openChat(el.dataset.chat));
 }
