@@ -87,7 +87,7 @@ a{color:inherit;text-decoration:none}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
 .logo i{width:38px;height:38px;border-radius:12px;background:#fff;color:var(--brand);
   display:grid;place-items:center;font-style:normal;font-size:20px}
-.icon-btn{background:rgba(255,255,255,.18);border:0;color:#fff;width:42px;height:42px;display:grid;place-items:center;
+.icon-btn{position:relative;background:rgba(255,255,255,.18);border:0;color:#fff;width:42px;height:42px;display:grid;place-items:center;
   border-radius:13px;cursor:pointer;transition:background .15s,transform .15s;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .icon-btn:active{transform:scale(.9);background:rgba(255,255,255,.3)}
 .hero h1{max-width:900px;margin:18px auto 0;font-size:clamp(13px,4.7vw,22px);line-height:1.6;white-space:nowrap}
@@ -664,6 +664,7 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 .overlay{animation:fade .22s ease}
 input,select,textarea{transition:border-color .2s ease,box-shadow .2s ease}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(var(--brand-rgb),.18)}
+.bell-badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#e02424;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}.bell-badge.hidden{display:none}.notif-item{padding:12px;border:1px solid var(--line,#e5e7eb);border-radius:14px;margin:10px 0}.notif-item.unread{background:rgba(245,165,36,.12)}
 </style>
 </head>
 <body>
@@ -674,6 +675,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
   <div class="topbar">
     <div class="logo" id="logo"><i><svg viewBox="0 0 32 32" aria-hidden="true" style="overflow:visible"><defs><linearGradient id="lgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--brand-2)"></stop><stop offset="1" style="stop-color:var(--brand)"></stop></linearGradient></defs><path d="M11.5 10V8.4A2.9 2.9 0 0 1 14.4 5.5h3.2a2.9 2.9 0 0 1 2.9 2.9V10" fill="none" stroke="url(#lgG)" stroke-width="2.3" stroke-linecap="round"></path><rect x="4" y="9.6" width="24" height="16.4" rx="4.2" fill="url(#lgG)"></rect><path d="M4.6 16.6c4.6 2.2 8.6 3 11.4 3s6.8-.8 11.4-3" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1.5" stroke-linecap="round"></path><rect x="13.4" y="14.6" width="5.2" height="5" rx="1.5" fill="#fff"></rect><path class="spk" d="M26.5 2.2l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill="#f5a524"></path></svg></i> <span id="appNm">وظائف السودان</span></div>
     <div style="display:flex;gap:8px">
+      <button class="icon-btn" id="bellBtn" title="الإشعارات" aria-label="الإشعارات"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="bell-badge hidden" id="bellBadge">0</span></button>
       <button class="icon-btn" id="themeBtn" title="الوضع الليلي" aria-label="تبديل الوضع الليلي"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg></button>
       <button class="icon-btn" id="shareApp" title="مشاركة" aria-label="مشاركة التطبيق"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg></button>
     </div>
@@ -776,7 +778,7 @@ const EXP = ["بدون خبرة","أقل من سنة","1 - 2 سنة","3 - 5 سن
 const CFG = { appName:"وظائف السودان", heroTitle:"ابحث عن وظيفتك أو اعثر على الموظف المناسب", heroSub:"إعلانات مجانية في جميع ولايات السودان",
   searchPh:"ابحث: محاسب، سائق، مهندس...", footNote:"منصة مجانية لربط أصحاب العمل بالباحثين عن عمل",
   creditText:"تم تصميم التطبيق من قبل مؤسسة المثنى للإبداع الرقمي", rightsText:"جميع الحقوق محفوظة لسنة 2026™",
-  warnText:"⚠️ لا تدفع أي مبالغ مقابل الحصول على وظيفة. أبلغ عن أي إعلان مشبوه.", maxAds:10, postingOn:true, uiTexts:[], appCtl:{}, adminPerms:{},
+  warnText:"⚠️ لا تدفع أي مبالغ مقابل الحصول على وظيفة. أبلغ عن أي إعلان مشبوه.", maxAds:10, postingOn:true, reviewOn:true, uiTexts:[], appCtl:{}, adminPerms:{},
   announceOn:false, announceText:"", announceType:"info", fx:{on:false}, ffx:{on:false},
   reasons:["احتيال / طلب مبالغ مالية","إعلان مكرر","معلومات غير صحيحة","محتوى غير لائق","أخرى"] };
 const LIST_MAP = { states:STATES, cats:CATS, types:TYPES, edu:EDU, exp:EXP };
@@ -942,6 +944,7 @@ async function loadAdsCtl(){
   const l=$("#adsLaunches"); if(l) l.value=_ads.interstitialEveryLaunches||2;
 }
 function bindAdsCtl(){
+  const rv=$("#reviewOn"); if(rv) rv.onchange=async()=>{try{await setDoc(doc(db,"settings","config"),{reviewOn:rv.checked,updatedAt:serverTimestamp()},{merge:true});CFG.reviewOn=rv.checked;toast(rv.checked?"مراجعة الإعلانات مفعّلة ✅":"أُوقفت المراجعة — النشر مباشر")}catch(e){rv.checked=!rv.checked;toast(fireErr(e))}};
   const b=$("#adsSave"); if(!b) return;
   if(!_adsLoaded) loadAdsCtl();
   b.onclick=async()=>{ b.disabled=true;
@@ -1139,6 +1142,7 @@ const adminBox=()=>{ if(!S.isAdmin||!can("panel")) return "";
   <p>${tools?`صلاحياتك على الإعلانات: ${tools} — من داخل تفاصيل أي إعلان.`:"لا تملك صلاحيات على الإعلانات حالياً. تُحدَّد صلاحياتك من الإدارة."}</p>
   ${rows.join("")}
   <label class="swrow" style="margin-top:12px"><span><b>أدوات الإدارة داخل الإعلان</b><div class="hint" style="margin:0">إظهار أزرار التعديل والتمييز والحذف في تفاصيل إعلانات الآخرين.</div></span><input type="checkbox" id="admTl" ${_adt?"checked":""}><span class="sl"></span></label>
+  <h4 style="margin:16px 0 8px">🛡 مراجعة الإعلانات الجديدة</h4><label class="swrow"><span><b>إرسال الإعلانات الجديدة للإدارة للمراجعة</b><div class="hint" style="margin:0">عند التفعيل لا يظهر الإعلان حتى توافق الإدارة. أوقفه للنشر المباشر.</div></span><input type="checkbox" id="reviewOn" ${CFG.reviewOn!==false?"checked":""}><span class="sl"></span></label>
   <h4 style="margin:16px 0 8px">📢 التحكم في إعلانات التطبيق</h4>
   <label class="swrow"><span><b>البانر أسفل الشاشة</b></span><input type="checkbox" id="adsBanner" ${_ads.bannerEnabled?"checked":""}><span class="sl"></span></label>
   <label class="swrow"><span><b>الإعلان البيني</b></span><input type="checkbox" id="adsInter" ${_ads.interstitialEnabled?"checked":""}><span class="sl"></span></label>
@@ -1299,6 +1303,7 @@ function applyCfg(c){
   if(c.adminPerms&&typeof c.adminPerms==="object") CFG.adminPerms=c.adminPerms;
   applyCtlDefaults();
   if(typeof c.postingOn==="boolean") CFG.postingOn=c.postingOn;
+  if(typeof c.reviewOn==="boolean") CFG.reviewOn=c.reviewOn;
   if(typeof c.announceOn==="boolean") CFG.announceOn=c.announceOn;
   if(Number(c.maxAds)>0) CFG.maxAds=Number(c.maxAds);
   const set=(id,t)=>{const el=document.getElementById(id); if(el&&t) el.textContent=t};
@@ -1369,8 +1374,32 @@ let markResume=()=>{};
 const RESUME=(()=>{ const t=+LSget("wz_resume")||0; LSset("wz_resume","0"); return !!t&&Date.now()-t<15*60000; })();
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) LSset("wz_resume","0"); });
 let _resumed=false, _chatBack=false;
+
+/* ===== جرس الإشعارات: رسائل الإدارة للكل + قرارات المراجعة + تنبيهات المراجعة للمشرفين ===== */
+let _notifs=[],_unsubNotifs=[];
+function updBell(){const b=$("#bellBadge");if(!b)return;const n=S.user?_notifs.filter(x=>!(x.readBy||[]).includes(S.user.uid)).length:0;b.textContent=n>9?"9+":String(n);b.classList.toggle("hidden",!n)}
+function stopNotifs(){_unsubNotifs.forEach(f=>{try{f()}catch{}});_unsubNotifs=[];_notifs=[];updBell()}
+function startNotifs(){
+  stopNotifs(); if(!S.user) return;
+  const parts=new Map();
+  const merge=()=>{const m=new Map();parts.forEach(a=>a.forEach(x=>m.set(x.id,x)));_notifs=[...m.values()].sort((a,b)=>tms(b.createdAt)-tms(a.createdAt)).slice(0,60);updBell()};
+  const watch=(key,q)=>_unsubNotifs.push(onSnapshot(q,s=>{parts.set(key,s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}))).merge()},e=>console.warn("notifs",e)));
+  watch("all",query(collection(db,"notifications"),where("audience","==","all"),limit(40)));
+  watch("me",query(collection(db,"notifications"),where("recipientUid","==",S.user.uid),limit(40)));
+  if(S.isAdmin) watch("admins",query(collection(db,"notifications"),where("audience","==","admins"),limit(40)));
+}
+async function openNotifs(){
+  if(!requireAuth())return;
+  const unread=_notifs.filter(x=>!(x.readBy||[]).includes(S.user.uid));
+  openModal(`<div class="sheet-head"><h2>🔔 الإشعارات</h2><button class="x" onclick="closeModal()">✕</button></div>
+    ${_notifs.length?_notifs.map(x=>`<div class="notif-item ${unread.includes(x)?"unread":""}"><b>${esc(x.title||"إشعار")}</b><div style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(x.body||"")}</div><small>${esc(ago(x.createdAt))}</small></div>`).join(""):`<div class="empty"><b>🔔</b>لا توجد إشعارات بعد</div>`}`);
+  for(const x of unread){try{await updateDoc(doc(db,"notifications",x.id),{readBy:arrayUnion(S.user.uid)});x.readBy=[...(x.readBy||[]),S.user.uid]}catch(e){console.warn(e)}}
+  updBell();
+}
+$("#bellBtn").onclick=openNotifs;
+
 onAuthStateChanged(auth, async u=>{
-  stopChats(); S.user=u; S.isAdmin=false; S.perms={}; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):""; S.photo=u?(cacheGet("photo_"+u.uid)||""):""; S.thumb=u?(cacheGet("thumb_"+u.uid)||""):"";
+  stopChats(); stopNotifs(); S.user=u; S.isAdmin=false; S.perms={}; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):""; S.photo=u?(cacheGet("photo_"+u.uid)||""):""; S.thumb=u?(cacheGet("thumb_"+u.uid)||""):"";
   if(u) getDoc(doc(db,"accounts",u.uid)).then(d=>{ const p=d.exists()&&d.data().phone; if(typeof p==="string"){ S.phone=p; cacheSet("phone_"+u.uid,p); } }).catch(()=>{});
   if(u){ trackUser(u); registerFcmToken(); _stars.loaded=false; loadStars(); } else { _stars.balance=null; _stars.adFreeUntil=""; pushAdFreeToAndroid(); }
   if(u){ getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org);
@@ -1378,10 +1407,10 @@ onAuthStateChanged(auth, async u=>{
     if(S.org) setDoc(doc(db,"accounts",u.uid),{org:S.org},{merge:true}).catch(()=>{}); } }).catch(()=>{}); }
   if(u){
     S.favs=new Set(cacheGet("favs_"+u.uid)||[]); S.isAdmin=!!cacheGet("adm_"+u.uid); S.perms=cacheGet("admp_"+u.uid)||{};   // يظهر فوراً حتى بدون إنترنت
-    startChats(); render();
+    startChats(); startNotifs(); render();
     if(UI&&UI.chat&&!_chatBack){ _chatBack=true; setTimeout(()=>openChat(UI.chat),400); }
     if(RESUME&&!_resumed&&cacheGet("draft")){ _resumed=true; setTimeout(()=>go("post",true),0); }   // رجوع تلقائي لنموذج الإعلان بعد إعادة تشغيل الصفحة أثناء اختيار ملف
-    try{ const ad=await withTimeout(getDoc(doc(db,"admins",u.uid)),6000); S.isAdmin=ad.exists(); S.perms=(S.isAdmin&&ad.data().perms)||{}; cacheSet("adm_"+u.uid,S.isAdmin); cacheSet("admp_"+u.uid,S.perms); }catch{}
+    try{ const ad=await withTimeout(getDoc(doc(db,"admins",u.uid)),6000); S.isAdmin=ad.exists(); S.perms=(S.isAdmin&&ad.data().perms)||{}; cacheSet("adm_"+u.uid,S.isAdmin); cacheSet("admp_"+u.uid,S.perms); startNotifs(); }catch{}
     try{ const q=await withTimeout(getDocs(query(collection(db,"favorites"),where("uid","==",u.uid))),6000);
       if(!q.metadata.fromCache||q.size){ S.favs=new Set(q.docs.map(d=>d.data().jobId)); cacheSet("favs_"+u.uid,[...S.favs]); } }catch{}
   }
@@ -1744,10 +1773,10 @@ async function renderMine(){
         <div class="card" style="cursor:default">
           <h3 style="padding:0">${esc(j.title)}</h3>
           <div class="row"><span>📍 ${esc(j.state)}</span><span>🕒 ${ago(j.createdAt)}</span><span>👁 <b class="vw" data-views="${j.id}">${j.views||0}</b></span>
-            <span>${j.status==="active"?"🟢 منشور":"🔴 مغلق"}</span></div>
+            <span>${j.status==="active"?"🟢 منشور":j.status==="pending_review"?"⏳ بانتظار مراجعة الإدارة":j.status==="rejected"?"⛔ مرفوض من الإدارة":"🔴 مغلق"}</span>${j.status==="rejected"&&j.reviewNote?`<div class="hint">سبب الرفض: ${esc(j.reviewNote)}</div>`:""}</div>
           <div class="actions" style="grid-template-columns:repeat(3,1fr)">
             <button class="btn alt" data-edit="${j.id}">تعديل</button>
-            <button class="btn ghost" data-toggle="${j.id}" data-st="${j.status}">${j.status==="active"?"إغلاق":"إعادة نشر"}</button>
+            <button class="btn ghost" data-toggle="${j.id}" data-st="${j.status}">${j.status==="active"?"إغلاق":j.status==="pending_review"?"قيد المراجعة":j.status==="rejected"?"إعادة إرسال للمراجعة":"إعادة نشر"}</button>
             <button class="btn danger" data-del="${j.id}">حذف</button>
             <button class="btn gold" data-feature="${j.id}" data-st="${j.status}" style="grid-column:1/-1">⭐ ${isFeat(j)?"إعلان مميز — تمديد / تغيير الباقة":"اجعله إعلان مميز"}</button>
           </div></div>`).join(""):`<div class="empty"><b>📭</b>لم تنشر أي إعلان بعد<br><br><button class="btn" id="goPost">أنشئ إعلانك الأول</button></div>`}</div>`;
@@ -1759,8 +1788,11 @@ async function renderMine(){
       if(_stars.cfg.enabled===false||_stars.cfg.featureEnabled===false) return toast("تمييز الإعلانات بالنجوم متوقف حالياً من الإدارة");
       featureWithStars(b.dataset.feature);});
     view.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=async()=>{
-      try{await updateDoc(doc(db,"jobs",b.dataset.toggle),{status:b.dataset.st==="active"?"closed":"active"});
-        toast("تم التحديث"); loadJobs(); renderMine();}catch(x){toast(fireErr(x))}});
+      try{const jj=mine.find(x=>x.id===b.dataset.toggle);if(b.dataset.st==="pending_review")return toast("إعلانك بانتظار مراجعة الإدارة ⏳");
+        const ns=b.dataset.st==="active"?"closed":(CFG.reviewOn!==false&&!jj.approvedAt)?"pending_review":"active";
+        await updateDoc(doc(db,"jobs",b.dataset.toggle),{status:ns});
+        if(ns==="pending_review"){await addDoc(collection(db,"notifications"),{audience:"admins",recipientUid:"",senderUid:S.user.uid,type:"job_review",jobId:jj.id,title:"إعلان بانتظار المراجعة",body:jj.title||"",readBy:[],createdAt:serverTimestamp()}).catch(()=>{});notifyPush("/notify-review",{jobId:jj.id});toast("أُرسل للإدارة للمراجعة ⏳")}else toast("تم التحديث");
+        loadJobs(); renderMine();}catch(x){toast(fireErr(x))}});
     view.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
       if(!await askConfirm("حذف الإعلان","هل أنت متأكد من حذف الإعلان نهائياً؟","نعم، حذف")) return;
       try{await removeJob(b.dataset.del);toast("تم الحذف");loadJobs();renderMine();}catch(x){toast(fireErr(x))}});
@@ -2454,9 +2486,12 @@ function postForm(job){
              lat:d.lat!==""&&d.lat!=null&&isFinite(Number(d.lat))?Number(d.lat):null,lng:d.lng!==""&&d.lng!=null&&isFinite(Number(d.lng))?Number(d.lng):null,
              mapUrl:/^https?:\/\//i.test((d.mapUrl||"").trim())?d.mapUrl.trim():""};
         if(e){ await updateDoc(doc(db,"jobs",job.id),data); delImgs(removedIds); toast("تم حفظ التعديلات ✅"); closeModal(); }
-        else{ await addDoc(collection(db,"jobs"),{...data,uid:S.user.uid,ownerName:S.user.displayName||"",ownerOrg:seek?"":orgOf(),ownerThumb:S.thumb||"",status:"active",featured:false,views:0,createdAt:serverTimestamp()}).then(_jr=>notifyPush("/notify-job",{jobId:_jr.id}));
+        else{ const review=CFG.reviewOn!==false&&!S.isAdmin;
+          const _jr=await addDoc(collection(db,"jobs"),{...data,uid:S.user.uid,ownerName:S.user.displayName||"",ownerOrg:seek?"":orgOf(),ownerThumb:S.thumb||"",status:review?"pending_review":"active",featured:false,views:0,createdAt:serverTimestamp()});
+          if(review){ await addDoc(collection(db,"notifications"),{audience:"admins",recipientUid:"",senderUid:S.user.uid,type:"job_review",jobId:_jr.id,title:"إعلان جديد بانتظار المراجعة",body:data.title||"",readBy:[],createdAt:serverTimestamp()}).catch(()=>{}); notifyPush("/notify-review",{jobId:_jr.id}); }
+          else notifyPush("/notify-job",{jobId:_jr.id});
           try{localStorage.removeItem("wz_draft"); localStorage.setItem("wz_resume","0")}catch{}
-          toast("تم نشر إعلانك 🎉"); go("mine",true,true); }
+          toast(review?"أُرسل إعلانك للإدارة للمراجعة ⏳ سيظهر بعد الموافقة":"تم نشر إعلانك 🎉"); go("mine",true,true); }
         loadJobs();
       }catch(x){ perr.textContent=fireErr(x); btn.disabled=false; btn.textContent=e?"حفظ التعديلات":"نشر الإعلان مجاناً"; }
     };
