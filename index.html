@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 2026-12-21 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 2026-12-21 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -760,7 +760,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, getDocs, getDoc, doc, setDoc, updateDoc, deleteDoc,
-  query, where, orderBy, limit, serverTimestamp, increment, onSnapshot, writeBatch, arrayUnion
+  query, where, orderBy, limit, serverTimestamp, increment, onSnapshot, writeBatch, arrayUnion, enableNetwork
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ============== Firebase ============== */
@@ -805,7 +805,7 @@ const cvPub=j=>j.cvPublic===true;   // السيرة موجودة ومفعّلة
 
 /* ============== State ============== */
 const S = {
-  user:null, isAdmin:false, tab:"home", jobs:[], loaded:false, favs:new Set(), chats:[],
+  user:null, isAdmin:false, tab:"home", jobs:[], mine:[], mineLoaded:false, name:"", loaded:false, favs:new Set(), chats:[],
   filters:{q:"",state:_ds,cat:"",type:"",kind:(()=>{try{return localStorage.getItem("defKind")||""}catch{return ""}})()}, shown:PAGE
 };
 const $ = (s,r=document)=>r.querySelector(s);
@@ -874,9 +874,10 @@ window.addEventListener("popstate",e=>{
     toast("اضغط مرة أخرى للخروج من التطبيق");
   }
 });
-let MODAL_L=null, _openJobId="", _openChatId="";
-function _modalClean(){ modalRoot.innerHTML=""; document.body.style.overflow=""; MODAL_L=null; _openJobId=""; }
+let MODAL_L=null, _openJobId="", _openChatId="", _modalLiveUnsub=null, _jobsBroken=false, _chatsBroken=false, _featureJobId="";
+function _modalClean(){ stopModalLive(); modalRoot.innerHTML=""; document.body.style.overflow=""; MODAL_L=null; _openJobId=""; }
 function openModal(html, onMount){
+  stopModalLive();
   modalRoot.innerHTML=`<div class="overlay"><div class="sheet">${html}</div></div>`;
   const ov=$(".overlay",modalRoot);
   ov.addEventListener("click",e=>{ if(e.target===ov) closeModal(); });
@@ -957,14 +958,24 @@ function confirmLogout(){
 }
 
 /* ===== التحكم في الإعلانات من لوحة المشرف (settings/ads) ===== */
-let _ads={bannerEnabled:true,interstitialEnabled:true,interstitialEveryPages:4,interstitialEveryLaunches:2},_adsLoaded=false;
-async function loadAdsCtl(){
-  try{ const d=await getDoc(doc(db,"settings","ads")); if(d.exists()) _ads={..._ads,...d.data()}; }catch(e){ console.warn("ads ctl",e); }
+let _ads={bannerEnabled:true,interstitialEnabled:true,interstitialEveryPages:4,interstitialEveryLaunches:2},_adsLoaded=false,_adsLive=false;
+function applyAdsCtl(data){
+  if(data&&typeof data==="object") _ads={..._ads,...data};
   _adsLoaded=true;
-  const set=(id,v)=>{const el=$(id); if(el) el.checked=!!v;};
+  const set=(id,v)=>{const el=$(id); if(el&&document.activeElement!==el) el.checked=!!v;};
   set("#adsBanner",_ads.bannerEnabled); set("#adsInter",_ads.interstitialEnabled);
-  const p=$("#adsPages"); if(p) p.value=_ads.interstitialEveryPages||4;
-  const l=$("#adsLaunches"); if(l) l.value=_ads.interstitialEveryLaunches||2;
+  const p=$("#adsPages"); if(p&&document.activeElement!==p) p.value=_ads.interstitialEveryPages||4;
+  const l=$("#adsLaunches"); if(l&&document.activeElement!==l) l.value=_ads.interstitialEveryLaunches||2;
+  try{ window.SudanJobsAndroid&&SudanJobsAndroid.refreshAdsSettings&&SudanJobsAndroid.refreshAdsSettings(); }catch{}
+}
+function watchAdsCtl(){
+  if(_adsLive) return; _adsLive=true;
+  try{ onSnapshot(doc(db,"settings","ads"),d=>applyAdsCtl(d.exists()?d.data():null),
+    e=>{ _adsLive=false; console.warn("ads live",e); }); }catch(e){ _adsLive=false; }
+}
+async function loadAdsCtl(){
+  watchAdsCtl();
+  try{ const d=await getDoc(doc(db,"settings","ads")); applyAdsCtl(d.exists()?d.data():null); }catch(e){ console.warn("ads ctl",e); applyAdsCtl(null); }
 }
 function bindAdsCtl(){
   const rv=$("#reviewOn"); if(rv) rv.onchange=async()=>{try{await setDoc(doc(db,"settings","config"),{reviewOn:rv.checked,updatedAt:serverTimestamp()},{merge:true});CFG.reviewOn=rv.checked;toast(rv.checked?"مراجعة الإعلانات مفعّلة ✅":"أُوقفت المراجعة — النشر مباشر")}catch(e){rv.checked=!rv.checked;toast(fireErr(e))}};
@@ -1012,25 +1023,39 @@ async function starsApi(path,payload){
     throw new Error(m[d.error]||"تعذّر إتمام العملية ("+(d.error||r.status)+")"); }
   return d;
 }
+function applyStarsCfg(x){
+  if(x&&typeof x==="object") _stars.cfg={...STARS_DEF,...x,
+    packages:Array.isArray(x.packages)&&x.packages.length?x.packages:STARS_DEF.packages,
+    featurePackages:Array.isArray(x.featurePackages)&&x.featurePackages.length?x.featurePackages:STARS_DEF.featurePackages,
+    adFreePackages:Array.isArray(x.adFreePackages)&&x.adFreePackages.length?x.adFreePackages:STARS_DEF.adFreePackages};
+  _stars.loaded=true; updStarsPill(); refreshStarsModal(); refreshProModal(); refreshGiftBalance(); refreshFeatureModal(); requestBillingPrices();
+}
+function applyWallet(w){
+  _stars.balance=w?Math.floor(Number(w.balance))||0:0;
+  _stars.adFreeUntil=w?(w.adFreeUntil||""):""; _stars.adFreePackageId=w?(w.adFreePackageId||""):"";
+  _stars.loaded=true; updStarsPill(); refreshStarsModal(); refreshProModal(); refreshGiftBalance(); refreshFeatureModal(); checkProExpiryNotice(); pushAdFreeToAndroid();
+}
+function applyLedger(list){
+  _stars.ledger=(list||[]).slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).slice(0,15);
+  refreshStarsModal();
+}
+let _starsCfgLive=false;
+function watchStarsCfg(){
+  if(_starsCfgLive) return; _starsCfgLive=true;
+  try{ onSnapshot(doc(db,"settings","stars"),d=>applyStarsCfg(d.exists()?d.data():null),
+    e=>{ _starsCfgLive=false; console.warn("stars cfg live",e); }); }catch(e){ _starsCfgLive=false; }
+}
 async function loadStars(){
-  try{ const d=await getDoc(doc(db,"settings","stars"));
-    if(d.exists()){ const x=d.data(); _stars.cfg={...STARS_DEF,...x,
-      packages:Array.isArray(x.packages)&&x.packages.length?x.packages:STARS_DEF.packages,
-      featurePackages:Array.isArray(x.featurePackages)&&x.featurePackages.length?x.featurePackages:STARS_DEF.featurePackages,
-      adFreePackages:Array.isArray(x.adFreePackages)&&x.adFreePackages.length?x.adFreePackages:STARS_DEF.adFreePackages}; }
-  }catch(e){ console.warn("stars cfg",e); }
+  watchStarsCfg();
+  try{ const d=await getDoc(doc(db,"settings","stars")); if(d.exists()) applyStarsCfg(d.data()); }catch(e){ console.warn("stars cfg",e); }
   if(S.user){
-    try{ const w=await getDoc(doc(db,"wallets",S.user.uid));
-      _stars.balance=w.exists()?Math.floor(Number(w.data().balance))||0:0;
-      _stars.adFreeUntil=w.exists()?(w.data().adFreeUntil||""):""; _stars.adFreePackageId=w.exists()?(w.data().adFreePackageId||""):""; }catch(e){ _stars.balance=null; }
+    try{ const w=await getDoc(doc(db,"wallets",S.user.uid)); applyWallet(w.exists()?w.data():null); }catch(e){ if(_stars.balance==null) _stars.balance=null; }
     try{ const q=query(collection(db,"starLedger"),where("uid","==",S.user.uid),limit(50));
-      const s=await getDocs(q); _stars.ledger=s.docs.map(d=>({id:d.id,...d.data()}))
-        .sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).slice(0,15);
-    }catch(e){ _stars.ledger=[]; }
+      const s=await getDocs(q); applyLedger(s.docs.map(d=>({id:d.id,...d.data()})));
+    }catch(e){ /* المستمع اللحظي سيملأ السجل عند عودة الاتصال */ }
   }
   _stars.loaded=true; updStarsPill(); refreshStarsModal(); refreshProModal(); checkProExpiryNotice();
   pushAdFreeToAndroid();
-  const box=$("#starsBox"); if(box&&S.tab==="me") renderMe();
   requestBillingPrices();
 }
 function requestBillingPrices(){
@@ -1091,7 +1116,7 @@ window.onSudanJobsPendingPurchases=function(json){
   try{ (JSON.parse(json)||[]).forEach(p=>verifyStarPurchase(p)); }catch(e){}
 };
 const FEAT_THEME_TXT={gold:"ذهبية فاخرة 👑",soft:"ناعمة ملونة 🌈",royal:"ملكية 💜",midnight:"منتصف الليل 🌙"};
-function featureWithStars(jobId){
+function featureWithStars(jobId){ _featureJobId=jobId;
   const c=_stars.cfg, packs=(c.featurePackages||[]).filter(x=>x.active!==false);
   if(!packs.length) return toast("لا توجد باقات تفعيل متاحة حالياً");
   const j=S.jobs.find(x=>x.id===jobId);
@@ -1179,8 +1204,10 @@ function bindStars(box){
 
 function updStarsPill(){ document.querySelectorAll("#starsCount").forEach(el=>el.textContent=_stars.balance==null?"…":_stars.balance);
   document.querySelectorAll("#proBtn").forEach(b=>{b.classList.toggle("sub-on",adFreeActive());b.textContent=adFreeActive()?"👑 برو":"برو";b.title=adFreeActive()?"اشتراك برو مفعّل حتى "+adFreeUntilTxt():"اشتراك برو لإيقاف الإعلانات";}); }
-function refreshStarsModal(){ const m=$("#starsBoxModal"); if(m){ const t=document.createElement("div"); t.innerHTML=starsBox("starsBoxModal"); const nb=t.firstElementChild; m.replaceWith(nb); bindStars(nb); } }
-function refreshProModal(){ if($("#proBox")&&S.user) openProModal(); }
+function refreshStarsModal(){ const m=$("#starsBoxModal"); if(m){ const sc=m.closest(".sheet")?.scrollTop||0; const t=document.createElement("div"); t.innerHTML=starsBox("starsBoxModal"); const nb=t.firstElementChild; m.replaceWith(nb); bindStars(nb); const sh=nb.closest(".sheet"); if(sh) sh.scrollTop=sc; } }
+function refreshProModal(){ const m=$("#proBox"); if(m&&S.user){ const sc=m.closest(".sheet")?.scrollTop||0; openProModal(); const sh=$(".sheet",modalRoot); if(sh) sh.scrollTop=sc; } }
+function refreshGiftBalance(){ const el=$("#giftBalance"); if(el) el.textContent=_stars.balance==null?"…":_stars.balance; }
+function refreshFeatureModal(){ if(_featureJobId&&document.querySelector("[data-fpack]")&&!document.querySelector(".overlay[data-confirm]")){ const sc=$(".sheet",modalRoot)?.scrollTop||0; featureWithStars(_featureJobId); const sh=$(".sheet",modalRoot); if(sh) sh.scrollTop=sc; } }
 function needLoginModal(title){ openModal(`<div class="sheet-head"><h2>${title}</h2><button class="x" onclick="closeModal()">✕</button></div>
   <p style="text-align:center;line-height:1.9">سجّل الدخول أولاً لعرض رصيد نجومك والاشتراك.</p>
   <div class="actions"><button class="btn" id="nlLogin">تسجيل الدخول</button><button class="btn ghost" onclick="closeModal()">إغلاق</button></div>`,
@@ -1216,7 +1243,7 @@ function openGiftStarsModal(){
   if(!_stars.loaded) loadStars();
   openModal(`<div class="sheet-head"><h2>🎁 إهداء نجوم</h2><button class="x" onclick="closeModal()">✕</button></div>
     <div class="box" id="giftBox">
-    <p class="hint">رصيدك: <b>${_stars.balance==null?"…":_stars.balance} ⭐</b> — أهدِ من نجومك لأي مستخدم ببريده الإلكتروني أو معرّفه (ID)، وتصله فوراً مع إشعار.</p>
+    <p class="hint">رصيدك: <b><span id="giftBalance">${_stars.balance==null?"…":_stars.balance}</span> ⭐</b> — أهدِ من نجومك لأي مستخدم ببريده الإلكتروني أو معرّفه (ID)، وتصله فوراً مع إشعار.</p>
     <label>بريد المستقبِل أو معرّفه (ID)</label>
     <input id="giftTo" dir="ltr" style="text-align:left" placeholder="email@example.com أو ID" autocomplete="off">
     <label style="margin-top:10px">عدد النجوم</label>
@@ -1248,7 +1275,7 @@ function openGiftStarsModal(){
           const who=(d.to&&(d.to.name||d.to.email))||to;
           // Success sheet with Close + Open messages (opens recipient chat directly)
           openModal(`<div class="sheet-head"><h2>🎁 تم إرسال النجوم</h2><button class="x" onclick="closeModal()">✕</button></div>
-            <p style="text-align:center;line-height:1.9">تم إهداء <b>${d.sent} ⭐</b> إلى <b>${esc(who)}</b><br>وصلته رسالة مباشرة في الرسائل 💬<br>رصيدك الآن: <b>${d.balance} ⭐</b></p>
+            <p style="text-align:center;line-height:1.9">تم إهداء <b>${d.sent} ⭐</b> إلى <b>${esc(who)}</b><br>وصلته رسالة مباشرة في الرسائل 💬${d.push&&d.push.sent?" وإشعار على هاتفه 📱":""}<br>رصيدك الآن: <b>${d.balance} ⭐</b></p>
             <div class="actions"><button class="btn" id="giftOpenChat" type="button">💬 فتح الرسائل</button><button class="btn ghost" onclick="closeModal()" type="button">إغلاق</button></div>`,
           sh2=>{ const oc=$("#giftOpenChat",sh2); if(oc) oc.onclick=()=>{ closeModal();
             if(d.chatId){ S.tab="chats"; render(); openChat(d.chatId); }
@@ -1463,7 +1490,7 @@ function watchCfg(){
   try{ onSnapshot(doc(db,"settings","config"),snap=>{
     if(!snap.exists()) return; const c=plainCfg(snap.data()); cacheSet("cfg",c); applyCfg(c);
     if(first){ first=false; return; } cfgRerender(); toast("تم تحديث المحتوى ✨");
-  },e=>console.warn("cfg live",e)); }catch(e){ console.warn(e); }
+  },e=>{ _cfgLive=false; console.warn("cfg live",e); }); }catch(e){ _cfgLive=false; console.warn(e); }
 }
 
 /* ============== Auth ============== */
@@ -1498,7 +1525,7 @@ async function savePhone(phone){
 }
 async function saveProfile(name,org,phone){
   if(phone!==undefined) savePhone(phone);
-  await updateProfile(S.user,{displayName:name}); S.org=org; cacheSet("org_"+S.user.uid,org);
+  await updateProfile(S.user,{displayName:name}); S.name=name; S.org=org; cacheSet("org_"+S.user.uid,org);
   try{ await setDoc(doc(db,"users",S.user.uid),{name,org,updatedAt:serverTimestamp()},{merge:true}); }catch(e){ console.warn("users",e); }
   setDoc(doc(db,"accounts",S.user.uid),{name,org,email:S.user.email||""},{merge:true}).catch(e=>console.warn("account",e));
   S.jobs.filter(j=>j.uid===S.user.uid).forEach(j=>{ updateDoc(doc(db,"jobs",j.id),{ownerName:name,ownerOrg:org}).catch(()=>{}); j.ownerName=name; j.ownerOrg=org; });
@@ -1509,14 +1536,16 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) LSset("w
 let _resumed=false, _chatBack=false;
 
 /* ===== جرس الإشعارات: رسائل الإدارة للكل + قرارات المراجعة + تنبيهات المراجعة للمشرفين ===== */
-let _notifs=[],_unsubNotifs=[];
+let _notifs=[],_unsubNotifs=[],_notifsBroken=false;
 function updBell(){const b=$("#bellBadge");if(!b)return;const n=S.user?_notifs.filter(x=>!(x.readBy||[]).includes(S.user.uid)).length:0;b.textContent=n>9?"9+":String(n);b.classList.toggle("hidden",!n)}
-function stopNotifs(){_unsubNotifs.forEach(f=>{try{f()}catch{}});_unsubNotifs=[];_notifs=[];updBell()}
+function stopNotifs(){_unsubNotifs.forEach(f=>{try{f()}catch{}});_unsubNotifs=[];_notifs=[];_notifsBroken=false;updBell()}
+function notifsHtml(){ const unread=S.user?_notifs.filter(x=>!(x.readBy||[]).includes(S.user.uid)):[]; return _notifs.length?_notifs.map(x=>`<div class="notif-item ${unread.includes(x)?"unread":""}"><b>${esc(x.title||"إشعار")}</b><div style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(x.body||"")}</div><small>${esc(ago(x.createdAt))}</small></div>`).join(""):`<div class="empty"><b>🔔</b>لا توجد إشعارات بعد</div>`; }
+function paintNotifs(){ const el=$("#notifList"); if(el) el.innerHTML=notifsHtml(); }
 function startNotifs(){
   stopNotifs(); if(!S.user) return;
   const parts=new Map();
-  const merge=()=>{const m=new Map();parts.forEach(a=>a.forEach(x=>m.set(x.id,x)));_notifs=[...m.values()].sort((a,b)=>tms(b.createdAt)-tms(a.createdAt)).slice(0,60);updBell()};
-  const watch=(key,q)=>_unsubNotifs.push(onSnapshot(q,s=>{parts.set(key,s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}))).merge()},e=>console.warn("notifs",e)));
+  const merge=()=>{const m=new Map();parts.forEach(a=>a.forEach(x=>m.set(x.id,x)));_notifs=[...m.values()].sort((a,b)=>tms(b.createdAt)-tms(a.createdAt)).slice(0,60);updBell();paintNotifs()};
+  const watch=(key,q)=>_unsubNotifs.push(onSnapshot(q,s=>{parts.set(key,s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}))).merge()},e=>{_notifsBroken=true;console.warn("notifs",e)}));
   watch("all",query(collection(db,"notifications"),where("audience","==","all"),limit(40)));
   watch("me",query(collection(db,"notifications"),where("recipientUid","==",S.user.uid),limit(40)));
   if(S.isAdmin) watch("admins",query(collection(db,"notifications"),where("audience","==","admins"),limit(40)));
@@ -1524,28 +1553,125 @@ function startNotifs(){
 async function openNotifs(){
   if(!requireAuth())return;
   const unread=_notifs.filter(x=>!(x.readBy||[]).includes(S.user.uid));
-  openModal(`<div class="sheet-head"><h2>🔔 الإشعارات</h2><button class="x" onclick="closeModal()">✕</button></div>
-    ${_notifs.length?_notifs.map(x=>`<div class="notif-item ${unread.includes(x)?"unread":""}"><b>${esc(x.title||"إشعار")}</b><div style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(x.body||"")}</div><small>${esc(ago(x.createdAt))}</small></div>`).join(""):`<div class="empty"><b>🔔</b>لا توجد إشعارات بعد</div>`}`);
+  openModal(`<div class="sheet-head"><h2>🔔 الإشعارات</h2><button class="x" onclick="closeModal()">✕</button></div><div id="notifList">${notifsHtml()}</div>`);
   for(const x of unread){try{await updateDoc(doc(db,"notifications",x.id),{readBy:arrayUnion(S.user.uid)});x.readBy=[...(x.readBy||[]),S.user.uid]}catch(e){console.warn(e)}}
   updBell();
 }
 $("#bellBtn").onclick=openNotifs;
 
+
+/* ===== تحديث لحظي شامل: كل بيانات المستخدم تُستمع ولا تحتاج خروجاً وعودة ===== */
+let _liveUid="",_liveUnsubs=[],_liveBroken=false;
+function updMeStats(){
+  const mine=S.user?(S.mineLoaded?S.mine.length:S.jobs.filter(j=>j.uid===S.user.uid).length):0;
+  const set=(id,v)=>{const el=$(id); if(el) el.textContent=v;};
+  set("#statMine",mine); set("#statFav",S.favs.size); set("#statJobs",S.jobs.length);
+  const mc=$("#myAdsCount"); if(mc) mc.textContent=mine+" ‹";
+}
+function softRenderMe(){
+  if(S.tab!=="me"||busyUi()) return;
+  const sc=$("#scroller")?.scrollTop||0; renderMe();
+  const el=$("#scroller"); if(el) el.scrollTop=sc;
+}
+function stopLiveUser(){ _liveUnsubs.forEach(f=>{try{f()}catch{}}); _liveUnsubs=[]; _liveUid=""; _liveBroken=false; }
+function startLiveUser(u){
+  if(!u) return;
+  if(_liveUid===u.uid&&!_liveBroken) return;
+  stopLiveUser(); _liveUid=u.uid; const uid=u.uid;
+  const alive=()=>S.user&&S.user.uid===uid&&_liveUid===uid;
+  const watch=(ref,fn)=>{ try{ _liveUnsubs.push(onSnapshot(ref,snap=>{ if(alive()) fn(snap); },
+    e=>{ _liveBroken=true; console.warn("live",e); })); }catch(e){ _liveBroken=true; } };
+  // المفضلة (من أي جهاز)
+  watch(query(collection(db,"favorites"),where("uid","==",uid)),snap=>{
+    if(snap.metadata.fromCache&&snap.empty&&S.favs.size) return;
+    const next=new Set(snap.docs.map(d=>d.data().jobId).filter(Boolean));
+    const changed=next.size!==S.favs.size||[...next].some(x=>!S.favs.has(x));
+    S.favs=next; cacheSet("favs_"+uid,[...next]); updMeStats();
+    if(changed){ S.jobs.forEach(j=>setFavUI(j.id)); if(S.tab==="fav") syncList(); }
+  });
+  // إعلاناتي بكل حالاتها: منشور/مراجعة/مرفوض/مغلق + التمييز والمشاهدات
+  watch(query(collection(db,"jobs"),where("uid","==",uid)),snap=>{
+    if(snap.metadata.fromCache&&snap.empty&&S.mine.length) return;
+    S.mine=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}))
+      .sort((a,b)=>tms(b.createdAt)-tms(a.createdAt));
+    S.mineLoaded=true; updMeStats();
+    if(S.tab==="mine"&&!document.querySelector(".overlay")) renderMine(true);
+  });
+  // المحفظة وسجل النجوم: إهداء/شراء/خصم/برو يظهر فوراً
+  watch(doc(db,"wallets",uid),snap=>applyWallet(snap.exists()?snap.data():null));
+  watch(query(collection(db,"starLedger"),where("uid","==",uid),limit(50)),snap=>{
+    if(snap.metadata.fromCache&&snap.empty&&_stars.ledger.length) return;
+    applyLedger(snap.docs.map(d=>({id:d.id,...d.data()})));
+  });
+  // الملف الشخصي
+  watch(doc(db,"users",uid),snap=>{
+    if(!snap.exists()) return; const d=snap.data(); let changed=false;
+    const setF=(key,val,cacheKey)=>{ if(typeof val==="string"&&S[key]!==val){ S[key]=val; if(cacheKey) cacheSet(cacheKey+"_"+uid,val); changed=true; } };
+    setF("org",d.org,"org"); setF("photo",d.photo,"photo"); setF("thumb",d.thumb,"thumb");
+    if(typeof d.name==="string"&&d.name&&S.name!==d.name){ S.name=d.name; changed=true; }
+    if(changed){ softRenderMe(); if(S.tab==="home"||S.tab==="fav") syncList(); }
+  });
+  watch(doc(db,"accounts",uid),snap=>{
+    if(!snap.exists()) return; const d=snap.data(); let changed=false;
+    if(typeof d.phone==="string"&&S.phone!==d.phone){ S.phone=d.phone; cacheSet("phone_"+uid,d.phone); changed=true; }
+    if(typeof d.org==="string"&&d.org&&S.org!==d.org){ S.org=d.org; cacheSet("org_"+uid,d.org); changed=true; }
+    if(typeof d.name==="string"&&d.name&&S.name!==d.name){ S.name=d.name; changed=true; }
+    if(changed) softRenderMe();
+  });
+  // صلاحيات المشرف
+  watch(doc(db,"admins",uid),snap=>{
+    const was=S.isAdmin; S.isAdmin=snap.exists(); S.perms=(S.isAdmin&&snap.data().perms)||{};
+    cacheSet("adm_"+uid,S.isAdmin); cacheSet("admp_"+uid,S.perms);
+    if(was!==S.isAdmin){ startNotifs(); softRenderMe(); }
+  });
+}
+/* إعادة مزامنة عند عودة التطبيق/الاتصال دون إعادة تحميل أو فقدان الشاشة */
+let _softAt=0;
+function softRefresh(){
+  const now=Date.now(); if(now-_softAt<2500) return; _softAt=now;
+  try{ enableNetwork(db).catch(()=>{}); }catch{}
+  watchCfg(); watchAdsCtl(); watchStarsCfg();
+  if(_jobsBroken){ _unsubJobs=null; _jobsBroken=false; startJobs(); }
+  if(S.user){
+    if(_chatsBroken){ stopChats(); }
+    startChats();
+    if(_notifsBroken||!_unsubNotifs.length) startNotifs();
+    startLiveUser(S.user);
+    S.user.reload&&S.user.reload().then(()=>softRenderMe()).catch(()=>{});
+  }
+  if(busyUi()||S.tab==="post") return;
+  const sc=$("#scroller")?.scrollTop||0;
+  if(S.tab==="home"||S.tab==="fav") syncList();
+  else if(S.tab==="chats") renderChats();
+  else if(S.tab==="mine") renderMine(true);
+  else if(S.tab==="me") renderMe();
+  const el=$("#scroller"); if(el) el.scrollTop=sc;
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) softRefresh(); });
+addEventListener("focus",softRefresh);
+addEventListener("pageshow",softRefresh);
+addEventListener("online",softRefresh);
+/* انتهاء التمييز/برو والعناوين الزمنية تتحدث وحدها */
+setInterval(()=>{
+  if(document.hidden) return;
+  updStarsPill(); checkProExpiryNotice();
+  if(busyUi()||S.tab==="post") return;
+  if(S.tab==="home"||S.tab==="fav") syncList();
+  else if(S.tab==="mine") renderMine(true);
+  else if(S.tab==="chats"){ const sc=$("#scroller")?.scrollTop||0; renderChats(); const el=$("#scroller"); if(el) el.scrollTop=sc; }
+},60000);
+
 onAuthStateChanged(auth, async u=>{
-  stopChats(); stopNotifs(); S.user=u; S.isAdmin=false; S.perms={}; S.favs=new Set(); S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):""; S.photo=u?(cacheGet("photo_"+u.uid)||""):""; S.thumb=u?(cacheGet("thumb_"+u.uid)||""):"";
-  if(u) getDoc(doc(db,"accounts",u.uid)).then(d=>{ const p=d.exists()&&d.data().phone; if(typeof p==="string"){ S.phone=p; cacheSet("phone_"+u.uid,p); } }).catch(()=>{});
-  if(u){ trackUser(u); registerFcmToken(); _stars.loaded=false; loadStars(); } else { _stars.balance=null; _stars.adFreeUntil=""; _stars.adFreePackageId=""; updStarsPill(); pushAdFreeToAndroid(); }
-  if(u){ getDoc(doc(db,"users",u.uid)).then(d=>{ if(d.exists()){ S.org=String(d.data().org||""); cacheSet("org_"+u.uid,S.org);
-    { const ph=typeof d.data().photo==="string"?d.data().photo:""; const th=typeof d.data().thumb==="string"?d.data().thumb:""; if(th!==S.thumb){ S.thumb=th; cacheSet("thumb_"+u.uid,th); } if(ph!==S.photo){ S.photo=ph; cacheSet("photo_"+u.uid,ph); if(S.tab==="me") renderMe(); } }
-    if(S.org) setDoc(doc(db,"accounts",u.uid),{org:S.org},{merge:true}).catch(()=>{}); } }).catch(()=>{}); }
+  stopChats(); stopNotifs(); stopLiveUser(); S.user=u; S.isAdmin=false; S.perms={}; S.favs=new Set(); S.mine=[]; S.mineLoaded=false; S.name=u?(u.displayName||""):""; S.org=u?(cacheGet("org_"+u.uid)||""):""; S.phone=u?(cacheGet("phone_"+u.uid)||""):""; S.photo=u?(cacheGet("photo_"+u.uid)||""):""; S.thumb=u?(cacheGet("thumb_"+u.uid)||""):"";
+  if(u){ trackUser(u); registerFcmToken(); _stars.loaded=false; loadStars(); } else { _stars.balance=null; _stars.adFreeUntil=""; _stars.adFreePackageId=""; _stars.ledger=[]; updStarsPill(); pushAdFreeToAndroid(); }
   if(u){
     S.favs=new Set(cacheGet("favs_"+u.uid)||[]); S.isAdmin=!!cacheGet("adm_"+u.uid); S.perms=cacheGet("admp_"+u.uid)||{};   // يظهر فوراً حتى بدون إنترنت
-    startChats(); startNotifs(); render();
+    startChats(); startNotifs(); startLiveUser(u); render();
     if(UI&&UI.chat&&!_chatBack){ _chatBack=true; setTimeout(()=>openChat(UI.chat),400); }
+    const _deepChat=new URLSearchParams(location.search).get("chat");
+    if(_deepChat&&!_chatBack){ _chatBack=true; S.tab="chats"; render(); setTimeout(()=>openChat(_deepChat),500);
+      try{ history.replaceState(null,"",location.pathname); }catch{} }
     if(RESUME&&!_resumed&&cacheGet("draft")){ _resumed=true; setTimeout(()=>go("post",true),0); }   // رجوع تلقائي لنموذج الإعلان بعد إعادة تشغيل الصفحة أثناء اختيار ملف
-    try{ const ad=await withTimeout(getDoc(doc(db,"admins",u.uid)),6000); S.isAdmin=ad.exists(); S.perms=(S.isAdmin&&ad.data().perms)||{}; cacheSet("adm_"+u.uid,S.isAdmin); cacheSet("admp_"+u.uid,S.perms); startNotifs(); }catch{}
-    try{ const q=await withTimeout(getDocs(query(collection(db,"favorites"),where("uid","==",u.uid))),6000);
-      if(!q.metadata.fromCache||q.size){ S.favs=new Set(q.docs.map(d=>d.data().jobId)); cacheSet("favs_"+u.uid,[...S.favs]); } }catch{}
   }
   render();
 });
@@ -1586,7 +1712,7 @@ function authModal(mode="login"){
 }
 
 /* ============== Firestore: jobs ============== */
-let _unsubJobs=null, _firstJobs=null;
+let _unsubJobs=null, _firstJobs=null, _openJobRetry=false;
 const jobSig=j=>JSON.stringify(j,function(k,v){ if(k==="views"||k==="favCount") return undefined; const o=this[k]; if(o&&typeof o.toMillis==="function") return o.toMillis();
   return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v; });   // ترتيب الحقول من الخادم لا يُعد تغييراً
 /* تحديث القائمة دون إعادة رسمها: تتغير البطاقة المقصودة فقط */
@@ -1619,10 +1745,12 @@ function onJobs(snap,client){
     if((o.views||0)!==(j.views||0)) vch.push(j);
     if((o.favCount||0)!==(j.favCount||0)) fch.push(j);
     if(!structural&&jobSig(o)!==jobSig(j)) structural=true; });
-  S.jobs=list; S.loaded=true;
+  const _openOld=_openJobId?old.get(_openJobId):null;
+  S.jobs=list; S.loaded=true; updMeStats();
   if(!snap.metadata.fromCache){ cacheSet("jobs",list); cacheSet("sync",Date.now()); updOffline(); }
   if(structural){ if(S.tab==="home"||S.tab==="fav") syncList(); }
   vch.forEach(bumpViews); fch.forEach(x=>setFavUI(x.id));                                          // المشاهدات تتحدث لحظياً للجميع
+  if(_openJobId&&structural) refreshOpenJob(_openOld);
   if(_firstJobs){ _firstJobs(); _firstJobs=null; }
 }
 function startJobs(){
@@ -1630,7 +1758,7 @@ function startJobs(){
   const run=(q,client)=>onSnapshot(q,snap=>onJobs(snap,client),err=>{
     console.error(err);   // في حال طلب Firestore إنشاء فهرس، يظهر رابطه هنا
     if(!client){ _unsubJobs=run(query(collection(db,"jobs"),limit(300)),true); }
-    else{ if(!S.jobs.length) toast(fireErr(err)); S.loaded=true; if(S.tab==="home") renderHome(); if(_firstJobs){ _firstJobs(); _firstJobs=null; } }
+    else{ _jobsBroken=true; if(!S.jobs.length) toast(fireErr(err)); S.loaded=true; if(S.tab==="home") renderHome(); if(_firstJobs){ _firstJobs(); _firstJobs=null; } }
   });
   _unsubJobs=run(query(collection(db,"jobs"),where("status","==","active"),orderBy("createdAt","desc"),limit(300)),false);
 }
@@ -1894,14 +2022,13 @@ function renderFav(){
   S.loaded=true; fillList($("#list"),items);
 }
 
-async function renderMine(){
+function renderMine(keepScroll=false){
   if(!S.user){ view.innerHTML=gate("سجّل الدخول لإدارة إعلاناتك"); return bindGate(); }
-  view.innerHTML=`<div class="pg-h"><button class="x" id="backMe" aria-label="رجوع">→</button><h2>📋 إعلاناتي</h2></div><div class="list">${`<div class="skeleton"></div>`.repeat(2)}</div>`;
-  $("#backMe").onclick=()=>go("me");
-  try{
-    const snap=await getDocs(query(collection(db,"jobs"),where("uid","==",S.user.uid)));
-    const mine=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
-    if(S.tab!=="mine") return;
+  const sc=keepScroll?($("#scroller")?.scrollTop||0):0;
+  if(!S.mineLoaded){ startLiveUser(S.user);
+    view.innerHTML=`<div class="pg-h"><button class="x" id="backMe" aria-label="رجوع">→</button><h2>📋 إعلاناتي</h2></div><div class="list">${`<div class="skeleton"></div>`.repeat(2)}</div>`;
+    $("#backMe").onclick=()=>go("me"); return; }
+  const mine=S.mine;
     view.innerHTML=`<div class="pg-h"><button class="x" id="backMe" aria-label="رجوع">→</button><h2>📋 إعلاناتي (${mine.length})</h2></div>
       <div class="list">${mine.length?mine.map(j=>`
         <div class="card${isFeat(j)?" sub-active":""}" style="cursor:default">
@@ -1926,11 +2053,11 @@ async function renderMine(){
         const ns=b.dataset.st==="active"?"closed":(CFG.reviewOn!==false&&!jj.approvedAt)?"pending_review":"active";
         await updateDoc(doc(db,"jobs",b.dataset.toggle),{status:ns});
         if(ns==="pending_review"){await addDoc(collection(db,"notifications"),{audience:"admins",recipientUid:"",senderUid:S.user.uid,type:"job_review",jobId:jj.id,title:"إعلان بانتظار المراجعة",body:jj.title||"",readBy:[],createdAt:serverTimestamp()}).catch(()=>{});notifyPush("/notify-review",{jobId:jj.id});toast("أُرسل للإدارة للمراجعة ⏳")}else toast("تم التحديث");
-        loadJobs(); renderMine();}catch(x){toast(fireErr(x))}});
+        }catch(x){toast(fireErr(x))}});
     view.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
       if(!await askConfirm("حذف الإعلان","هل أنت متأكد من حذف الإعلان نهائياً؟","نعم، حذف")) return;
-      try{await removeJob(b.dataset.del);toast("تم الحذف");loadJobs();renderMine();}catch(x){toast(fireErr(x))}});
-  }catch(x){ view.innerHTML=`<div class="empty"><b>⚠️</b>${esc(fireErr(x))}</div>`; }
+      try{await removeJob(b.dataset.del);toast("تم الحذف");}catch(x){toast(fireErr(x))}});
+  const el=$("#scroller"); if(el&&keepScroll) el.scrollTop=sc;
 }
 
 function resizeImg(file,max=256,q=.82){
@@ -1994,7 +2121,7 @@ function confirmDelPhoto(){
 }
 function renderMe(){ if(S.user&&!_stars.loaded) loadStars();
   if(!S.user){ view.innerHTML=settingsTopActions()+gate("مرحباً بك في "+CFG.appName)+appearanceBox()+settingsBox()+FOOT(); bindAppearance(); bindSettings(); return bindGate(); }
-  const u=S.user, name=u.displayName||u.email.split("@")[0];
+  const u=S.user, name=S.name||u.displayName||u.email.split("@")[0];
   view.innerHTML=settingsTopActions()+`
     <div class="box"><div class="profile">
       <div class="avwrap" id="avPick" title="تغيير الصورة"><div class="avatar">${(S.photo||u.photoURL)?`<img src="${esc(S.photo||u.photoURL)}" alt="">`:esc(name[0]||"م")}</div>${(phOn()||S.photo)?`<span class="cam" id="avBadge" title="${S.photo?"إزالة الصورة":"إضافة صورة"}">${S.photo?"🗑":"📷"}</span>`:""}</div>
@@ -2003,12 +2130,12 @@ function renderMe(){ if(S.user&&!_stars.loaded) loadStars();
       ${S.isAdmin?`<span class="tag feat">مشرف</span>`:""}</div></div>
       <button class="btn alt full" id="edp" style="margin-top:12px">✏️ تعديل بياناتي (الاسم، البريد، كلمة المرور)</button></div>
     <div class="stats">
-      <div class="stat"><b>${S.jobs.filter(j=>j.uid===u.uid).length}</b><small>إعلاناتي</small></div>
-      <div class="stat"><b>${S.favs.size}</b><small>المفضلة</small></div>
-      <div class="stat"><b>${S.jobs.length}</b><small>إجمالي الإعلانات</small></div>
+      <div class="stat"><b id="statMine">${S.mineLoaded?S.mine.length:S.jobs.filter(j=>j.uid===u.uid).length}</b><small>إعلاناتي</small></div>
+      <div class="stat"><b id="statFav">${S.favs.size}</b><small>المفضلة</small></div>
+      <div class="stat"><b id="statJobs">${S.jobs.length}</b><small>إجمالي الإعلانات</small></div>
     </div>
     <div class="menu">
-      <button id="myads"><span class="mi">📋</span><span class="mt">إعلاناتي</span><span class="mc">${S.jobs.filter(j=>j.uid===u.uid).length} ‹</span></button>
+      <button id="myads"><span class="mi">📋</span><span class="mt">إعلاناتي</span><span class="mc" id="myAdsCount">${S.mineLoaded?S.mine.length:S.jobs.filter(j=>j.uid===u.uid).length} ‹</span></button>
       <button id="mkpost"><span class="mi">＋</span><span class="mt">نشر إعلان جديد</span><span class="mc">‹</span></button></div>
     ${adminBox()}
     ${appearanceBox()}
@@ -2185,6 +2312,19 @@ async function shareJob(id){
 }
 window.shareJob=shareJob;
 
+/* تفاصيل الإعلان المفتوحة تتحدث لحظياً (تمييز/حالة/تعديل/حذف) دون إغلاقها */
+function refreshOpenJob(oldJob){
+  if(!_openJobId||!modalRoot.innerHTML) return;
+  const head=$(".sheet-head h2",modalRoot);
+  if(!head||head.textContent.trim()!=="تفاصيل الإعلان") return;
+  if(LAYERS.length>1){ if(!_openJobRetry){ _openJobRetry=true; setTimeout(()=>{ _openJobRetry=false; refreshOpenJob(oldJob); },1200); } return; }
+  const j=S.jobs.find(x=>x.id===_openJobId);
+  if(!j){ closeModal(); toast("لم يعد هذا الإعلان متاحاً"); return; }
+  if(oldJob&&jobSig(oldJob)===jobSig(j)) return;
+  (j.imgIds||[]).forEach(x=>IMGC.delete(x));
+  const sc=$(".sheet",modalRoot)?.scrollTop||0; openJob(j.id);
+  const sh=$(".sheet",modalRoot); if(sh) sh.scrollTop=sc;
+}
 /* ============== Job details ============== */
 async function openJob(id){
   const j=S.jobs.find(x=>x.id===id); if(!j) return;
@@ -2284,20 +2424,25 @@ function reportForm(id){
     catch(x){ toast(x.code==="permission-denied"?"سبق أن أبلغت عن هذا الإعلان":fireErr(x)); } }; });
 }
 
-async function showReports(){
-  try{
-    const snap=await getDocs(query(collection(db,"reports"),orderBy("createdAt","desc"),limit(50)));
-    openModal(`<div class="sheet-head"><h2>البلاغات (${snap.size})</h2><button class="x" onclick="closeModal()">✕</button></div>
-      ${snap.size?snap.docs.map(d=>{const r=d.data(),j=S.jobs.find(x=>x.id===r.jobId);return `<div class="box">
+function stopModalLive(){ if(_modalLiveUnsub){ try{_modalLiveUnsub()}catch{} _modalLiveUnsub=null; } }
+function showReports(){
+  openModal(`<div class="sheet-head"><h2>البلاغات</h2><button class="x" onclick="closeModal()">✕</button></div><div id="reportsList"><div class="empty">⏳</div></div>`);
+  const paint=list=>{
+    const box=$("#reportsList"); if(!box) return;
+    const head=$(".sheet-head h2",modalRoot); if(head) head.textContent=`البلاغات (${list.length})`;
+    box.innerHTML=list.length?list.map(r=>{const j=S.jobs.find(x=>x.id===r.jobId);return `<div class="box">
         <b>${esc(r.reason)}</b><p>${esc(r.note||"—")}</p>
         <div class="row"><span>${j?esc(j.title):"إعلان محذوف/مغلق"}</span><span>${ago(r.createdAt)}</span></div>
         <div class="actions">${j?`<button class="btn alt" data-o="${j.id}">فتح الإعلان</button>`:""}
         <button class="btn alt" data-c="${esc(r.jobId)}">🛡 محادثات الإعلان</button>
-        <button class="btn ghost" data-r="${d.id}">حذف البلاغ</button></div></div>`}).join(""):`<div class="empty">لا توجد بلاغات</div>`}`,
-    sh=>{ sh.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{closeModal();openJob(b.dataset.o)});
-      sh.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>adminChats(b.dataset.c));
-      sh.querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{await deleteDoc(doc(db,"reports",b.dataset.r));showReports()}); });
-  }catch(x){ toast(fireErr(x)); }
+        <button class="btn ghost" data-r="${r.id}">حذف البلاغ</button></div></div>`}).join(""):`<div class="empty">لا توجد بلاغات</div>`;
+    box.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{closeModal();openJob(b.dataset.o)});
+    box.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>adminChats(b.dataset.c));
+    box.querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{await deleteDoc(doc(db,"reports",b.dataset.r))});
+  };
+  _modalLiveUnsub=onSnapshot(query(collection(db,"reports"),orderBy("createdAt","desc"),limit(50)),
+    snap=>paint(snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}))),
+    x=>{ const box=$("#reportsList"); if(box) box.innerHTML=`<div class="empty"><b>⚠️</b>${esc(fireErr(x))}</div>`; });
 }
 
 /* ============== Post / edit form ============== */
@@ -2654,7 +2799,7 @@ function updBadge(){
   const n=S.user?S.chats.reduce((a,c)=>a+unreadCount(c),0):0;
   b.textContent=n>9?"9+":String(n); b.classList.toggle("hidden",!n);
 }
-function stopChats(){ if(_unsubChats){ _unsubChats.forEach(f=>f()); _unsubChats=null; } S.chats=[]; updBadge(); }
+function stopChats(){ if(_unsubChats){ _unsubChats.forEach(f=>{try{f()}catch{}}); _unsubChats=null; } _chatsBroken=false; S.chats=[]; updBadge(); }
 function startChats(){
   if(!S.user||_unsubChats) return;
   const uid=S.user.uid, cc=cacheGet("chats_"+uid);
@@ -2663,11 +2808,11 @@ function startChats(){
   const merge=()=>{ const m=new Map(); parts.flat().forEach(c=>{ const o=m.get(c.id);
       if(!o||tms(c.lastAt)>tms(o.lastAt)||(tms(c.lastAt)===tms(o.lastAt)&&unreadCount(c)>=unreadCount(o))) m.set(c.id,c); });
     S.chats=[...m.values()].sort((a,b)=>tms(b.lastAt)-tms(a.lastAt));
-    cacheSet("chats_"+uid,S.chats); updBadge(); if(S.tab==="chats") renderChats(); };
+    cacheSet("chats_"+uid,S.chats); updBadge(); if(S.tab==="chats"){ const sc=$("#scroller")?.scrollTop||0; renderChats(); const el=$("#scroller"); if(el) el.scrollTop=sc; } };
   _unsubChats=[["participants","array-contains"],["ownerUid","=="],["userUid","=="]].map(([f,op],i)=>
     onSnapshot(query(collection(db,"chats"),where(f,op,uid)),
       snap=>{ parts[i]=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})); merge(); },
-      e=>console.warn("chats",e)));
+      e=>{ _chatsBroken=true; console.warn("chats",e); }));
 }
 
 function chatThumb(c){
@@ -2679,9 +2824,9 @@ function chatThumb(c){
 const avInner=(t,name)=>(t&&phChats())?`<img src="${esc(t)}" alt="">`:esc((name||"م")[0]);
 function renderChats(){
   if(!S.user){ view.innerHTML=gate("سجّل الدخول لعرض رسائلك"); return bindGate(); }
-  const items=S.chats.filter(c=>c.lastSender);
+  const items=S.chats.filter(c=>c.lastSender||c.lastMessage);
   view.innerHTML=`<h2 style="margin:6px 2px 12px">💬 الرسائل</h2><div class="list">${items.length?items.map(c=>{
-    const other=S.user.uid===c.ownerUid?c.userName:c.ownerName, uc=unreadCount(c), un=uc>0;
+    const other=(S.user.uid===c.ownerUid?c.userName:c.ownerName)||c.jobTitle||"مستخدم", uc=unreadCount(c), un=uc>0;
     return `<div class="card" data-chat="${esc(c.id)}"><div class="chat-row">
       <div class="avatar" style="width:44px;height:44px;font-size:18px;flex:none">${avInner(chatThumb(c),other)}</div>
       <div style="flex:1;min-width:0"><b>${esc(other)}</b>
@@ -2757,7 +2902,7 @@ async function openChat(id,admin=false){
     try{ const s=await getDoc(doc(db,"chats",id)); if(!s.exists()) return toast("المحادثة غير موجودة"); chat={id,...s.data()}; }
     catch(x){ return toast(fireErr(x)); }
   }
-  const me=S.user.uid, other=me===chat.ownerUid?chat.userName:chat.ownerName;
+  const me=S.user.uid, other=(me===chat.ownerUid?chat.userName:chat.ownerName)||chat.jobTitle||"مستخدم";
   const ov=document.createElement("div"); ov.className="chatv";
   ov.innerHTML=`<div class="chat-bar"><button class="x" id="cX" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5.5 19.5 12 13 18.5"></path></svg></button>
       ${admin?"":`<div class="avatar" style="width:38px;height:38px;font-size:16px;flex:none">${avInner(chatThumb(chat),other)}</div>`}<div class="chat-t"><b>${esc(admin?`${chat.ownerName} ⇄ ${chat.userName}`:other)}</b><small>${esc(chat.jobTitle)}</small></div></div>
@@ -2766,8 +2911,20 @@ async function openChat(id,admin=false){
     ${admin?"":`<form class="chat-form" id="cF"><textarea id="cT" maxlength="1000" rows="1" placeholder="اكتب رسالتك..."></textarea><button class="btn" type="submit">إرسال</button></form>`}`;
   document.body.appendChild(ov); document.body.style.overflow="hidden";
   const body=$("#cB",ov);
-  if(!admin&&me!==chat.ownerUid) chatClosed(chat.jobId).then(off=>{ const f=$("#cF",ov); if(!off||!f) return;
-    f.innerHTML=`<button type="button" class="btn danger full">🚫 أوقف المعلن المراسلة</button>`; f.onsubmit=e=>e.preventDefault(); });
+  const applyChatOn=off=>{ const f=$("#cF",ov); if(!f) return;
+    let bar=$("#chatOffBar",ov);
+    if(off){ f.style.display="none";
+      if(!bar){ bar=document.createElement("div"); bar.id="chatOffBar"; bar.innerHTML=`<button type="button" class="btn danger full">🚫 أوقف المعلن المراسلة</button>`; ov.appendChild(bar); } }
+    else{ f.style.display=""; if(bar) bar.remove(); } };
+  const unsubChatDoc=onSnapshot(doc(db,"chats",id),snap=>{ if(!snap.exists()) return;
+      chat={id,...snap.data({serverTimestamps:"estimate"})};
+      const o=(me===chat.ownerUid?chat.userName:chat.ownerName)||chat.jobTitle||"مستخدم";
+      const t=$(".chat-t",ov); if(t) t.innerHTML=`<b>${esc(admin?`${chat.ownerName} ⇄ ${chat.userName}`:o)}</b><small>${esc(chat.jobTitle)}</small>`;
+      const av=$(".chat-bar .avatar",ov); if(av) av.innerHTML=avInner(chatThumb(chat),o);
+    },()=>{});
+  const unsubJobDoc=(!admin&&chat.jobId)?onSnapshot(doc(db,"jobs",chat.jobId),snap=>{
+      if(me!==chat.ownerUid) applyChatOn(snap.exists()&&snap.data().chatOn===false);
+    },()=>{}):null;
   body.innerHTML=`<div class="empty" style="margin:auto">⏳</div>`;
   const markRead=()=>{ if(admin||document.visibilityState!=="visible") return;
     const lc=S.chats.find(c=>c.id===id);
@@ -2824,7 +2981,7 @@ async function openChat(id,admin=false){
     }catch(x){ b.disabled=false; toast(fireErr(x)); }
   });
   if(!admin) _openChatId=id;
-  const cleanup=()=>{ _openChatId=""; document.removeEventListener("visibilitychange",onVis); unsub(); if(unsubC) unsubC(); ov.remove(); document.body.style.overflow=(modalRoot.innerHTML||LAYERS.length)?"hidden":""; if(S.tab==="chats") renderChats(); };
+  const cleanup=()=>{ _openChatId=""; document.removeEventListener("visibilitychange",onVis); unsub(); unsubChatDoc(); if(unsubJobDoc) unsubJobDoc(); if(unsubC) unsubC(); ov.remove(); document.body.style.overflow=(modalRoot.innerHTML||LAYERS.length)?"hidden":""; if(S.tab==="chats") renderChats(); };
   const CL=pushLayer(cleanup);
   $("#cX",ov).onclick=()=>CL.close();
   const form=$("#cF",ov);
@@ -2845,18 +3002,21 @@ async function openChat(id,admin=false){
   }
 }
 
-async function adminChats(jobId){
-  try{
-    const q=jobId?query(collection(db,"chats"),where("jobId","==",jobId),limit(100))
-                 :query(collection(db,"chats"),orderBy("lastAt","desc"),limit(100));
-    const snap=await getDocs(q);
-    const list=snap.docs.map(d=>({id:d.id,...d.data()})).filter(c=>c.lastSender).sort((a,b)=>tms(b.lastAt)-tms(a.lastAt));
-    openModal(`<div class="sheet-head"><h2>المحادثات (${list.length})</h2><button class="x" onclick="closeModal()">✕</button></div>
-      ${list.length?list.map(c=>`<div class="box" data-ac="${esc(c.id)}" style="cursor:pointer">
+function adminChats(jobId){
+  openModal(`<div class="sheet-head"><h2>المحادثات</h2><button class="x" onclick="closeModal()">✕</button></div><div id="adminChatsList"><div class="empty">⏳</div></div>`);
+  const paint=list=>{
+    const box=$("#adminChatsList"); if(!box) return;
+    const head=$(".sheet-head h2",modalRoot); if(head) head.textContent=`المحادثات (${list.length})`;
+    box.innerHTML=list.length?list.map(c=>`<div class="box" data-ac="${esc(c.id)}" style="cursor:pointer">
         <b>${esc(c.ownerName)} ⇄ ${esc(c.userName)}</b><div class="hint">${esc(c.jobTitle)}</div>
-        <p style="font-size:14px">${esc(c.lastMessage)}</p><div class="hint">${ago(c.lastAt)}</div></div>`).join(""):`<div class="empty">لا توجد محادثات</div>`}`,
-    sh=>sh.querySelectorAll("[data-ac]").forEach(el=>el.onclick=()=>openChat(el.dataset.ac,true)));
-  }catch(x){ toast(fireErr(x)); }
+        <p style="font-size:14px">${esc(c.lastMessage)}</p><div class="hint">${ago(c.lastAt)}</div></div>`).join(""):`<div class="empty">لا توجد محادثات</div>`;
+    box.querySelectorAll("[data-ac]").forEach(el=>el.onclick=()=>openChat(el.dataset.ac,true));
+  };
+  const q=jobId?query(collection(db,"chats"),where("jobId","==",jobId),limit(100))
+               :query(collection(db,"chats"),orderBy("lastAt","desc"),limit(100));
+  _modalLiveUnsub=onSnapshot(q,snap=>paint(snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}))
+      .filter(c=>c.lastSender).sort((a,b)=>tms(b.lastAt)-tms(a.lastAt))),
+    x=>{ const box=$("#adminChatsList"); if(box) box.innerHTML=`<div class="empty"><b>⚠️</b>${esc(fireErr(x))}</div>`; });
 }
 
 /* ============== Navigation ============== */
@@ -2895,7 +3055,7 @@ addEventListener("pagehide",saveNow);
 addEventListener("offline",()=>{ updOffline(); toast("انقطع الاتصال — يُعرض آخر تحديث محفوظ"); });
 addEventListener("online",()=>{ updOffline(); toast("عاد الاتصال ✅"); });
 updOffline();
-await loadCfg(); await loadJobs(); watchCfg();
+await loadCfg(); await loadJobs(); watchCfg(); watchAdsCtl(); watchStarsCfg();
 const deep=new URLSearchParams(location.search).get("job"); if(deep) openJob(deep);
 else if(UI){
   requestAnimationFrame(()=>requestAnimationFrame(()=>{ $("#scroller").scrollTop=UI.sc||0; }));
