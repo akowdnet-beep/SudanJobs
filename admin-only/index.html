@@ -1,0 +1,1821 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>لوحة إدارة وظائف السودان</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+
+<!--
+=====================================================================
+ لوحة إدارة "وظائف السودان" — تبويب المستخدمين يتطلب دخول المدير
+ الحماية: كلمة السر من App Creator فقط. لا تنشر رابطها لأحد.
+ مهم: انشر قواعد Firestore الموجودة في آخر الملف (نسخة موحدة للتطبيق واللوحة)،
+ وإلا لن تعمل عمليات الإضافة والحذف والتعديل.
+
+ ما تتحكم به هذه اللوحة:
+   - الإعلانات: إضافة (مطلوب موظف / أبحث عن عمل)، تعديل كل الحقول، نسخ، تجديد، تمييز، إغلاق، حذف، عمليات جماعية
+   - القوائم: الولايات، التخصصات، أنواع الدوام، المؤهلات، الخبرة، أسباب البلاغ (إضافة / تعديل الاسم / حذف / ترتيب)
+   - النصوص: اسم التطبيق، العناوين، الحقوق، التحذير...
+   - التحكم: إيقاف النشر، حد الإعلانات، شريط تنبيه في التطبيق
+   - المستخدمون: كل المسجلين لحظياً، الملف الشخصي، سجل الدخول، إحصاءات اليوم، حظر، تغيير الاسم، حذف الإعلانات
+   - الإعدادات: GitHub للسير الذاتية، نسخ احتياطي JSON، أدوات صيانة
+=====================================================================
+-->
+<style>
+:root{--brand:#0b6b4f;--brand2:#0e8a65;--accent:#f5a524;--danger:#d64545;--info:#2b7de9;
+  --bg:#f1f5f4;--card:#fff;--text:#14231d;--muted:#6a7a73;--line:#e3ebe8;--side:#0d2b22;
+  --shadow:0 2px 10px rgba(11,60,45,.07)}
+[data-theme=dark]{--bg:#0c1411;--card:#15201b;--text:#e8f1ed;--muted:#93a59d;--line:#243630;--side:#08150f;--shadow:0 2px 10px rgba(0,0,0,.4)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:'Cairo',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+button,input,select,textarea{font-family:inherit;font-size:14px;color:inherit}
+.hidden{display:none!important}
+a{color:inherit;text-decoration:none}
+
+.uid{background:var(--bg);border:1px dashed var(--line);padding:10px;border-radius:10px;direction:ltr;
+  word-break:break-all;font-family:monospace;font-size:12px;margin:8px 0}
+
+/* Layout */
+.app{min-height:100vh}
+.content{max-width:1280px;margin:0 auto;padding:14px 14px calc(96px + env(safe-area-inset-bottom));min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.top h2{margin:0;font-size:20px}
+.me{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px;flex-wrap:wrap}
+
+/* القائمة السفلية */
+nav.bottom{position:fixed;bottom:0;inset-inline:0;z-index:40;display:flex;justify-content:flex-start;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 18px rgba(0,0,0,.08);
+  padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav.bottom::-webkit-scrollbar{display:none}
+nav.bottom button.nav{flex:1 0 62px;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:2px;
+  background:none;border:0;color:var(--muted);font-weight:700;font-size:10.5px;padding:7px 2px;border-radius:14px;
+  cursor:pointer;position:relative;transition:.15s}
+nav.bottom button.nav .ic{font-size:20px;line-height:1}
+nav.bottom button.nav.on{color:var(--brand);background:rgba(11,107,79,.12)}
+[data-theme=dark] nav.bottom button.nav.on{color:#6fe0b6;background:rgba(14,138,101,.22)}
+nav.bottom .badge{position:absolute;top:2px;inset-inline-start:calc(50% + 6px);background:var(--danger);color:#fff;
+  border-radius:999px;padding:0 6px;font-size:10px;line-height:16px;min-width:16px;text-align:center}
+@media(min-width:700px){
+  .content{padding:20px 22px calc(100px + env(safe-area-inset-bottom))}
+  .top h2{font-size:23px}
+  nav.bottom button.nav{font-size:13px;flex-direction:row;justify-content:center;gap:8px;padding:11px 8px}
+  nav.bottom button.nav .ic{font-size:20px}
+  nav.bottom .badge{position:static;margin-inline-start:2px}
+}
+@media(min-width:1024px){
+  nav.bottom{inset-inline:0;margin-inline:auto;width:min(1080px,calc(100% - 32px));bottom:16px;
+    border:1px solid var(--line);border-radius:22px;padding:8px;box-shadow:0 10px 34px rgba(0,0,0,.18)}
+  nav.bottom button.nav{font-size:14px}
+  nav.bottom button.nav:hover{background:rgba(11,107,79,.08)}
+  .content{padding-top:26px}
+}
+
+/* Components */
+.btn{border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;background:var(--brand);color:#fff;transition:.15s}
+.btn:active{transform:scale(.97)}.btn[disabled]{opacity:.5;pointer-events:none}
+.btn.alt{background:transparent;color:var(--brand);border:1.5px solid var(--brand)}
+.btn.ghost{background:var(--card);color:var(--text);border:1px solid var(--line)}
+.btn.danger{background:var(--danger)}.btn.warn{background:var(--accent);color:#3a2500}.btn.info{background:var(--info)}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}
+.btn.full{width:100%}
+input,select,textarea{width:100%;padding:9px 11px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--brand)}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-weight:600;font-size:12px;margin:10px 0 4px;color:var(--muted)}
+label.chk{display:flex;align-items:center;gap:8px;color:var(--text);font-size:13px;cursor:pointer}
+label.chk input{width:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+.card h3{margin:0 0 12px;font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
+.stat small{color:var(--muted);display:block}.stat b{font-size:26px;color:var(--brand);display:block;margin-top:2px}
+.stat.red b{color:var(--danger)}.stat.amb b{color:#c47f0a}.stat.blue b{color:var(--info)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.bar{display:grid;grid-template-columns:110px 1fr 34px;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.bar div.t{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar div.t i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));border-radius:6px}
+.spark{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:18px}
+.spark div{flex:1;background:linear-gradient(180deg,var(--brand2),var(--brand));border-radius:5px 5px 0 0;min-height:3px;position:relative}
+.spark div span{position:absolute;top:-16px;inset-inline:0;text-align:center;font-size:10px;color:var(--muted)}
+.spark-l{display:flex;gap:4px;font-size:10px;color:var(--muted)}.spark-l span{flex:1;text-align:center}
+.toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px}
+.toolbar input{grid-column:1/-1}
+@media(min-width:700px){.toolbar input{grid-column:span 2}}
+.bulk{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th,td{padding:10px 12px;text-align:start;border-bottom:1px solid var(--line);vertical-align:middle}
+th{background:var(--bg);font-size:12px;color:var(--muted);position:sticky;top:0;white-space:nowrap}
+tr:last-child td{border-bottom:0}tr:hover td{background:rgba(11,107,79,.04)}
+td .ttl{font-weight:700;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td small{color:var(--muted)}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(11,107,79,.12);color:var(--brand)}
+.pill.r{background:rgba(214,69,69,.14);color:var(--danger)}.pill.y{background:rgba(245,165,36,.2);color:#b8730a}.pill.g{background:var(--line);color:var(--muted)}.pill.b{background:rgba(43,125,233,.15);color:var(--info)}
+.rowact{display:flex;gap:5px;flex-wrap:wrap}
+.pager{display:flex;justify-content:center;gap:8px;align-items:center;margin-top:12px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:grid;place-items:center;padding:12px}
+.modal{background:var(--bg);border-radius:20px;width:100%;max-width:680px;max-height:92vh;overflow:auto;padding:0;overscroll-behavior:contain}
+.modal-head{position:sticky;top:0;z-index:6;display:flex;justify-content:flex-end;padding:9px 10px 3px;background:var(--bg);border-radius:20px 20px 0 0}
+.modal-x{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);
+  background:var(--card);color:var(--text);font-size:15px;font-weight:800;line-height:1;cursor:pointer;box-shadow:var(--shadow);transition:.15s}
+.modal-x:hover{color:#fff;background:var(--danger);border-color:var(--danger)}
+.modal-x:active{transform:scale(.92)}
+.modal-x:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.modal-body{padding:2px 18px 18px}
+.modal h3{margin:0 0 10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toast{position:fixed;bottom:calc(90px + env(safe-area-inset-bottom));inset-inline:0;margin:auto;width:max-content;max-width:92%;background:#14231d;color:#fff;
+  padding:10px 18px;border-radius:12px;z-index:99}
+.empty{text-align:center;color:var(--muted);padding:34px}
+.sk{height:90px;border-radius:14px;background:linear-gradient(90deg,var(--card),var(--line),var(--card));background-size:200% 100%;animation:sk 1.2s infinite;margin-bottom:10px}
+@keyframes sk{to{background-position:-200% 0}}
+.note{background:rgba(245,165,36,.15);border:1px solid rgba(245,165,36,.4);padding:10px 12px;border-radius:12px;font-size:13px;margin-bottom:12px}
+.sec{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:4px 12px 12px;margin-top:12px}
+.sec>b{display:block;margin-top:10px;color:var(--brand)}
+
+/* تبويبات داخلية */
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--line);padding:4px;border-radius:12px;margin-bottom:12px}
+.seg3 button{border:0;background:transparent;padding:10px 4px;border-radius:9px;cursor:pointer;font-weight:700;color:var(--muted)}
+.seg3 button.on{background:var(--card);color:var(--brand);box-shadow:var(--shadow)}
+.toptabs{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:12px;margin-bottom:12px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.toptabs::-webkit-scrollbar{display:none}
+.toptabs button{flex:1 0 auto;border:0;background:transparent;padding:10px 14px;border-radius:9px;cursor:pointer;font-weight:700;color:var(--muted);white-space:nowrap}
+.toptabs button.on{background:var(--card);color:var(--brand);box-shadow:var(--shadow)}
+
+/* القوائم */
+details.lst summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:15px}
+details.lst summary::-webkit-details-marker{display:none}
+details.lst summary::after{content:"▾";margin-inline-start:auto;color:var(--muted)}
+details.lst[open] summary::after{content:"▴"}
+.addrow{display:flex;gap:6px;margin:12px 0 6px}
+.it{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.it:last-child{border-bottom:0}
+.it .pos{width:52px;flex:none;padding:6px 4px;text-align:center;font-weight:700;border-radius:10px}
+.it .iv{flex:1;font-weight:600;min-width:0;word-break:break-word}
+.it small{color:var(--muted);white-space:nowrap}
+.ib{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:var(--card);cursor:pointer;flex:none;line-height:1}
+.ib:active{transform:scale(.92)}
+.ib.dn{color:var(--danger)}
+
+@media(max-width:820px){.two{grid-template-columns:1fr}}
+@media(min-width:1100px){.stats{grid-template-columns:repeat(8,1fr)}.stat b{font-size:24px}}
+@media(max-width:480px){
+  .g2{grid-template-columns:1fr}
+  .bar{grid-template-columns:90px 1fr 28px}
+  .card{padding:13px;border-radius:14px}
+  .top h2{font-size:18px}
+  .pager{flex-wrap:wrap}
+}
+@media(max-width:640px){
+  .tw{border:0;background:transparent;overflow:visible}
+  table{min-width:0;display:block}
+  thead{display:none}
+  tbody{display:grid;gap:10px}
+  tr{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:var(--shadow)}
+  td{display:block;border:0;padding:4px 0}
+  tr:hover td{background:none}
+  td .ttl{max-width:none;white-space:normal}
+  td .rowact{margin-top:4px}
+  td:first-child:has(input[type=checkbox]){float:inline-end;padding:0}
+}
+@media(max-width:640px){
+  .overlay{place-items:end center;padding:0}
+  .modal{border-radius:22px 22px 0 0;max-height:94vh}
+  .modal-head{border-radius:22px 22px 0 0}
+  .modal-body{padding:2px 14px calc(18px + env(safe-area-inset-bottom))}
+}
+@media(pointer:coarse){.btn.sm{padding:8px 12px}input,select,textarea{font-size:16px}}
+@media(min-width:1100px){.modal{max-width:760px}}
+
+:root{--radius:16px;--brand-rgb:11,107,79;--accent:#f5a524}
+.seg3{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))!important}
+.pvbox{display:grid;gap:14px;padding:16px;border-radius:14px;background:var(--bg);border:1px dashed var(--line)}
+.pvc{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px}
+.pvc h4{margin:0 0 6px;font-size:16px}.pvc .row{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;margin:4px 0}
+.pvc .tag{display:inline-block;font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(11,107,79,.1);color:var(--brand);font-weight:600;margin-inline-end:6px}
+.pvc .tag.feat{background:var(--accent);color:#3a2500}
+.pvc .pn{font-weight:800;font-size:13px;color:var(--brand)}
+.colrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sw{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.sw button{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
+.sw button.on{border-color:var(--text);transform:scale(1.12)}
+.sw button.cu{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
+input[type=color]{padding:2px;height:40px;cursor:pointer}
+
+/* ===== تأثيرات البطاقات (تُتحكم من لوحة الإدارة) ===== */
+@property --ang{syntax:"<angle>";initial-value:0deg;inherits:false}
+.fx,.ffx{--c1:#0e8a65;--c2:#6fe0b6;--grad:#0e8a65,#6fe0b6,#0e8a65;--sp:3s;position:relative;isolation:isolate}
+@keyframes fxSpin{to{--ang:360deg}}
+@keyframes fxGlow{0%,100%{box-shadow:0 0 5px -2px var(--c1),var(--shadow)}50%{box-shadow:0 0 22px 1px var(--c1),var(--shadow)}}
+@keyframes fxSweep{0%{transform:translateX(120%) skewX(20deg)}65%,100%{transform:translateX(-330%) skewX(20deg)}}
+@keyframes fxBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.014)}}
+@keyframes fxTw{0%,100%{opacity:0;transform:scale(.4) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(30deg)}}
+.fx-glow,.ffx-glow{animation:up .25s ease both,fxGlow var(--sp) ease-in-out .3s infinite}
+.fx-breathe,.ffx-breathe{animation:up .25s ease both,fxBreathe var(--sp) ease-in-out .3s infinite}
+.fx-neon,.ffx-neon{border-color:var(--c1);box-shadow:0 0 0 1px var(--c1),0 0 16px var(--c1),inset 0 0 14px rgba(255,255,255,.06)}
+.fx-led::before,.ffx-led::before,.fx-led::after,.ffx-led::after{content:"";position:absolute;inset:-2px;border-radius:calc(var(--radius,16px) + 2px);padding:2px;pointer-events:none;
+  background:conic-gradient(from var(--ang),var(--grad));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  animation:fxSpin var(--sp) linear infinite;z-index:2}
+.fx-led::after,.ffx-led::after{filter:blur(9px);opacity:.75;z-index:-1}
+.fx-shimmer,.ffx-shimmer{overflow:hidden}
+.fx-shimmer::after,.ffx-shimmer::after{content:"";position:absolute;top:0;bottom:0;right:0;width:38%;pointer-events:none;z-index:2;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:fxSweep var(--sp) linear infinite}
+[data-theme="dark"] .fx-shimmer::after,[data-theme="dark"] .ffx-shimmer::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent)}
+/* المميزة فقط */
+.ffx-bg-gold{background:linear-gradient(135deg,#fff8e1,#ffe9a8 55%,#fff3cf);border-color:#e6b422}
+[data-theme="dark"] .ffx-bg-gold{background:linear-gradient(135deg,#2e2710,#463813 60%,#2e2710);border-color:#b8891a}
+.ffx-bg-soft{background:linear-gradient(135deg,rgba(245,165,36,.14),rgba(var(--brand-rgb,11,107,79),.08))}
+.ffx-bg-royal{background:linear-gradient(135deg,#1b1f4b,#3a2b78 60%,#5b3fb0);border-color:#8b7bff}
+.ffx-bg-midnight{background:linear-gradient(135deg,#0b0f14,#1c2430 60%,#2a2414);border-color:#c9a227}
+.ffx-dk,.ffx-dk h3,.ffx-dk .row,.ffx-dk .row span,.ffx-dk .hint,.ffx-dk small,.ffx-dk .pn{color:#fff!important}
+.ffx-dk .tag{background:rgba(255,255,255,.14);color:#fff}
+.ffx-dk .tag.feat{background:var(--accent);color:#3a2500}
+.ffx-dk .pub{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25)}
+.ffx-dk .po,.ffx-dk .pk{color:rgba(255,255,255,.75)!important}
+.ffx-dk .mini{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)}
+.ffx-rb{padding-top:32px!important}
+.fribbon{position:absolute;top:0;inset-inline-start:16px;padding:3px 12px 5px;border-radius:0 0 12px 12px;z-index:3;
+  background:linear-gradient(180deg,#ffe27a,#f5a524);color:#3a2500;font-weight:800;font-size:11.5px;box-shadow:0 3px 8px rgba(245,165,36,.45)}
+.fspk{position:absolute;color:#ffd23b;font-style:normal;pointer-events:none;z-index:3;animation:fxTw 2.4s ease-in-out infinite;text-shadow:0 0 6px rgba(255,210,59,.9)}
+.fspk.s1{top:10px;inset-inline-end:56px;font-size:14px}
+.fspk.s2{bottom:14px;inset-inline-start:40%;font-size:11px;animation-delay:.8s}
+.fspk.s3{top:46%;inset-inline-start:8px;font-size:12px;animation-delay:1.5s}
+@media(prefers-reduced-motion:reduce){.fx,.ffx,.fx::before,.fx::after,.ffx::before,.ffx::after,.fspk{animation:none!important}}
+
+.ffx-dk h4{color:#fff}
+
+.pthumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}.pthumbs:empty{display:none}
+.pth{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line)}
+.pth img{width:100%;height:100%;object-fit:cover;display:block}
+.pth .skl{display:block;width:100%;height:100%;background:linear-gradient(90deg,var(--card),var(--line),var(--card));background-size:200% 100%;animation:sk 1.2s infinite}
+.pth button{position:absolute;top:4px;inset-inline-start:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:12px;line-height:1;cursor:pointer}
+
+/* ===== المستخدمون ===== */
+.who{display:flex;gap:10px;align-items:center;min-width:0}.who>div{min-width:0}
+.who b{display:block}.who small{display:block;color:var(--muted);word-break:break-all}
+.av{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:17px;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2))}
+.av.lg{width:64px;height:64px;font-size:26px}
+.trow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.trow:last-child{border-bottom:0}
+.scroll{max-height:320px;overflow:auto}
+.modal .stats{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.modal table{min-width:0}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.kv>div{word-break:break-word}
+@media(max-width:640px){td[data-l]::before{content:attr(data-l);color:var(--muted);font-size:12px;font-weight:700}}
+.hidden{display:none!important}
+body.locked nav.bottom,body.locked #refB{display:none!important}
+
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 13px;border-radius:12px;
+  border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:700;cursor:pointer;box-shadow:var(--shadow);
+  transition:transform .15s,border-color .15s,background .15s,color .15s}
+.iconbtn:hover{border-color:var(--brand);color:var(--brand)}
+.iconbtn:active{transform:scale(.96)}
+.iconbtn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.iconbtn svg{width:19px;height:19px;flex:none}
+.iconbtn.icononly{width:40px;padding:0}
+.iconbtn.spinning svg{animation:iconSpin .8s linear infinite}
+.iconbtn[disabled]{opacity:.6;pointer-events:none}
+@keyframes iconSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.iconbtn.spinning svg{animation:none}}
+.acct{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.acct .av{width:48px;height:48px;font-size:20px}
+.acct .who2{flex:1;min-width:180px}
+.acct .who2 b{display:block;font-size:15px}
+.acct .who2 small{display:block;color:var(--muted);word-break:break-all}
+
+</style>
+<script>try{if(!window.SudanJobsAndroid&&window.parent!==window&&window.parent.SudanJobsAndroid)window.SudanJobsAndroid=window.parent.SudanJobsAndroid;}catch(e){}</script></head>
+<body class="locked">
+
+<div class="app" id="app">
+  <div class="content">
+    <div class="top"><h2 id="title">🔐 دخول المدير</h2>
+      <div class="me"><button class="iconbtn icononly" id="themeB" title="الوضع الليلي" aria-label="الوضع الليلي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></button><button class="iconbtn" id="refB" title="تحديث" aria-label="تحديث"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>تحديث</span></button></div></div>
+    <div id="view"><div class="card" style="max-width:420px;margin:auto;text-align:center"><h3>لوحة إدارة وظائف السودان</h3><p style="color:var(--muted)">جارٍ التحميل…</p><div class="sk"></div></div></div>
+  </div>
+</div>
+<nav class="bottom" aria-label="القائمة الرئيسية">
+  <button class="nav on" data-t="dash"><span class="ic">📊</span><span>الرئيسية</span></button>
+  <button class="nav" data-t="jobs"><span class="ic">📋</span><span>الإعلانات</span></button>
+  <button class="nav" data-t="reports"><span class="ic">🚩</span><span>البلاغات</span><span class="badge hidden" id="bRep">0</span></button>
+  <button class="nav" data-t="users"><span class="ic">👥</span><span>المستخدمون</span></button>
+  <button class="nav" data-t="stars"><span class="ic">⭐</span><span>النجوم</span></button>
+  <button class="nav" data-t="notifications"><span class="ic">🔔</span><span>الإشعارات</span></button>
+  <button class="nav" data-t="content"><span class="ic">🧩</span><span>المحتوى</span></button>
+  <button class="nav" data-t="settings"><span class="ic">⚙️</span><span>الإعدادات</span></button>
+</nav>
+<div id="mroot"></div>
+<script>
+window.__adminBooted=false;
+setTimeout(function(){if(!window.__adminBooted){var v=document.getElementById("view");if(v)v.innerHTML='<div class="card" style="max-width:420px;margin:auto;text-align:center"><h3>تعذّر تحميل لوحة الإدارة</h3><p style="color:var(--muted)">تحقق من الاتصال بالإنترنت ثم أعد المحاولة.</p><button class="btn" onclick="location.reload()">إعادة التحميل</button></div>';}},9000);
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, getDocs, getDoc, doc, setDoc, addDoc, updateDoc, deleteDoc, writeBatch, deleteField,
+  query, orderBy, limit, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+/* الدخول يدوي فقط: لا تضع بريدًا أو كلمة مرور في هذا الملف. */
+const AUTO_LOGIN = { email: "", pass: "" };
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCU7jCtHUgYN31fRL--qsyAgcS3k2Rm130",
+  authDomain: "sudan-jobs-akowd.firebaseapp.com",
+  projectId: "sudan-jobs-akowd",
+  storageBucket: "sudan-jobs-akowd.firebasestorage.app",
+  messagingSenderId: "591424440261",
+  appId: "1:591424440261:web:21142f8b9ecd38fba1edac"
+};
+// اسم مستقل "admin" حتى لا يختلط دخول المدير بدخول مستخدم التطبيق على نفس الدومين
+const fb = initializeApp(firebaseConfig,"admin"), db = getFirestore(fb), auth = getAuth(fb);
+
+/* ---------- القيم الافتراضية (تُستبدل بما تحفظه من لوحة المحتوى) ---------- */
+const DEF={
+  states:["الخرطوم","الجزيرة","النيل الأبيض","النيل الأزرق","سنار","القضارف","كسلا","البحر الأحمر","نهر النيل","الشمالية","شمال كردفان","جنوب كردفان","غرب كردفان","شمال دارفور","جنوب دارفور","غرب دارفور","وسط دارفور","شرق دارفور","خارج السودان"],
+  cats:["إدارة وأعمال","محاسبة ومالية","هندسة","تقنية المعلومات","طب وصحة","تعليم وتدريب","مبيعات وتسويق","خدمة عملاء","سائقون ونقل","عمال ومهن حرفية","أمن وحراسة","مطاعم وضيافة","زراعة وثروة حيوانية","منظمات ومشاريع","قانون","أخرى"],
+  types:["دوام كامل","دوام جزئي","عقد","عمل حر","تدريب"],
+  edu:["بدون مؤهل","ابتدائي / متوسط","ثانوي","دبلوم","بكالوريوس","دبلوم عالي","ماجستير","دكتوراه"],
+  exp:["بدون خبرة","أقل من سنة","1 - 2 سنة","3 - 5 سنوات","6 - 10 سنوات","أكثر من 10 سنوات"],
+  reasons:["احتيال / طلب مبالغ مالية","إعلان مكرر","معلومات غير صحيحة","محتوى غير لائق","أخرى"],
+  appName:"وظائف السودان",
+  heroTitle:"ابحث عن وظيفتك أو اعثر على الموظف المناسب",
+  heroSub:"إعلانات مجانية في جميع ولايات السودان",
+  searchPh:"ابحث: محاسب، سائق، مهندس...",
+  footNote:"منصة مجانية لربط أصحاب العمل بالباحثين عن عمل",
+  creditText:"تم تصميم التطبيق من قبل مؤسسة المثنى للإبداع الرقمي",
+  rightsText:"جميع الحقوق محفوظة لسنة 2026™",
+  warnText:"⚠️ لا تدفع أي مبالغ مقابل الحصول على وظيفة. أبلغ عن أي إعلان مشبوه.",
+  maxAds:10, postingOn:true, reviewOn:true, announceOn:false, announceText:"", announceType:"info",
+  fx:{on:false,effect:"led",color:"green",c1:"#0e8a65",c2:"#6fe0b6",speed:"normal"},
+  ffx:{on:false,effect:"led",color:"gold",c1:"#f5a524",c2:"#ffe08a",speed:"normal",bg:"gold",ribbon:true,sparkle:true}
+};
+const LISTS=[
+  {k:"states",n:"الولايات",i:"📍",f:"state",one:"ولاية"},
+  {k:"cats",n:"التخصصات",i:"💼",f:"category",one:"تخصص"},
+  {k:"types",n:"أنواع الدوام",i:"🕒",f:"type",one:"نوع دوام"},
+  {k:"edu",n:"المؤهلات العلمية",i:"🎓",f:"education",one:"مؤهل"},
+  {k:"exp",n:"سنوات الخبرة",i:"🧰",f:"experience",one:"خيار"},
+  {k:"reasons",n:"أسباب البلاغ",i:"🚩",f:null,one:"سبب"}];
+const PER=20;
+
+const $=(s,r=document)=>r.querySelector(s);
+const ENT={"&":"&"+"amp;","<":"&"+"lt;",">":"&"+"gt;",'"':"&"+"quot;","'":"&"+"#39;"};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>ENT[c]);
+const opts=(a,ph)=>(ph?`<option value="">${ph}</option>`:"")+a.map(x=>`<option>${esc(x)}</option>`).join("");
+const selOpts=(list,cur,ph)=>{const a=[...list];if(cur&&!a.includes(cur))a.push(cur);
+  return (ph?`<option value="">${ph}</option>`:"")+a.map(x=>`<option${x===cur?" selected":""}>${esc(x)}</option>`).join("")};
+const ms=t=>t?.toMillis?t.toMillis():0;
+const fdate=t=>ms(t)?new Date(ms(t)).toLocaleString("ar",{dateStyle:"medium",timeStyle:"short"}):"—";
+const toast=m=>{const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)};
+const errTxt=e=>({"permission-denied":"ليس لديك صلاحية — تأكد من نشر قواعد Firestore الموجودة آخر الملف","auth/invalid-credential":"بيانات الدخول غير صحيحة",
+  "auth/unauthorized-domain":"الدومين غير مصرّح به في Firebase"}[e&&e.code]||(e&&e.message)||"خطأ");
+const rid=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,"0")).join("");
+const b64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(f)});
+
+/* صور الإعلانات (Base64 داخل مجموعة jobimgs) */
+const MAX_IMGS=4, IMGC=new Map(), imgSrc=b=>"data:image/jpeg;base64,"+b;
+async function compressImg(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej({message:"تعذّر قراءة الصورة"});i.src=url});
+    for(const max of [1000,800,640,480]){
+      const sc=Math.min(1,max/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*sc)),h=Math.max(1,Math.round(img.height*sc));
+      const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
+      for(const q of [.75,.62,.5]){const d=c.toDataURL("image/jpeg",q);if(d.length<=330000)return d.split(",")[1]}
+    }
+    throw {message:"الصورة كبيرة جداً"};
+  }finally{URL.revokeObjectURL(url)}
+}
+async function getImg(id){
+  if(IMGC.has(id))return IMGC.get(id);
+  try{const d=await getDoc(doc(db,"jobimgs",id));let b=d.exists()?String(d.data().data||""):"";if(!/^[A-Za-z0-9+\/=]*$/.test(b))b="";if(b)IMGC.set(id,b);return b}catch{return""}
+}
+async function delImgs(ids){for(const id of(ids||[])){try{await deleteDoc(doc(db,"jobimgs",id));IMGC.delete(id)}catch(e){console.warn(e)}}}
+const mapHref=j=>{const u=String(j.mapUrl||"").trim();if(/^https?:\/\//i.test(u))return u;
+  const la=Number(j.lat),ln=Number(j.lng);return(j.lat!=null&&j.lng!=null&&j.lat!==""&&isFinite(la)&&isFinite(ln))?`https://www.google.com/maps?q=${la},${ln}`:""};
+
+let ADMIN_OK=false;
+const D={jobs:[],reports:[],favs:[],blocked:[],adsSettings:null,starsSettings:null,cfg:JSON.parse(JSON.stringify(DEF))};
+const S={tab:"dash",page:1,f:{q:"",state:"",cat:"",type:"",status:"",kind:"",sort:"new"},sel:new Set(),me:null,ct:"lists",open:"",stab:"system"};
+
+function mergeCfg(st){
+  const c=JSON.parse(JSON.stringify(DEF));
+  if(st) for(const k in st){ if(k==="updatedAt") continue;
+    if(Array.isArray(DEF[k])){ if(Array.isArray(st[k])&&st[k].length) c[k]=st[k]; }
+    else if(DEF[k]&&typeof DEF[k]==='object'){ if(st[k]&&typeof st[k]==='object') c[k]=Object.assign({},DEF[k],st[k]); }
+    else if(st[k]!==undefined) c[k]=st[k]; }
+  return c;
+}
+async function saveCfg(p){
+  await setDoc(doc(db,"settings","config"),{...p,updatedAt:serverTimestamp()},{merge:true});
+  Object.assign(D.cfg,p);
+}
+
+/* ---------- Theme ---------- */
+const ICON_MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>',ICON_SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const setTheme=t=>{document.documentElement.dataset.theme=t;const b=$("#themeB");b.innerHTML=t==="dark"?ICON_SUN:ICON_MOON;const lbl=t==="dark"?"الوضع النهاري":"الوضع الليلي";b.title=lbl;b.setAttribute("aria-label",lbl);try{localStorage.setItem("at",t)}catch{}};
+setTheme((()=>{try{return localStorage.getItem("at")}catch{}})()||"light");
+$("#themeB").onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
+
+/* ---------- Data ---------- */
+async function loadAll(){
+  if(!ADMIN_OK) return;
+  $("#view").innerHTML=`<div class="sk"></div>`.repeat(3);
+  const get=async(name,q)=>{try{return (await getDocs(q||collection(db,name))).docs.map(d=>({id:d.id,...d.data()}))}catch(e){console.error(name,e);toast(`تعذّر تحميل ${name}: ${errTxt(e)}`);return []}};
+  [D.jobs,D.reports,D.favs,D.blocked]=await Promise.all([
+    get("jobs",query(collection(db,"jobs"),orderBy("createdAt","desc"),limit(2000))),
+    get("reports",query(collection(db,"reports"),orderBy("createdAt","desc"),limit(500))),
+    get("favorites",query(collection(db,"favorites"),limit(5000))),
+    get("blocked")]);
+  D.jobs.forEach(j=>{j.views=Number(j.views)||0;if(j.imgIds&&!Array.isArray(j.imgIds))j.imgIds=[]});
+  try{ const sd=await getDoc(doc(db,"settings","ads")); D.adsSettings=sd.exists()?sd.data():null; }catch(e){ D.adsSettings=null; }
+  try{ const ic=await getDoc(doc(db,"settings","icon")); D.iconSettings=ic.exists()?ic.data():null; }catch(e){ D.iconSettings=null; }
+  try{ const st=await getDoc(doc(db,"settings","stars")); D.starsSettings=st.exists()?st.data():null; }catch(e){ D.starsSettings=null; }
+  try{ const cd=await getDoc(doc(db,"settings","config")); D.cfg=mergeCfg(cd.exists()?cd.data():null); }catch(e){ D.cfg=mergeCfg(null); }
+  const n=D.reports.length; const b=$("#bRep"); b.textContent=n; b.classList.toggle("hidden",!n);
+}
+$("#refB").onclick=async()=>{const b=$("#refB");b.classList.add("spinning");b.disabled=true;try{await loadAll();nav(S.tab);toast("تم التحديث")}finally{b.classList.remove("spinning");b.disabled=false}};
+
+/* ===== زر الرجوع في الهاتف: كل صفحة أو نافذة تُسجَّل في History مثل تطبيق وظائف السودان =====
+   الرجوع يغلق النافذة المنبثقة أولاً، ثم يرجع للتبويب/التبويب الداخلي السابق،
+   ثم للرئيسية، وعند نقطة الجذر يعرض تنبيهاً والضغطة التالية يعالجها النظام (خروج). */
+const LAYERS=[];let _pend=false,_sup=0,_ovSeq=0,_rootReady=false,MODAL_L=null;
+const _pageState=()=>({a:1,tab:S.tab,ct:S.ct,stab:S.stab});
+const _hu=st=>st.root?"#admin-root":st.ov?`#admin/${st.tab||S.tab}/modal${st.ov}`:`#admin/${st.tab}`+(st.tab==="content"?"/"+(st.ct||"lists"):st.tab==="stars"?"/"+(st.stab||"system"):"");
+function _histPush(state){try{if(_pend){_pend=false;history.replaceState(state,"",_hu(state))}else history.pushState(state,"",_hu(state))}catch{}}
+function _schedBack(){_pend=true;setTimeout(()=>{if(_pend){_pend=false;_sup++;try{history.back()}catch{_sup--}}},0)}
+function pushLayer(cleanup){
+  const L={done:false};
+  L.cleanup=()=>{L.done=true;cleanup()};
+  L.close=()=>{if(L.done)return;const i=LAYERS.indexOf(L);if(i>=0)LAYERS.splice(i,1);L.cleanup();_schedBack()};
+  LAYERS.push(L);_histPush({a:1,ov:++_ovSeq,tab:S.tab});return L;
+}
+function _ensureRoot(){
+  if(_rootReady)return;_rootReady=true;
+  try{history.replaceState({a:1,root:true},"","#admin-root");history.pushState(_pageState(),"",_hu(_pageState()))}catch{}
+}
+window.addEventListener("popstate",e=>{
+  if(_sup>0){_sup--;return}
+  const L=LAYERS.pop();if(L){L.cleanup();return}   /* يغلق أعلى نافذة مفتوحة */
+  const st=e.state||{};
+  if(!ADMIN_OK){showGate();if(st.root)toast("اضغط مرة أخرى للخروج من التطبيق");return}
+  if(st.tab&&TITLES[st.tab]){
+    if(st.ct)S.ct=st.ct;
+    if(st.stab)S.stab=st.stab;
+    nav(st.tab,false);
+  }else if(st.ov){
+    history.back();
+  }else if(st.root){
+    if(S.tab!=="dash")nav("dash",false);
+    toast("اضغط مرة أخرى للخروج من التطبيق");
+  }
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&MODAL_L)closeM()});
+
+/* ---------- Nav ---------- */
+const TITLES={dash:"📊 نظرة عامة",jobs:"📋 إدارة الإعلانات",reports:"🚩 البلاغات",users:"👥 المستخدمون",stars:"⭐ النجوم",notifications:"🔔 الإشعارات",content:"🧩 المحتوى والقوائم",settings:"⚙️ الإعدادات"};
+document.querySelectorAll("nav.bottom button[data-t]").forEach(b=>b.onclick=()=>{S.page=1;S.sel.clear();nav(b.dataset.t)});
+function nav(t,push=true){if(!ADMIN_OK){showGate();return}const changed=t!==S.tab;S.tab=t;
+  document.querySelectorAll("nav.bottom button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  $("#title").textContent=TITLES[t];({dash,jobs,reports,users,stars,notifications,content,settings})[t]();window.scrollTo(0,0);
+  if(push){if(!_rootReady)_ensureRoot();else if(changed)_histPush(_pageState())}}
+const refresh=async()=>{await loadAll();nav(S.tab)};
+
+/* ---------- Modal ---------- */
+function _modalClean(){$("#mroot").innerHTML="";document.body.style.overflow="";MODAL_L=null}
+function modal(html,mount){
+  $("#mroot").innerHTML=`<div class="overlay"><div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><button type="button" class="modal-x" aria-label="إغلاق" title="إغلاق">✕</button></div><div class="modal-body">${html}</div></div></div>`;
+  document.body.style.overflow="hidden";
+  const o=$(".overlay"),m=$(".modal");
+  o.onclick=e=>{if(e.target===o)closeM()};
+  $(".modal-x",m).onclick=()=>closeM();
+  if(!MODAL_L)MODAL_L=pushLayer(_modalClean);
+  mount&&mount(m);
+}
+function closeM(){if(MODAL_L)MODAL_L.close();else _modalClean()}window.closeM=closeM;
+const confirmM=(msg,fn,label="تأكيد")=>modal(`<h3>${esc(msg)}</h3><div style="display:flex;gap:8px;margin-top:14px">
+  <button class="btn danger" id="cy">${label}</button><button class="btn ghost" onclick="closeM()">إلغاء</button></div>`,
+  m=>$("#cy",m).onclick=async()=>{$("#cy",m).disabled=true;try{await fn();closeM()}catch(e){toast(errTxt(e));closeM()}});
+/* نوافذ تأكيد/إدخال جميلة بدل confirm/prompt الأصلية — تطفو فوق أي نافذة مفتوحة دون إغلاقها */
+function askDialog({title,msg="",yes="تأكيد",danger=true,input=null}){
+  return new Promise(res=>{
+    const el=document.createElement("div"); el.className="overlay"; el.style.zIndex=200;
+    el.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="max-width:480px"><div class="modal-head"><button type="button" class="modal-x" data-n aria-label="إغلاق" title="إغلاق">✕</button></div><div class="modal-body">
+      <h3 style="margin-top:0">${esc(title)}</h3>
+      ${msg?`<p style="text-align:center;line-height:1.9">${esc(msg)}</p>`:""}
+      ${input?`<label>${esc(input.label)}</label><textarea data-in maxlength="${input.max||300}" style="min-height:80px" placeholder="${esc(input.placeholder||"")}"></textarea>`:""}
+      <div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="btn ${danger?"danger":""}" data-y>${esc(yes)}</button><button type="button" class="btn ghost" data-n>إلغاء</button></div>
+    </div></div>`;
+    document.body.appendChild(el);
+    let done=false;
+    const finish=v=>{ if(done)return; done=true; res(v); L.close(); };
+    const onKey=e=>{ if(e.key==="Escape"){ e.stopPropagation(); finish(input?null:false); } };
+    document.addEventListener("keydown",onKey,true);
+    const L=pushLayer(()=>{ document.removeEventListener("keydown",onKey,true); el.remove(); if(!done){ done=true; res(input?null:false); } });
+    el.onclick=e=>{ if(e.target===el||e.target.closest("[data-n]")) finish(input?null:false);
+      else if(e.target.closest("[data-y]")) finish(input?el.querySelector("[data-in]").value:true); };
+    const ta=el.querySelector("[data-in]"); if(ta) setTimeout(()=>ta.focus(),50);
+  });
+}
+const askConfirm=(title,msg,yes="تأكيد",danger=true)=>askDialog({title,msg,yes,danger});
+const askPrompt=(title,label,yes="تأكيد")=>askDialog({title,yes,danger:false,input:{label,placeholder:"اكتب هنا… (اختياري)"}});
+
+/* ---------- Batch helpers ---------- */
+async function batchUpd(ids,data){
+  for(let i=0;i<ids.length;i+=400){const wb=writeBatch(db);
+    ids.slice(i,i+400).forEach(id=>wb.update(doc(db,"jobs",id),data));await wb.commit()}
+}
+async function delJobs(ids){
+  await rmCvs(ids);
+  const imgIds=D.jobs.filter(j=>ids.includes(j.id)).flatMap(j=>j.imgIds||[]);
+  if(imgIds.length) await delImgs(imgIds);
+  for(let i=0;i<ids.length;i+=400){const wb=writeBatch(db);ids.slice(i,i+400).forEach(id=>wb.delete(doc(db,"jobs",id)));await wb.commit()}
+}
+
+/* ============ Dashboard ============ */
+
+/* ===== مراجعة الإعلانات + رسالة الإدارة للكل ===== */
+const WORKER_URL="https://sudan-jobs-cv.akowdnet.workers.dev";
+async function workerCall(path,payload){try{const t=await auth.currentUser.getIdToken();const r=await fetch(WORKER_URL+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+t},body:JSON.stringify(payload)});return await r.json().catch(()=>({}))}catch(e){console.warn(path,e);return{}}}
+async function decideJob(id,approve){
+  const j=D.jobs.find(x=>x.id===id); if(!j)return;
+  let note="";
+  if(!approve){ note=await askPrompt("⛔ رفض الإعلان","سبب الرفض (اختياري، سيظهر لصاحب الإعلان)","رفض الإعلان"); if(note===null)return; }
+  try{
+    await updateDoc(doc(db,"jobs",id),approve?{status:"active",approvedAt:serverTimestamp(),reviewedAt:serverTimestamp(),reviewNote:""}:{status:"rejected",reviewedAt:serverTimestamp(),reviewNote:String(note).slice(0,300)});
+    if(j.uid&&j.uid!=="admin") await addDoc(collection(db,"notifications"),{audience:"user",recipientUid:j.uid,senderUid:auth.currentUser.uid,type:approve?"job_approved":"job_rejected",jobId:id,
+      title:approve?"✅ تمت الموافقة على إعلانك":"⛔ رُفض إعلانك",body:(j.title||"")+(approve?" — أصبح منشوراً الآن":(note?" — السبب: "+note:"")),readBy:[],createdAt:serverTimestamp()});
+    workerCall("/notify-decision",{jobId:id,decision:approve?"approved":"rejected"});
+    if(approve) workerCall("/notify-job",{jobId:id});
+    toast(approve?"تمت الموافقة ونُشر الإعلان ✅":"تم رفض الإعلان"); closeM(); await refresh();
+  }catch(e){toast(errTxt(e))}
+}
+
+function dash(){
+  const J=D.jobs, act=J.filter(j=>j.status==="active"), now=Date.now(), DAY=864e5;
+  const today=J.filter(j=>now-ms(j.createdAt)<DAY).length, week=J.filter(j=>now-ms(j.createdAt)<7*DAY).length;
+  const views=J.reduce((s,j)=>s+(j.views||0),0), users=new Set(J.map(j=>j.uid)).size;
+  const hire=J.filter(j=>j.kind!=="seek").length, seek=J.length-hire;
+  const count=(arr,key)=>{const m={};arr.forEach(j=>{const k=j[key]||"—";m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+  const bars=(rows,max=8)=>{const top=rows.slice(0,max),mx=top[0]?.[1]||1;
+    return top.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><div class="t"><i style="width:${v/mx*100}%"></i></div><b>${v}</b></div>`).join("")||`<div class="empty">لا بيانات</div>`};
+  const days=[...Array(14)].map((_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(13-i));return d});
+  const per=days.map(d=>J.filter(j=>{const t=ms(j.createdAt);return t>=d.getTime()&&t<d.getTime()+DAY}).length), pm=Math.max(...per,1);
+  const pend=J.filter(j=>j.status==="pending_review");
+  const st=[];
+  st.push(`<span class="pill ${D.cfg.reviewOn!==false?"y":"g"}">🛡 مراجعة الإعلانات ${D.cfg.reviewOn!==false?"مفعّلة":"متوقفة"}</span>`);
+  if(D.cfg.postingOn===false) st.push(`<span class="pill r">⏸ النشر متوقف</span>`);
+  if(D.cfg.announceOn) st.push(`<span class="pill y">📢 شريط التنبيه مفعّل</span>`);
+  $("#view").innerHTML=`
+    <div class="card"><h3>⚡ إجراءات سريعة</h3>
+      <div class="rowact"><button class="btn" id="qh">➕ إعلان «مطلوب موظف»</button><button class="btn" id="qs">➕ إعلان «أبحث عن عمل»</button>
+        <button class="btn alt" id="qc">🧩 تعديل القوائم والنصوص</button></div>
+      ${st.length?`<div class="rowact" style="margin-top:10px">${st.join("")}</div>`:""}</div>
+    ${pend.length?`<div class="card"><h3>⏳ إعلانات بانتظار المراجعة (${pend.length})</h3>${pend.map(j=>`<div class="rowact" style="justify-content:space-between;border-top:1px solid var(--line,#eee);padding:10px 0"><span><b>${esc(j.title)}</b><br><small>${esc(j.state)} • ${esc(j.category)} • ${esc(j.ownerName||j.company||j.fullName||"")} • ${fdate(j.createdAt)}</small></span><span class="rowact"><button class="btn alt sm" data-v="${j.id}">عرض</button><button class="btn sm" data-ap="${j.id}">✅ موافقة ونشر</button><button class="btn danger sm" data-rj="${j.id}">⛔ رفض</button></span></div>`).join("")}</div>`:""}
+    <div class="stats">
+      <div class="stat"><small>إجمالي الإعلانات</small><b>${J.length}</b></div>
+      <div class="stat"><small>المنشورة</small><b>${act.length}</b></div>
+      <div class="stat blue"><small>اليوم</small><b>${today}</b></div>
+      <div class="stat blue"><small>آخر 7 أيام</small><b>${week}</b></div>
+      <div class="stat amb"><small>المشاهدات</small><b>${views.toLocaleString("ar")}</b></div>
+      <div class="stat"><small>الناشرون</small><b>${users}</b></div>
+      <div class="stat amb"><small>مفضلات</small><b>${D.favs.length}</b></div>
+      <div class="stat red"><small>بلاغات مفتوحة</small><b>${D.reports.length}</b></div>
+    </div>
+    <div class="card"><h3>الإعلانات الجديدة — آخر 14 يوماً</h3>
+      <div class="spark">${per.map(v=>`<div style="height:${v/pm*100}%"><span>${v||""}</span></div>`).join("")}</div>
+      <div class="spark-l">${days.map(d=>`<span>${d.getDate()}</span>`).join("")}</div></div>
+    <div class="two">
+      <div class="card"><h3>حسب الولاية</h3>${bars(count(J,"state"))}</div>
+      <div class="card"><h3>حسب التخصص</h3>${bars(count(J,"category"))}</div>
+      <div class="card"><h3>حسب نوع الدوام</h3>${bars(count(J,"type"),5)}</div>
+      <div class="card"><h3>نوع الإعلان</h3>${bars([["مطلوب موظفين",hire],["باحثون عن عمل",seek]])}
+        <h3 style="margin-top:14px">الحالة</h3>${bars([["منشور",act.length],["مغلق",J.length-act.length],["مميز",J.filter(j=>j.featured).length]])}</div>
+    </div>
+    <div class="card"><h3>أعلى الإعلانات مشاهدة</h3>${J.length?`<div class="tw"><table><tbody>${[...J].sort((a,b)=>(b.views||0)-(a.views||0)).slice(0,6)
+      .map(j=>`<tr><td><div class="ttl">${esc(j.title)}</div><small>${esc(j.state)}</small></td><td>👁 ${j.views||0}</td><td><button class="btn alt sm" data-v="${j.id}">فتح</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">لا إعلانات</div>`}</div>`;
+  $("#view").querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>viewJob(b.dataset.v));
+  $("#qh").onclick=()=>jobForm(null,null,"hire");
+  $("#qs").onclick=()=>jobForm(null,null,"seek");
+  $("#qc").onclick=()=>nav("content");
+  $("#view").querySelectorAll("[data-ap]").forEach(b=>b.onclick=()=>decideJob(b.dataset.ap,true));
+  $("#view").querySelectorAll("[data-rj]").forEach(b=>b.onclick=()=>decideJob(b.dataset.rj,false));
+}
+
+/* ============ Jobs ============ */
+function favCount(id){return D.favs.filter(f=>f.jobId===id).length}
+function jobsFiltered(){
+  const {q,state,cat,type,status,kind,sort}=S.f,t=q.trim().toLowerCase();
+  let r=D.jobs.filter(j=>(!state||j.state===state)&&(!cat||j.category===cat)&&(!type||j.type===type)&&
+    (!status||(status==="featured"?j.featured:j.status===status))&&(!kind||(j.kind||"hire")===kind)&&
+    (!t||[j.title,j.company,j.fullName,j.phone,j.email,j.ownerName,j.uid,j.id,j.city].join(" ").toLowerCase().includes(t)));
+  const by={new:(a,b)=>ms(b.createdAt)-ms(a.createdAt),old:(a,b)=>ms(a.createdAt)-ms(b.createdAt),views:(a,b)=>(b.views||0)-(a.views||0)};
+  return r.sort(by[sort]);
+}
+function jobs(){
+  const f=S.f;
+  $("#view").innerHTML=`
+    <div class="toolbar">
+      <input id="fq" placeholder="بحث: عنوان، شركة، اسم، هاتف، بريد، UID..." value="${esc(f.q)}">
+      <select id="fs">${opts(D.cfg.states,"كل الولايات")}</select><select id="fc">${opts(D.cfg.cats,"كل التخصصات")}</select>
+      <select id="ft">${opts(D.cfg.types,"كل الأنواع")}</select>
+      <select id="fst"><option value="">كل الحالات</option><option value="pending_review">⏳ بانتظار المراجعة</option><option value="active">منشور</option><option value="rejected">مرفوض</option><option value="closed">مغلق</option><option value="featured">مميز</option></select>
+      <select id="fk"><option value="">كل الإعلانات</option><option value="hire">مطلوب موظف</option><option value="seek">أبحث عن عمل</option></select>
+      <select id="fo"><option value="new">الأحدث</option><option value="old">الأقدم</option><option value="views">الأكثر مشاهدة</option></select>
+      <button class="btn" id="addJ">➕ إعلان جديد</button>
+      <button class="btn ghost" id="exp">⬇ تصدير CSV</button>
+    </div>
+    <div class="bulk hidden" id="bulk"><b id="selN"></b>
+      <button class="btn sm" data-b="activate">نشر</button><button class="btn warn sm" data-b="close">إغلاق</button>
+      <button class="btn info sm" data-b="feature">⭐ تمييز</button><button class="btn ghost sm" data-b="unfeature">إلغاء التمييز</button>
+      <button class="btn ghost sm" data-b="renew">🔄 تجديد</button><button class="btn ghost sm" data-b="set">✏️ تغيير حقل</button>
+      <button class="btn danger sm" data-b="delete">حذف</button><button class="btn ghost sm" data-b="clear">إلغاء التحديد</button></div>
+    <div id="tbl"></div>`;
+  [["fs","state"],["fc","cat"],["ft","type"],["fst","status"],["fk","kind"],["fo","sort"]].forEach(([id,k])=>{const el=$("#"+id);el.value=f[k];el.onchange=()=>{f[k]=el.value;S.page=1;drawJobs()}});
+  let tm;$("#fq").oninput=e=>{clearTimeout(tm);tm=setTimeout(()=>{f.q=e.target.value;S.page=1;drawJobs()},250)};
+  $("#exp").onclick=exportCSV;
+  $("#addJ").onclick=()=>jobForm(null,null,"hire");
+  $("#bulk").onclick=e=>{const b=e.target.closest("[data-b]");if(b)bulk(b.dataset.b)};
+  drawJobs();
+}
+function drawJobs(){
+  const all=jobsFiltered(),pages=Math.max(1,Math.ceil(all.length/PER));S.page=Math.min(S.page,pages);
+  const rows=all.slice((S.page-1)*PER,S.page*PER);
+  $("#tbl").innerHTML=all.length?`<div class="tw"><table><thead><tr>
+    <th><input type="checkbox" id="ca" style="width:auto"></th><th>الإعلان</th><th>الناشر</th><th>الحالة</th><th>👁</th><th>❤️</th><th>التاريخ</th><th>إجراءات</th></tr></thead><tbody>
+    ${rows.map(j=>`<tr><td><input type="checkbox" class="ck" data-id="${j.id}" style="width:auto" ${S.sel.has(j.id)?"checked":""}></td>
+      <td><div class="ttl">${esc(j.title)}</div><small>${esc(j.state)} • ${esc(j.category)} • ${j.kind==="seek"?"باحث عن عمل":"مطلوب موظف"}</small></td>
+      <td><small>${esc(j.kind==="seek"?(j.fullName||j.company||j.ownerName||"—"):(j.company||j.ownerName||"—"))}<br><span dir="ltr">${esc(j.phone||"")}</span></small></td>
+      <td>${j.status==="active"?`<span class="pill">منشور</span>`:j.status==="pending_review"?`<span class="pill y">⏳ مراجعة</span>`:j.status==="rejected"?`<span class="pill r">مرفوض</span>`:`<span class="pill g">مغلق</span>`} ${j.featured?`<span class="pill y">⭐</span>`:""}</td>
+      <td>${j.views||0}</td><td>${favCount(j.id)}</td><td><small>${fdate(j.createdAt)}</small></td>
+      <td><div class="rowact"><button class="btn alt sm" data-a="view" data-id="${j.id}">عرض</button>
+        <button class="btn ghost sm" data-a="edit" data-id="${j.id}">تعديل</button>
+        <button class="btn danger sm" data-a="del" data-id="${j.id}">حذف</button></div></td></tr>`).join("")}
+    </tbody></table></div>
+    <div class="pager"><button class="btn ghost sm" id="pp" ${S.page<=1?"disabled":""}>السابق</button>
+      <span>${S.page} / ${pages} — ${all.length} إعلان</span><button class="btn ghost sm" id="pn" ${S.page>=pages?"disabled":""}>التالي</button></div>`
+    :`<div class="empty card">لا توجد نتائج</div>`;
+  const t=$("#tbl");if(!all.length){updBulk();return}
+  $("#pp").onclick=()=>{S.page--;drawJobs()};$("#pn").onclick=()=>{S.page++;drawJobs()};
+  $("#ca").onchange=e=>{rows.forEach(j=>e.target.checked?S.sel.add(j.id):S.sel.delete(j.id));drawJobs()};
+  t.querySelectorAll(".ck").forEach(c=>c.onchange=()=>{c.checked?S.sel.add(c.dataset.id):S.sel.delete(c.dataset.id);updBulk()});
+  t.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const id=b.dataset.id,a=b.dataset.a;
+    a==="view"?viewJob(id):a==="edit"?jobForm(id):delJob(id)});
+  updBulk();
+}
+function updBulk(){const n=S.sel.size,b=$("#bulk");if(!b)return;b.classList.toggle("hidden",!n);$("#selN").textContent=`${n} محدد`}
+
+async function bulk(a){
+  const ids=[...S.sel];if(a==="clear"){S.sel.clear();return drawJobs()}
+  if(a==="set") return bulkSet(ids);
+  const run=async()=>{
+    if(a==="delete") await delJobs(ids);
+    else await batchUpd(ids,a==="activate"?{status:"active"}:a==="close"?{status:"closed"}:a==="feature"?{featured:true}:a==="unfeature"?{featured:false}:{createdAt:serverTimestamp()});
+    toast("تم تنفيذ الإجراء");S.sel.clear();await refresh()};
+  a==="delete"?confirmM(`حذف ${ids.length} إعلان نهائياً؟`,run,"حذف"):run().catch(e=>toast(errTxt(e)));
+}
+function bulkSet(ids){
+  const F={state:["الولاية","states"],category:["التخصص","cats"],type:["نوع الدوام","types"]};
+  modal(`<h3>✏️ تغيير حقل لـ ${ids.length} إعلان</h3>
+    <label>الحقل</label><select id="bf">${Object.entries(F).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("")}</select>
+    <label>القيمة الجديدة</label><select id="bv"></select>
+    <div class="rowact" style="margin-top:14px"><button class="btn" id="bok">تطبيق</button><button class="btn ghost" onclick="closeM()">إلغاء</button></div>`,
+  m=>{const fill=()=>{$("#bv",m).innerHTML=opts(D.cfg[F[$("#bf",m).value][1]])};
+    $("#bf",m).onchange=fill;fill();
+    $("#bok",m).onclick=async()=>{try{$("#bok",m).disabled=true;await batchUpd(ids,{[$("#bf",m).value]:$("#bv",m).value});
+      toast("تم التغيير");closeM();S.sel.clear();await refresh()}catch(e){toast(errTxt(e));$("#bok",m).disabled=false}}});
+}
+
+/* ---- سير ذاتية عبر Cloudflare Worker (لا توكن في المتصفح) ---- */
+const CV_WORKER="https://sudan-jobs-cv.akowdnet.workers.dev";
+async function rmCvs(ids){ return; }
+async function cvUploadWorker(file){
+  if(!auth.currentUser) throw {message:"سجّل دخول المدير أولاً"};
+  const fd=new FormData(); fd.append("file",file,file.name);
+  const t=await auth.currentUser.getIdToken();
+  const r=await fetch(CV_WORKER+"/upload",{method:"POST",headers:{Authorization:"Bearer "+t},body:fd});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!(j.cvPath||j.path)) throw {message:"تعذّر رفع السيرة عبر الخادم الآمن"};
+  return {cvName:file.name.slice(0,80),cvPath:j.cvPath||j.path};
+}
+function delJob(id){const j=D.jobs.find(x=>x.id===id);
+  confirmM(`حذف "${j?.title}" نهائياً؟`,async()=>{await delJobs([id]);toast("تم الحذف");await refresh()},"حذف")}
+
+async function openCvWorker(path,name){
+  try{ toast("جارٍ فتح الملف...");
+    if(!auth.currentUser) return toast("سجّل دخول المدير أولاً");
+    const t=await auth.currentUser.getIdToken();
+    const r=await fetch(CV_WORKER+"/download?path="+encodeURIComponent(path),{headers:{Authorization:"Bearer "+t},cache:"no-store"});
+    if(!r.ok) return toast("تعذّر فتح السيرة");
+    const url=URL.createObjectURL(await r.blob());
+    const el=document.createElement("a"); el.href=url; el.target="_blank"; el.download=name||"cv.pdf";
+    document.body.appendChild(el); el.click(); el.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }catch(e){ toast(errTxt(e)); }
+}
+function viewJob(id){
+  const j=D.jobs.find(x=>x.id===id);if(!j)return;const reps=D.reports.filter(r=>r.jobId===id);
+  const seek=j.kind==="seek";
+  modal(`<h3>${esc(j.title)}</h3>
+    <div class="card"><div class="rowact" style="margin-bottom:8px"><span class="pill ${seek?"y":""}">${seek?"أبحث عن عمل":"مطلوب موظف"}</span>
+      ${j.status==="active"?`<span class="pill">منشور</span>`:j.status==="pending_review"?`<span class="pill y">⏳ بانتظار المراجعة</span>`:j.status==="rejected"?`<span class="pill r">مرفوض</span>`:`<span class="pill g">مغلق</span>`}${j.featured?`<span class="pill y">⭐ مميز</span>`:""}</div>
+    <div class="g2">
+      <div><label>${seek?"الاسم":"الجهة"}</label>${esc((seek?j.fullName:j.company)||"—")}</div><div><label>الولاية / المدينة</label>${esc(j.state)} ${esc(j.city||"")}</div>
+      <div><label>التخصص</label>${esc(j.category)}</div><div><label>النوع</label>${esc(j.type)}</div>
+      <div><label>الراتب</label>${esc(j.salary||"—")}</div><div><label>آخر موعد</label>${esc(j.deadline||"—")}</div>
+      <div><label>الهاتف</label><span dir="ltr">${esc(j.phone||"—")}</span></div><div><label>واتساب</label><span dir="ltr">${esc(j.whatsapp||"—")}</span></div>
+      <div><label>البريد</label><span dir="ltr">${esc(j.email||"—")}</span></div><div><label>اسم الناشر</label>${esc(j.ownerName||"—")}</div>
+      <div><label>المشاهدات / المفضلات</label>${j.views||0} / ${favCount(id)}</div><div><label>التاريخ</label>${fdate(j.createdAt)}</div>
+    </div>
+    ${mapHref(j)?`<label>📍 موقع العمل</label><a class="btn alt sm" href="${esc(mapHref(j))}" target="_blank" rel="noopener">🗺️ فتح في الخرائط</a>`:""}
+    ${(j.imgIds&&j.imgIds.length)?`<label>📷 الصور (${j.imgIds.length})</label><div class="pthumbs" id="vimgs">${j.imgIds.map(()=>`<div class="pth"><i class="skl"></i></div>`).join("")}</div>`:""}
+    <label>التفاصيل</label><div style="white-space:pre-wrap;line-height:1.9">${esc(j.description)}</div>
+    ${j.requirements?`<label>المتطلبات</label><div style="white-space:pre-wrap;line-height:1.9">${esc(j.requirements)}</div>`:""}
+    ${seek?`<label>بيانات الباحث عن عمل</label><div>${esc(j.fullName||"")} ${j.age?`• ${esc(j.age)} سنة`:""} ${j.gender?`• ${esc(j.gender)}`:""}<br>🎓 ${esc(j.education||"—")} • 🧰 ${esc(j.experience||"—")}<br>🛠 ${esc(j.skills||"—")}</div>`:""}
+    ${j.cvPath?`<label>السيرة الذاتية (${j.cvPublic===true?"متاحة للجميع":"بعد الموافقة"})</label><button class="btn alt sm" id="cvO">📄 فتح PDF — ${esc(j.cvName||"")}</button>`:""}
+    <label>معرّف الناشر (UID)</label><div class="uid">${esc(j.uid)}</div>
+    <label>معرّف الإعلان</label><div class="uid">${esc(id)}</div></div>
+    ${reps.length?`<div class="card"><h3>🚩 ${reps.length} بلاغ</h3>${reps.map(r=>`<p><b>${esc(r.reason)}</b> — ${esc(r.note||"")}</p>`).join("")}</div>`:""}
+    <div class="rowact">${j.status==="pending_review"?`<button class="btn" id="ap">✅ موافقة ونشر</button><button class="btn danger" id="rj">⛔ رفض</button>`:""}<button class="btn" id="e">✏️ تعديل</button>
+      <button class="btn ghost" id="dup">📑 نسخ</button>
+      <button class="btn ghost" id="rn">🔄 تجديد</button>
+      <button class="btn warn" id="t">${j.status==="active"?"إغلاق":"نشر"}</button>
+      <button class="btn info" id="f">${j.featured?"إلغاء التمييز":"⭐ تمييز"}</button>
+      <button class="btn danger" id="d">حذف</button><button class="btn ghost" onclick="closeM()">إغلاق</button></div>`,
+  m=>{const vi=$("#vimgs",m);if(vi)Promise.all(j.imgIds.map(getImg)).then(bs=>{if(!vi.isConnected)return;
+      vi.innerHTML=bs.map(b=>b?`<div class="pth"><a href="${imgSrc(b)}" target="_blank" rel="noopener"><img src="${imgSrc(b)}" alt=""></a></div>`:"").join("")});
+    const co=$("#cvO",m); if(co) co.onclick=()=>openCvWorker(j.cvPath,j.cvName);
+    const _ap=$("#ap",m); if(_ap)_ap.onclick=()=>decideJob(id,true);
+    const _rj=$("#rj",m); if(_rj)_rj.onclick=()=>decideJob(id,false);
+    $("#e",m).onclick=()=>jobForm(id);
+    $("#dup",m).onclick=()=>jobForm(null,id);
+    $("#rn",m).onclick=()=>quick(id,{createdAt:serverTimestamp()});
+    $("#t",m).onclick=()=>quick(id,{status:j.status==="active"?"closed":"active"});
+    $("#f",m).onclick=()=>quick(id,{featured:!j.featured});
+    $("#d",m).onclick=()=>delJob(id)});
+}
+async function quick(id,data){try{await updateDoc(doc(db,"jobs",id),data);toast("تم");closeM();await refresh()}catch(e){toast(errTxt(e))}}
+
+/* ---- نموذج إضافة / تعديل إعلان (مطلوب موظف أو أبحث عن عمل) ---- */
+function jobForm(id,dupFrom,presetKind){
+  const srcId=id||dupFrom, src=srcId?D.jobs.find(x=>x.id===srcId):null;
+  if(srcId&&!src) return;
+  const o=src?{...src}:{kind:presetKind||"hire",status:"active",featured:false,views:0,uid:"admin",ownerName:"الإدارة",cvPublic:true};
+  if(dupFrom){o.views=0;o.featured=false;o.cvName="";o.cvPath="";o.title=(o.title||"")+" (نسخة)"}
+  const edit=!!id, C=D.cfg; let cvFile=null, keepCv=!!o.cvPath;
+  modal(`<h3>${edit?"✏️ تعديل الإعلان":dupFrom?"📑 نسخ إعلان":"➕ إعلان جديد"}</h3>
+    <form id="jf">
+      <label>نوع الإعلان</label>
+      <select name="kind"><option value="hire">🏢 مطلوب موظف</option><option value="seek">🙋 أبحث عن عمل</option></select>
+      <label id="lt">العنوان *</label><input name="title" required maxlength="90" value="${esc(o.title||"")}">
+
+      <div id="hB"><label>اسم الشركة / الجهة</label><input name="company" maxlength="70" value="${esc(o.kind==="seek"?"":(o.company||""))}"></div>
+
+      <div id="sB" class="hidden">
+        <label>الاسم الكامل *</label><input name="fullName" maxlength="70" value="${esc(o.fullName||"")}">
+        <div class="g2">
+          <div><label>العمر</label><input name="age" type="number" min="14" max="80" value="${esc(o.age||"")}"></div>
+          <div><label>الجنس</label><select name="gender"><option value="">—</option><option>ذكر</option><option>أنثى</option></select></div>
+          <div><label>المؤهل العلمي</label><select name="education">${selOpts(C.edu,o.education,"—")}</select></div>
+          <div><label>سنوات الخبرة</label><select name="experience">${selOpts(C.exp,o.experience,"—")}</select></div>
+        </div>
+        <label>المهارات</label><input name="skills" maxlength="200" value="${esc(o.skills||"")}">
+        <div class="sec"><b>📄 السيرة الذاتية (PDF)</b>
+          <label class="chk"><input type="checkbox" name="cvPublic" ${o.cvPublic===true?"checked":""}> إتاحتها للجميع بدون طلب موافقة</label>
+          <div id="cvInfo" class="hint" style="margin:6px 0"></div>
+          <input type="file" id="cvFile" accept="application/pdf,.pdf" hidden>
+          <div class="rowact"><button type="button" class="btn alt sm" id="cvPick">اختيار ملف PDF</button><button type="button" class="btn ghost sm hidden" id="cvDel">إزالة الملف</button></div>
+          <div class="hint" style="color:var(--muted);font-size:12px;margin-top:6px">الرفع يتم عبر GitHub (من تبويب الإعدادات). الحد الأقصى 5 ميجابايت.</div></div>
+      </div>
+
+      <div class="g2">
+        <div><label>التخصص *</label><select name="category" required>${selOpts(C.cats,o.category,"اختر")}</select></div>
+        <div><label>نوع الدوام *</label><select name="type" required>${selOpts(C.types,o.type,"اختر")}</select></div>
+        <div><label>الولاية *</label><select name="state" required>${selOpts(C.states,o.state,"اختر")}</select></div>
+        <div><label>المدينة / المنطقة</label><input name="city" maxlength="40" value="${esc(o.city||"")}"></div>
+      </div>
+      <label>الراتب</label><input name="salary" maxlength="40" value="${esc(o.salary||"")}">
+      <label id="ld">التفاصيل *</label><textarea name="description" required maxlength="2000">${esc(o.description||"")}</textarea>
+      <div id="hB2">
+        <label>المتطلبات</label><textarea name="requirements" maxlength="1000" style="min-height:70px">${esc(o.requirements||"")}</textarea>
+        <label>آخر موعد للتقديم</label><input name="deadline" maxlength="30" value="${esc(o.deadline||"")}">
+      </div>
+      <div class="g2">
+        <div><label>الهاتف</label><input name="phone" type="tel" dir="ltr" value="${esc(o.phone||"")}"></div>
+        <div><label>واتساب</label><input name="whatsapp" type="tel" dir="ltr" value="${esc(o.whatsapp||"")}"></div>
+      </div>
+      <label>البريد الإلكتروني</label><input name="email" type="email" dir="ltr" value="${esc(o.email||"")}">
+
+      <div class="sec"><b>📷 الصور والموقع</b>
+        <label>صور الإعلان (حتى ${MAX_IMGS})</label>
+        <input type="file" id="imgFile" accept="image/*" multiple hidden>
+        <div class="pthumbs" id="pthumbs"></div>
+        <button type="button" class="btn alt sm" id="imgPick" style="margin-top:8px">➕ إضافة صور</button>
+        <div class="g2"><div><label>خط العرض (Latitude)</label><input name="lat" dir="ltr" inputmode="decimal" value="${esc(o.lat??"")}"></div>
+          <div><label>خط الطول (Longitude)</label><input name="lng" dir="ltr" inputmode="decimal" value="${esc(o.lng??"")}"></div></div>
+        <label>رابط الموقع (خرائط جوجل)</label><input name="mapUrl" type="url" dir="ltr" maxlength="300" value="${esc(o.mapUrl||"")}" placeholder="https://maps.app.goo.gl/...">
+      </div>
+      <div class="sec"><b>🛠 إعدادات الإدارة</b>
+        <div class="g2">
+          <div><label>الحالة</label><select name="status"><option value="active">منشور</option><option value="closed">مغلق</option></select></div>
+          <div><label>مميز</label><select name="featured"><option value="false">لا</option><option value="true">نعم ⭐</option></select></div>
+          <div><label>المشاهدات</label><input name="views" type="number" min="0" value="${esc(o.views||0)}"></div>
+          <div><label>اسم الناشر (يظهر في المحادثات)</label><input name="ownerName" maxlength="60" value="${esc(o.ownerName||"")}"></div>
+          <div><label>اسم المؤسسة / الشركة (يظهر دائماً)</label><input name="ownerOrg" maxlength="60" value="${esc(o.ownerOrg||"")}"></div>
+        </div>
+        <label class="chk"><input type="checkbox" name="showName" ${o.showName===false?"":"checked"}> إظهار اسم الناشر مع الإعلان (اسم المؤسسة يظهر دائماً)</label>
+        <label>معرّف الناشر (UID) — اتركه admin للإعلانات التي تنشرها الإدارة</label><input name="uid" dir="ltr" value="${esc(o.uid||"admin")}">
+        ${edit?`<label class="chk"><input type="checkbox" name="renew"> 🔄 تجديد تاريخ النشر (رفع الإعلان للأعلى)</label>`:""}
+      </div>
+      <div class="err" id="jerr" style="color:var(--danger);min-height:18px;margin-top:8px"></div>
+      <div class="rowact" style="margin-top:10px"><button class="btn" type="submit">${edit?"💾 حفظ التعديلات":"✅ نشر الإعلان"}</button>
+        <button type="button" class="btn ghost" onclick="closeM()">إلغاء</button></div>
+    </form>`,
+  m=>{
+    const f=$("#jf",m);
+    let imgs=(dupFrom?[]:(o.imgIds||[])).map(id=>({id,b64:IMGC.get(id)||""}));
+    const drawImgs=()=>{$("#pthumbs",m).innerHTML=imgs.map((x,i)=>`<div class="pth">${x.b64?`<img src="${imgSrc(x.b64)}" alt="">`:`<i class="skl"></i>`}<button type="button" data-rm="${i}" aria-label="حذف">✕</button></div>`).join("");
+      $("#imgPick",m).classList.toggle("hidden",imgs.length>=MAX_IMGS)};
+    imgs.forEach(x=>{if(!x.b64)getImg(x.id).then(b=>{x.b64=b;if(m.isConnected)drawImgs()})});
+    $("#pthumbs",m).onclick=ev=>{const b=ev.target.closest("[data-rm]");if(!b)return;imgs.splice(+b.dataset.rm,1);drawImgs()};
+    $("#imgPick",m).onclick=()=>$("#imgFile",m).click();
+    $("#imgFile",m).onchange=async ev=>{const files=[...ev.target.files];ev.target.value="";const room=MAX_IMGS-imgs.length;
+      if(files.length>room)toast(`يمكن إضافة ${room} صور فقط`);
+      for(const fl of files.slice(0,room)){try{imgs.push({b64:await compressImg(fl)});drawImgs()}catch(x){toast(x.message||"تعذّر معالجة الصورة")}}};
+    drawImgs();
+    f.kind.value=o.kind||"hire"; f.gender.value=o.gender||""; f.status.value=o.status||"active"; f.featured.value=String(!!o.featured);
+    const setKind=()=>{const seek=f.kind.value==="seek";
+      $("#hB",m).classList.toggle("hidden",seek);$("#hB2",m).classList.toggle("hidden",seek);$("#sB",m).classList.toggle("hidden",!seek);
+      $("#lt",m).textContent=seek?"المسمى الوظيفي المطلوب *":"العنوان *";$("#ld",m).textContent=seek?"نبذة عن الباحث *":"التفاصيل *"};
+    f.kind.onchange=setKind;setKind();
+    const cvUi=()=>{const info=$("#cvInfo",m),del=$("#cvDel",m);
+      if(cvFile){info.innerHTML=`📄 <b>${esc(cvFile.name)}</b> (${Math.ceil(cvFile.size/1024)} ك.ب) — سيُرفع عند الحفظ`;del.classList.remove("hidden")}
+      else if(keepCv){info.innerHTML=`📄 <b>${esc(o.cvName||"السيرة الذاتية")}</b> — محفوظة`;del.classList.remove("hidden")}
+      else{info.textContent="لا يوجد ملف";del.classList.add("hidden")}};
+    $("#cvPick",m).onclick=()=>$("#cvFile",m).click();
+    $("#cvFile",m).onchange=ev=>{const fl=ev.target.files[0];if(!fl)return;
+      if(!(fl.type==="application/pdf"||/\.pdf$/i.test(fl.name))){ev.target.value="";return toast("الملف يجب أن يكون PDF")}
+      if(fl.size>5*1024*1024){ev.target.value="";return toast("الحد الأقصى 5 ميجابايت")}
+      cvFile=fl;cvUi()};
+    $("#cvDel",m).onclick=()=>{cvFile=null;keepCv=false;$("#cvFile",m).value="";cvUi()};
+    cvUi();
+
+    f.onsubmit=async ev=>{ev.preventDefault();
+      const d=Object.fromEntries(new FormData(f)),btn=$("button[type=submit]",f),err=$("#jerr",m),seek=d.kind==="seek";
+      err.textContent="";
+      if(!d.title.trim()) return err.textContent="اكتب العنوان";
+      if(!d.description.trim()) return err.textContent="اكتب التفاصيل";
+      if(seek&&!(d.fullName||"").trim()) return err.textContent="اكتب الاسم الكامل";
+      btn.disabled=true;
+      try{
+        btn.textContent="⏳ جارٍ حفظ الصور...";
+        const imgIds=[];
+        for(const x of imgs){if(x.id){imgIds.push(x.id);continue}if(!x.b64)continue;
+          const iid=rid();await setDoc(doc(db,"jobimgs",iid),{uid:"admin",data:x.b64,createdAt:serverTimestamp()});IMGC.set(iid,x.b64);imgIds.push(iid)}
+        const removedIds=edit?(o.imgIds||[]).filter(x=>!imgIds.includes(x)):[];
+        let cv={};
+        if(seek){
+          if(cvFile){btn.textContent="⏳ جارٍ رفع السيرة...";cv=await cvUploadWorker(cvFile)}
+          else if(keepCv) cv={cvName:o.cvName||"",cvPath:o.cvPath||""};
+          else{  cv={cvName:"",cvPath:""} }
+          cv.cvPublic=!!f.cvPublic.checked;
+        }else{
+          
+          cv={cvName:"",cvPath:"",cvPublic:false};
+        }
+        const base={kind:d.kind,title:d.title.trim(),category:d.category,type:d.type,state:d.state,city:(d.city||"").trim(),
+          salary:(d.salary||"").trim(),description:d.description.trim(),phone:(d.phone||"").trim(),whatsapp:(d.whatsapp||"").trim(),email:(d.email||"").trim(),
+          status:d.status,featured:d.featured==="true",views:Math.max(0,Number(d.views)||0),ownerName:(d.ownerName||"").trim(),ownerOrg:(d.ownerOrg||"").trim(),showName:!!d.showName,imgIds,
+          lat:(d.lat||"").toString().trim()!==""&&isFinite(Number(d.lat))?Number(d.lat):null,lng:(d.lng||"").toString().trim()!==""&&isFinite(Number(d.lng))?Number(d.lng):null,
+          mapUrl:/^https?:\/\//i.test((d.mapUrl||"").trim())?d.mapUrl.trim():"",uid:(d.uid||"").trim()||"admin"};
+        const data=seek
+          ?{...base,fullName:d.fullName.trim(),company:d.fullName.trim(),age:d.age?Number(d.age):"",gender:d.gender||"",education:d.education||"",experience:d.experience||"",skills:(d.skills||"").trim(),requirements:"",deadline:"",...cv}
+          :{...base,company:(d.company||"").trim(),requirements:(d.requirements||"").trim(),deadline:(d.deadline||"").trim(),fullName:"",age:"",gender:"",education:"",experience:"",skills:"",...cv};
+        if(edit){ if(d.renew) data.createdAt=serverTimestamp(); await updateDoc(doc(db,"jobs",id),data); delImgs(removedIds); toast("تم حفظ التعديلات ✅"); }
+        else{ await addDoc(collection(db,"jobs"),{...data,favCount:0,createdAt:serverTimestamp()}); toast("تم نشر الإعلان 🎉"); }
+        closeM(); await refresh();
+      }catch(x){err.textContent=errTxt(x);btn.disabled=false;btn.textContent=edit?"💾 حفظ التعديلات":"✅ نشر الإعلان"}
+    };
+  });
+}
+
+function exportCSV(){
+  const r=jobsFiltered(),cols=["id","kind","title","company","fullName","category","type","state","city","salary","education","experience","phone","whatsapp","email","status","featured","views","uid","createdAt"];
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const csv="﻿"+cols.join(",")+"\n"+r.map(j=>cols.map(c=>q(c==="createdAt"?(ms(j.createdAt)?new Date(ms(j.createdAt)).toISOString():""):j[c])).join(",")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download=`jobs-${new Date().toISOString().slice(0,10)}.csv`;a.click();toast(`تم تصدير ${r.length} إعلان`);
+}
+
+/* ============ Reports ============ */
+function reports(){
+  const R=D.reports;
+  $("#view").innerHTML=(R.length?`<div class="rowact" style="margin-bottom:10px"><button class="btn danger sm" id="clrAll">🗑 حذف كل البلاغات (${R.length})</button></div>`:"")+
+  (R.length?R.map(r=>{const j=D.jobs.find(x=>x.id===r.jobId);
+    return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <b>🚩 ${esc(r.reason)}</b><small>${fdate(r.createdAt)}</small></div>
+      ${r.note?`<p>${esc(r.note)}</p>`:""}
+      <p style="color:var(--muted);margin:6px 0">الإعلان: ${j?`<b>${esc(j.title)}</b>`:`<i>${esc(r.jobTitle||"")} (محذوف)</i>`} • المُبلّغ: <span dir="ltr">${esc(r.uid||"")}</span></p>
+      <div class="rowact">${j?`<button class="btn alt sm" data-v="${j.id}">عرض الإعلان</button>
+        <button class="btn warn sm" data-c="${j.id}" data-r="${r.id}">إغلاق الإعلان وإنهاء البلاغ</button>
+        <button class="btn danger sm" data-x="${j.id}" data-r="${r.id}">حذف الإعلان وإنهاء البلاغ</button>
+        <button class="btn danger sm" data-bl="${esc(j.uid)}">🚫 حظر الناشر</button>`:""}
+        <button class="btn ghost sm" data-dr="${r.id}">تجاهل البلاغ</button></div></div>`}).join(""):`<div class="empty card">✅ لا توجد بلاغات</div>`);
+  const v=$("#view"),done=async()=>{await loadAll();nav("reports")};
+  const ca=$("#clrAll"); if(ca) ca.onclick=()=>confirmM(`حذف كل البلاغات (${R.length})؟`,async()=>{
+    for(let i=0;i<R.length;i+=400){const wb=writeBatch(db);R.slice(i,i+400).forEach(r=>wb.delete(doc(db,"reports",r.id)));await wb.commit()}
+    toast("تم");done()},"حذف الكل");
+  v.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>viewJob(b.dataset.v));
+  v.querySelectorAll("[data-dr]").forEach(b=>b.onclick=async()=>{try{await deleteDoc(doc(db,"reports",b.dataset.dr));toast("تم");done()}catch(e){toast(errTxt(e))}});
+  v.querySelectorAll("[data-c]").forEach(b=>b.onclick=async()=>{try{await updateDoc(doc(db,"jobs",b.dataset.c),{status:"closed"});await deleteDoc(doc(db,"reports",b.dataset.r));toast("تم");done()}catch(e){toast(errTxt(e))}});
+  v.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>confirmM("حذف الإعلان نهائياً؟",async()=>{await delJobs([b.dataset.x]);await deleteDoc(doc(db,"reports",b.dataset.r));toast("تم");done()},"حذف"));
+  v.querySelectorAll("[data-bl]").forEach(b=>b.onclick=()=>blockForm(b.dataset.bl));
+}
+
+/* ============ Users ============ */
+const DAYMS=864e5;
+const U={state:"loading",accounts:[],unsub:null,f:"all",q:"",sort:"seen",page:1,err:""};
+const dayKey=d=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Khartoum"}).format(d||new Date());
+const lastDays=n=>[...Array(n)].map((_,i)=>dayKey(new Date(Date.now()-(n-1-i)*DAYMS)));
+const dayCount=(u,k)=>Number(u.days&&u.days[k])||0;
+const tOf=t=>ms(t);
+const fwhen=t=>t?new Date(t).toLocaleString("ar",{dateStyle:"medium",timeStyle:"short"}):"—";
+function ago(t){ if(!t) return "—"; const s=(Date.now()-t)/1000;
+  if(s<90) return "الآن"; if(s<3600) return `قبل ${Math.floor(s/60)} دقيقة`; if(s<86400) return `قبل ${Math.floor(s/3600)} ساعة`; return `قبل ${Math.floor(s/86400)} يوم`; }
+const avatar=(u,cls="")=>`<span class="av ${cls}">${esc((u.name||u.email||"؟").trim().charAt(0).toUpperCase())}</span>`;
+
+/* ---------- دخول المدير والجلب اللحظي ---------- */
+
+function showGate(msg){
+  document.body.classList.add("locked");
+  $("#title").textContent="🔐 دخول المدير";
+  if(msg){$("#view").innerHTML=`<div class="card" style="max-width:420px;margin:auto"><h3>⛔ ${esc(msg)}</h3><div class="rowact"><button class="btn ghost" id="gateOut">تسجيل الخروج</button></div></div>`;$("#gateOut").onclick=()=>signOut(auth);return}
+  loginBox();
+}
+function watchAuth(){
+  onAuthStateChanged(auth,async user=>{
+    if(U.unsub){U.unsub();U.unsub=null}
+    U.accounts=[];U.user=user;U.err="";
+    if(!user&&AUTO_LOGIN.email&&AUTO_LOGIN.pass&&!U.tried){
+      U.tried=true;U.state="loading";redrawUsers();
+      try{await signInWithEmailAndPassword(auth,AUTO_LOGIN.email,AUTO_LOGIN.pass);return}
+      catch(e){toast("تعذّر الدخول التلقائي: "+errTxt(e))}
+    }
+    ADMIN_OK=false;D.jobs=[];D.reports=[];D.favs=[];D.blocked=[];D.adsSettings=null;
+    if(!user){U.state="out";showGate();return}
+    showGate("جارٍ التحقق من صلاحية المشرف…");
+    try{ if(!(await getDoc(doc(db,"admins",user.uid))).exists()){U.state="noadmin";showGate("هذا الحساب ليس مشرفًا");return} }
+    catch(e){U.state="error";U.err=errTxt(e);showGate("تعذّر التحقق: "+U.err);return}
+    ADMIN_OK=true;document.body.classList.remove("locked");
+    S.me=user;
+    await loadAll();nav(S.tab);
+    U.state="loading";
+    let known=null;
+    U.unsub=onSnapshot(collection(db,"accounts"),snap=>{
+      U.accounts=snap.docs.map(d=>({uid:d.id,...d.data({serverTimestamps:"estimate"})}));
+      if(known&&U.accounts.some(a=>!known.has(a.uid))) toast("👤 مستخدم جديد سجّل الآن");
+      known=new Set(U.accounts.map(a=>a.uid));
+      U.state="ok";redrawUsers();
+    },async e=>{console.error("accounts snapshot",e);
+      try{const snap=await getDocs(collection(db,"accounts"));
+        U.accounts=snap.docs.map(d=>({uid:d.id,...d.data({serverTimestamps:"estimate"})}));
+        U.state="ok";U.err="";redrawUsers();return;
+      }catch(e2){console.error("accounts getDocs",e2)}
+      // لا نعطّل الصفحة: نعرض المستخدمين من الإعلانات والمحظورين مع تنبيه
+      U.state="ok";U.err=errTxt(e);redrawUsers();});
+    redrawUsers();
+  });
+}
+function redrawUsers(){ if(S.tab!=="users") return; if(U.state==="ok"&&$("#uList")){drawStats();drawList()} else users(); }
+
+/* دمج الحسابات المسجلة مع أصحاب الإعلانات والمحظورين */
+function allUsers(){
+  const m=new Map();
+  const get=uid=>{let u=m.get(uid);if(!u){u={uid,name:"",email:"",org:"",phone:"",n:0,act:0,views:0,lastAd:0,created:0,seen:0,logins:0,days:{},reg:false};m.set(uid,u)}return u};
+  U.accounts.forEach(a=>Object.assign(get(a.uid),{reg:true,phone:String(a.phone||""),name:String(a.name||""),email:String(a.email||""),org:String(a.org||""),device:a.device,lang:a.lang,
+    verified:a.emailVerified===true,created:tOf(a.createdAt),seen:tOf(a.lastSeen),lastLogin:tOf(a.lastLogin),logins:Number(a.loginCount)||0,days:a.days||{}}));
+  D.jobs.forEach(j=>{if(!j.uid||j.uid==="admin")return;const u=get(j.uid);
+    u.n++;if(j.status==="active")u.act++;u.views+=j.views;u.lastAd=Math.max(u.lastAd,ms(j.createdAt));
+    u.name=u.name||String(j.ownerName||j.fullName||j.company||"");u.org=u.org||String(j.ownerOrg||"");u.phone=u.phone||String(j.phone||"");u.email=u.email||String(j.email||"")});
+  D.blocked.forEach(b=>{get(b.id).blocked=b});
+  return [...m.values()];
+}
+
+function users(){
+  if(U.state==="out") return loginBox();
+  if(U.state==="noadmin"){
+    $("#view").innerHTML=`<div class="card"><h3>⛔ هذا الحساب ليس مديراً</h3><p>في Firebase Console ← Firestore أنشئ مجموعة باسم <b>admins</b>، ومعرّف المستند هو:</p>
+      <div class="uid">${esc(U.user.uid)}</div><p>ثم اضغط «إعادة المحاولة».</p><div class="rowact"><button class="btn" id="uRetry">إعادة المحاولة</button><button class="btn ghost" id="uOut">تسجيل الخروج</button></div></div>`;
+    $("#uRetry").onclick=()=>location.reload();$("#uOut").onclick=()=>signOut(auth);return;
+  }
+  if(U.state==="error"){
+    $("#view").innerHTML=`<div class="card"><h3>⚠️ تعذّر جلب المستخدمين</h3><p>${esc(U.err)}</p><div class="rowact"><button class="btn" id="uRetry">إعادة المحاولة</button><button class="btn ghost" id="uOut">تسجيل الخروج</button></div></div>`;
+    $("#uRetry").onclick=()=>location.reload();$("#uOut").onclick=()=>signOut(auth);return;
+  }
+  if(U.state!=="ok"){$("#view").innerHTML=`<div class="sk"></div>`.repeat(3);return}
+  $("#view").innerHTML=`${U.err?`<div class="card" style="border-color:#f59e0b">⚠️ تعذّر جلب الحسابات المسجلة (${esc(U.err)}) — المعروض أدناه من الإعلانات والمحظورين فقط. <button class="btn ghost" onclick="location.reload()">إعادة المحاولة</button></div>`:""}<div id="uStats"></div>
+    <div class="toolbar">
+      <input id="uq" placeholder="بحث بالاسم، البريد، الهاتف، المؤسسة أو UID" value="${esc(U.q)}">
+      <select id="uf"><option value="all">كل المستخدمين</option><option value="today">دخلوا اليوم</option><option value="new">سجلوا اليوم</option><option value="week">نشطون آخر 7 أيام</option><option value="idle">خاملون أكثر من 30 يوماً</option><option value="pub">الناشرون</option><option value="nopub">بدون إعلانات</option><option value="blocked">المحظورون</option></select>
+      <select id="us"><option value="seen">آخر دخول</option><option value="new">الأحدث تسجيلاً</option><option value="logins">الأكثر دخولاً</option><option value="ads">الأكثر إعلانات</option><option value="name">الاسم</option></select>
+      <button class="btn ghost" id="ux">⬇ تصدير CSV</button><button class="btn ghost" id="uOut">خروج المدير</button>
+    </div><div id="uList"></div>`;
+  $("#uf").value=U.f;$("#us").value=U.sort;
+  $("#uq").oninput=e=>{U.q=e.target.value;U.page=1;drawList()};
+  $("#uf").onchange=e=>{U.f=e.target.value;U.page=1;drawList()};
+  $("#us").onchange=e=>{U.sort=e.target.value;U.page=1;drawList()};
+  $("#ux").onclick=exportUsers;$("#uOut").onclick=()=>signOut(auth);
+  drawStats();drawList();
+}
+function loginBox(){
+  $("#view").innerHTML=`<form class="card" id="alf" style="max-width:420px;margin:auto"><h3>🔐 دخول المدير</h3>
+    <p style="color:var(--muted);margin:0">بيانات المستخدمين خاصة ولا تظهر إلا للمدير.</p>
+    <label>البريد الإلكتروني</label><input name="email" type="email" required dir="ltr" autocomplete="username">
+    <label>كلمة المرور</label><input name="pass" type="password" required dir="ltr" autocomplete="current-password">
+    <div id="alErr" style="color:var(--danger);min-height:20px;margin-top:8px"></div>
+    <button class="btn full">دخول</button></form>`;
+  $("#alf").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=$("#alf button");b.disabled=true;
+    try{await signInWithEmailAndPassword(auth,f.get("email").trim(),f.get("pass"))}
+    catch(x){const el=$("#alErr");if(el)el.textContent=errTxt(x);b.disabled=false}};
+}
+
+function drawStats(){
+  const all=allUsers(),today=dayKey(),reg=all.filter(u=>u.reg);
+  const inToday=reg.filter(u=>dayCount(u,today)>0).sort((a,b)=>b.seen-a.seen);
+  const newToday=reg.filter(u=>u.created&&dayKey(new Date(u.created))===today).length;
+  const entries=inToday.reduce((s,u)=>s+dayCount(u,today),0);
+  const week=reg.filter(u=>Date.now()-u.seen<7*DAYMS).length;
+  const days=lastDays(14),per=days.map(k=>reg.filter(u=>dayCount(u,k)>0).length),pm=Math.max(...per,1);
+  const st=(n,v,c="")=>`<div class="stat ${c}"><small>${n}</small><b>${v}</b></div>`;
+  $("#uStats").innerHTML=`
+    <div class="stats">${st("كل المستخدمين",all.length)}${st("حسابات متتبَّعة",reg.length)}${st("دخلوا اليوم",inToday.length,"blue")}${st("مرات الدخول اليوم",entries,"blue")}
+      ${st("سجلوا اليوم",newToday,"amb")}${st("نشطون 7 أيام",week)}${st("الناشرون",all.filter(u=>u.n).length)}${st("المحظورون",all.filter(u=>u.blocked).length,"red")}</div>
+    <div class="two">
+      <div class="card"><h3>🟢 من دخل اليوم (${inToday.length})</h3><div class="scroll">${inToday.map(u=>`<div class="trow" data-p="${esc(u.uid)}">
+        <div class="who">${avatar(u)}<div><b>${esc(u.name||u.email||"بدون اسم")}</b><small>آخر ظهور: ${ago(u.seen)}</small></div></div><span class="pill b">${dayCount(u,today)} دخول</span></div>`).join("")||`<div class="empty">لم يدخل أحد اليوم بعد</div>`}</div></div>
+      <div class="card"><h3>المستخدمون النشطون — آخر 14 يوماً</h3>
+        <div class="spark">${per.map(v=>`<div style="height:${v/pm*100}%"><span>${v||""}</span></div>`).join("")}</div>
+        <div class="spark-l">${days.map(k=>`<span>${+k.slice(8)}</span>`).join("")}</div></div>
+    </div>`;
+  $("#uStats").querySelectorAll("[data-p]").forEach(x=>x.onclick=()=>profile(x.dataset.p));
+}
+
+function filtered(){
+  const t=U.q.trim().toLowerCase(),today=dayKey();
+  const F={all:()=>true,today:u=>dayCount(u,today)>0,new:u=>u.created&&dayKey(new Date(u.created))===today,week:u=>u.seen&&Date.now()-u.seen<7*DAYMS,
+    idle:u=>u.seen&&Date.now()-u.seen>30*DAYMS,pub:u=>u.n>0,nopub:u=>!u.n,blocked:u=>!!u.blocked};
+  const by={seen:(a,b)=>(b.seen||b.lastAd)-(a.seen||a.lastAd),new:(a,b)=>b.created-a.created,logins:(a,b)=>b.logins-a.logins,ads:(a,b)=>b.n-a.n,name:(a,b)=>a.name.localeCompare(b.name,"ar")};
+  return allUsers().filter(u=>F[U.f](u)&&(!t||[u.name,u.email,u.phone,u.org,u.uid].join(" ").toLowerCase().includes(t))).sort(by[U.sort]);
+}
+function drawList(){
+  const all=filtered(),pages=Math.max(1,Math.ceil(all.length/PER)),today=dayKey();U.page=Math.min(U.page,pages);
+  const rows=all.slice((U.page-1)*PER,U.page*PER);
+  $("#uList").innerHTML=all.length?`<div class="tw"><table><thead><tr><th>المستخدم</th><th>التسجيل</th><th>آخر دخول</th><th>الدخول (اليوم / الكل)</th><th>الإعلانات</th><th>الحالة</th><th></th></tr></thead><tbody>
+    ${rows.map(u=>`<tr><td><div class="who">${avatar(u)}<div><b>${esc(u.name||"بدون اسم")}</b><small dir="ltr">${esc(u.email||u.phone||u.uid)}</small>${u.org?`<small>🏢 ${esc(u.org)}</small>`:""}</div></div></td>
+      <td data-l="التسجيل: "><small>${u.created?new Date(u.created).toLocaleDateString("ar"):"—"}</small></td>
+      <td data-l="آخر دخول: "><small>${u.seen?ago(u.seen):"لم يدخل بعد التحديث"}</small></td>
+      <td data-l="الدخول (اليوم / الكل): ">${u.reg?`<span class="pill b">${dayCount(u,today)}</span> / <b>${u.logins}</b>`:"—"}</td>
+      <td data-l="الإعلانات: ">${u.n} <small>(${u.act} منشور)</small></td>
+      <td>${u.blocked?`<span class="pill r">محظور</span>`:dayCount(u,today)?`<span class="pill">دخل اليوم</span>`:`<span class="pill g">غير متصل اليوم</span>`}</td>
+      <td><button class="btn alt sm" data-p="${esc(u.uid)}">الملف الشخصي</button></td></tr>`).join("")}</tbody></table></div>
+    <div class="pager"><button class="btn ghost sm" id="upp" ${U.page<=1?"disabled":""}>السابق</button><span>${U.page} / ${pages} — ${all.length} مستخدم</span><button class="btn ghost sm" id="upn" ${U.page>=pages?"disabled":""}>التالي</button></div>`
+    :`<div class="empty card">لا توجد نتائج</div>`;
+  if(!all.length) return;
+  $("#upp").onclick=()=>{U.page--;drawList()};$("#upn").onclick=()=>{U.page++;drawList()};
+  $("#uList").querySelectorAll("[data-p]").forEach(x=>x.onclick=()=>profile(x.dataset.p));
+}
+
+/* ---------- الملف الشخصي ---------- */
+function profile(uid){
+  const u=allUsers().find(x=>x.uid===uid);if(!u)return;
+  const today=dayKey(),ads=D.jobs.filter(j=>j.uid===uid).sort((a,b)=>ms(b.createdAt)-ms(a.createdAt)),ids=new Set(ads.map(j=>j.id));
+  const reps=D.reports.filter(r=>ids.has(r.jobId)),favs=D.favs.filter(f=>f.uid===uid);
+  const days=lastDays(14),per=days.map(k=>dayCount(u,k)),pm=Math.max(...per,1);
+  const phones=[...new Set(ads.flatMap(j=>[j.phone,j.whatsapp]).filter(Boolean))];
+  const kv=(k,v,ltr)=>`<div><label>${k}</label><span ${ltr?'dir="ltr"':""}>${esc(v||"—")}</span></div>`;
+  modal(`<div class="who" style="margin-bottom:12px">${avatar(u,"lg")}<div><b style="font-size:19px">${esc(u.name||"بدون اسم")}</b><small dir="ltr">${esc(u.email)}</small>
+      ${u.blocked?`<span class="pill r">محظور</span>`:dayCount(u,today)?`<span class="pill">دخل اليوم</span>`:""}</div></div>
+    <div class="stats"><div class="stat blue"><small>دخول اليوم</small><b>${dayCount(u,today)}</b></div><div class="stat"><small>إجمالي الدخول</small><b>${u.logins}</b></div>
+      <div class="stat"><small>أيام النشاط</small><b>${Object.keys(u.days).length}</b></div><div class="stat"><small>الإعلانات</small><b>${u.n}</b></div>
+      <div class="stat amb"><small>المشاهدات</small><b>${u.views}</b></div><div class="stat red"><small>البلاغات</small><b>${reps.length}</b></div></div>
+    <div class="card"><h3>👤 البيانات</h3><div class="kv">${kv("المؤسسة / الشركة",u.org)}${kv("الهاتف (من الإعلانات)",phones.join("، "),true)}
+      ${kv("تاريخ التسجيل",fwhen(u.created))}${kv("آخر دخول",fwhen(u.lastLogin))}${kv("آخر ظهور",u.seen?ago(u.seen):"")}${kv("الجهاز",u.device)}
+      ${kv("تأكيد البريد",u.reg?(u.verified?"مؤكد ✅":"غير مؤكد"):"")}${kv("المفضلات",String(favs.length))}</div>
+      ${u.blocked?`<label>سبب الحظر</label>${esc(u.blocked.reason||"—")}`:""}<label>معرّف المستخدم (UID)</label><div class="uid">${esc(uid)}</div></div>
+    <div class="card"><h3>📈 الدخول اليومي — آخر 14 يوماً</h3><div class="spark">${per.map(v=>`<div style="height:${v/pm*100}%"><span>${v||""}</span></div>`).join("")}</div>
+      <div class="spark-l">${days.map(k=>`<span>${+k.slice(8)}</span>`).join("")}</div></div>
+    <div class="card"><h3>🕓 آخر عمليات الدخول</h3><div class="scroll" id="pLog"><div class="empty">جارٍ التحميل...</div></div></div>
+    <div class="card"><h3>📋 إعلاناته (${ads.length})</h3><div class="scroll">${ads.map(j=>`<div class="trow" data-v="${esc(j.id)}"><div><b>${esc(j.title)}</b><br>
+      <small>${esc(j.state)} • ${esc(j.category)} • ${fdate(j.createdAt)} • 👁 ${j.views}</small></div>
+      <span class="pill ${j.status==="active"?"":"g"}">${j.status==="active"?"منشور":"مغلق"}</span></div>`).join("")||`<div class="empty">لا إعلانات</div>`}</div></div>
+    <div class="rowact">${u.blocked?`<button class="btn" id="pUnb">رفع الحظر</button>`:`<button class="btn danger" id="pBl">🚫 حظر</button>`}
+      ${u.n?`<button class="btn ghost" id="pName">✏️ الاسم على الإعلانات</button><button class="btn ghost" id="pJobs">إدارة إعلاناته</button><button class="btn danger" id="pDel">حذف إعلاناته</button>`:""}
+      <button class="btn alt" id="pGift">⭐ إهداء نجوم</button>
+      <button class="btn ghost" onclick="closeM()">إغلاق</button></div>`,
+  m=>{
+    m.querySelectorAll("[data-v]").forEach(x=>x.onclick=()=>viewJob(x.dataset.v));
+    const on=(id,fn)=>{const e=$(id,m);if(e)e.onclick=fn};
+    on("#pBl",()=>blockForm(uid));
+    on("#pUnb",()=>confirmM("رفع الحظر عن المستخدم؟",async()=>{await deleteDoc(doc(db,"blocked",uid));toast("تم");await refresh()},"رفع الحظر"));
+    on("#pJobs",()=>{closeM();S.f={q:uid,state:"",cat:"",type:"",status:"",kind:"",sort:"new"};S.page=1;nav("jobs")});
+    on("#pDel",()=>confirmM(`حذف ${ads.length} إعلان لهذا المستخدم؟`,async()=>{await delJobs(ads.map(j=>j.id));toast("تم الحذف");await refresh()},"حذف الكل"));
+    on("#pName",()=>renameUser(u));
+    on("#pGift",()=>giftForm(uid,u.name));
+    const box=$("#pLog",m),K={signup:"إنشاء حساب",login:"تسجيل دخول",visit:"فتح التطبيق"};
+    getDocs(query(collection(db,"accounts",uid,"logins"),orderBy("at","desc"),limit(50))).then(s=>{
+      box.innerHTML=s.docs.map(d=>{const x=d.data();return `<div class="trow" style="cursor:default"><div><b>${K[x.kind]||"دخول"}</b><br><small>${esc(x.device||"")}</small></div><small>${fdate(x.at)}</small></div>`}).join("")||`<div class="empty">لا يوجد سجل بعد</div>`;
+    }).catch(e=>{box.innerHTML=`<div class="empty">${esc(errTxt(e))}</div>`});
+  });
+}
+function renameUser(u){
+  modal(`<h3>✏️ تغيير اسم الناشر</h3><div class="uid">${esc(u.uid)}</div><label>الاسم الجديد (يُطبّق على كل إعلاناته)</label><input id="nn" maxlength="60" value="${esc(u.name)}">
+    <label>اسم المؤسسة / الشركة (اختياري)</label><input id="no" maxlength="60" value="${esc(u.org)}">
+    <div class="rowact" style="margin-top:14px"><button class="btn" id="nok">حفظ</button><button class="btn ghost" onclick="closeM()">إلغاء</button></div>`,
+  m=>$("#nok",m).onclick=async()=>{const v=$("#nn",m).value.trim();if(!v)return toast("اكتب الاسم");
+    try{await batchUpd(D.jobs.filter(j=>j.uid===u.uid).map(j=>j.id),{ownerName:v,ownerOrg:$("#no",m).value.trim()});toast("تم");closeM();await refresh()}catch(e){toast(errTxt(e))}});
+}
+function exportUsers(){
+  const r=filtered(),today=dayKey();
+  // الحقول التي تبدأ بـ = + - @ تُسبق بفاصلة عليا حتى لا ينفذها Excel كمعادلة
+  const q=v=>{let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return `"${s.replace(/"/g,'""')}"`};
+  const head=["الاسم","البريد","الهاتف","المؤسسة","التسجيل","آخر ظهور","دخول اليوم","إجمالي الدخول","الإعلانات","المنشورة","محظور","UID"];
+  const csv="﻿"+head.join(",")+"\n"+r.map(u=>[u.name,u.email,u.phone,u.org,u.created?new Date(u.created).toISOString():"",u.seen?new Date(u.seen).toISOString():"",dayCount(u,today),u.logins,u.n,u.act,u.blocked?"نعم":"لا",u.uid].map(q).join(",")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download=`users-${today}.csv`;a.click();toast(`تم تصدير ${r.length} مستخدم`);
+}
+function blockForm(uid){
+  modal(`<h3>🚫 حظر مستخدم</h3><div class="uid">${esc(uid)}</div><label>السبب</label><input id="br" placeholder="مثال: إعلانات احتيالية">
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn danger" id="bk">تأكيد الحظر</button><button class="btn ghost" onclick="closeM()">إلغاء</button></div>`,
+  m=>$("#bk",m).onclick=async()=>{try{await setDoc(doc(db,"blocked",uid),{reason:$("#br",m).value.trim(),by:"admin",createdAt:serverTimestamp()});
+    toast("تم الحظر");closeM();await refresh()}catch(e){toast(errTxt(e))}});
+}
+
+/* ============ المحتوى: القوائم والنصوص والتحكم ============ */
+function usage(L,v){return L.f?D.jobs.filter(j=>j[L.f]===v).length:D.reports.filter(r=>r.reason===v).length}
+async function migrate(L,old,nv){
+  const arr=L.f?D.jobs.filter(j=>j[L.f]===old):D.reports.filter(r=>r.reason===old);
+  const col=L.f?"jobs":"reports", fld=L.f||"reason";
+  for(let i=0;i<arr.length;i+=400){const wb=writeBatch(db);arr.slice(i,i+400).forEach(x=>wb.update(doc(db,col,x.id),{[fld]:nv}));await wb.commit()}
+  arr.forEach(x=>{x[fld]=nv});
+}
+function content(){
+  const t=S.ct;
+  $("#view").innerHTML=`<div class="seg3">${[["lists","📚 القوائم"],["texts","✍️ النصوص"],["ctrl","🎛 التحكم"],["fx","🎨 البطاقات"]].map(([k,n])=>`<button class="${t===k?"on":""}" data-ct="${k}">${n}</button>`).join("")}</div><div id="cb"></div>`;
+  $("#view").querySelector(".seg3").onclick=e=>{const b=e.target.closest("[data-ct]");if(b&&b.dataset.ct!==S.ct){S.ct=b.dataset.ct;_histPush(_pageState());content()}};
+  ({lists:listsPanel,texts:textsPanel,ctrl:ctrlPanel,fx:fxPanel})[t]();
+}
+function listsPanel(){
+  const cb=$("#cb");
+  cb.innerHTML=`<div class="note">كل تعديل هنا يُحفظ فوراً ويظهر في التطبيق عند فتحه. عند تغيير اسم عنصر يمكنك تحديث الإعلانات الموجودة تلقائياً.</div>`+
+  LISTS.map(L=>{const a=D.cfg[L.k];
+    return `<details class="card lst" data-k="${L.k}" ${S.open===L.k?"open":""}>
+      <summary><b>${L.i} ${L.n}</b> <span class="pill">${a.length}</span></summary>
+      <div class="addrow"><input data-in="${L.k}" maxlength="60" placeholder="إضافة ${L.one} جديد..."><button class="btn sm" data-act="add" data-k="${L.k}">➕ إضافة</button></div>
+      <div>${a.map((v,i)=>`<div class="it"><input class="pos" type="number" inputmode="numeric" min="1" max="${a.length}" value="${i+1}" data-pos data-k="${L.k}" data-i="${i}" title="رقم الترتيب — غيّره لنقل العنصر"><span class="iv">${esc(v)}</span><small>${usage(L,v)} ${L.f?"إعلان":"بلاغ"}</small>
+        <button class="ib" data-act="top" data-k="${L.k}" data-i="${i}" ${i===0?"disabled":""} title="إلى الأول">⤒</button>
+        <button class="ib" data-act="up" data-k="${L.k}" data-i="${i}" ${i===0?"disabled":""} title="أعلى">↑</button>
+        <button class="ib" data-act="down" data-k="${L.k}" data-i="${i}" ${i===a.length-1?"disabled":""} title="أسفل">↓</button>
+        <button class="ib" data-act="ren" data-k="${L.k}" data-i="${i}" title="تعديل الاسم">✏️</button>
+        <button class="ib dn" data-act="del" data-k="${L.k}" data-i="${i}" title="حذف">🗑</button></div>`).join("")}</div>
+      <div class="rowact" style="margin-top:10px"><button class="btn ghost sm" data-act="sort" data-k="${L.k}">ترتيب أبجدي</button>
+        <button class="btn ghost sm" data-act="reset" data-k="${L.k}">استعادة الافتراضي</button></div></details>`}).join("");
+  cb.addEventListener("toggle",e=>{if(e.target.open&&e.target.dataset)S.open=e.target.dataset.k},true);
+  const movePos=async inp=>{ const k=inp.dataset.k,i=+inp.dataset.i,a=[...D.cfg[k]]; let n=Math.round(Number(inp.value));
+    if(!isFinite(n)||n<1) n=1; if(n>a.length) n=a.length; if(n-1===i){ inp.value=i+1; return; }
+    const [v]=a.splice(i,1); a.splice(n-1,0,v); S.open=k;
+    try{ await saveCfg({[k]:a}); toast(`نُقل إلى الموضع ${n} ✅`); content(); }catch(x){ toast(errTxt(x)); inp.value=i+1; } };
+  cb.onchange=e=>{ if(e.target.matches("[data-pos]")) movePos(e.target); };
+  cb.onkeydown=e=>{ if(e.key==="Enter"&&e.target.matches("[data-pos]")){ e.preventDefault(); e.target.blur(); return; }if(e.key==="Enter"&&e.target.dataset.in){e.preventDefault();addItem(e.target.dataset.in)}};
+  cb.onclick=async e=>{const b=e.target.closest("[data-act]");if(!b)return;
+    const k=b.dataset.k,i=+b.dataset.i,L=LISTS.find(x=>x.k===k),a=[...D.cfg[k]];S.open=k;
+    try{
+      if(b.dataset.act==="add") return addItem(k);
+      if(b.dataset.act==="up"||b.dataset.act==="down"){const j=b.dataset.act==="up"?i-1:i+1;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];await saveCfg({[k]:a});return content()}
+      if(b.dataset.act==="top"){ if(i<1) return; const [v]=a.splice(i,1); a.unshift(v); await saveCfg({[k]:a}); toast("نُقل إلى الأول ✅"); return content(); }
+      if(b.dataset.act==="sort"){a.sort((x,y)=>x.localeCompare(y,"ar"));await saveCfg({[k]:a});toast("تم الترتيب");return content()}
+      if(b.dataset.act==="reset") return confirmM(`استعادة قائمة «${L.n}» إلى الافتراضي؟`,async()=>{await saveCfg({[k]:[...DEF[k]]});toast("تمت الاستعادة");content()},"استعادة");
+      if(b.dataset.act==="ren") return renameItem(L,i);
+      if(b.dataset.act==="del") return deleteItem(L,i);
+    }catch(x){toast(errTxt(x))}};
+}
+async function addItem(k){
+  const inp=$(`[data-in="${k}"]`),v=(inp.value||"").trim();if(!v)return toast("اكتب القيمة أولاً");
+  if(D.cfg[k].includes(v))return toast("موجود مسبقاً");
+  try{await saveCfg({[k]:[...D.cfg[k],v]});S.open=k;toast("تمت الإضافة ✅");content()}catch(x){toast(errTxt(x))}
+}
+function renameItem(L,i){
+  const k=L.k,old=D.cfg[k][i],n=usage(L,old);
+  modal(`<h3>✏️ تعديل «${esc(old)}»</h3><label>الاسم الجديد</label><input id="rn" maxlength="60" value="${esc(old)}">
+    ${n?`<label class="chk"><input type="checkbox" id="rnU" checked> تحديث ${n} ${L.f?"إعلان":"بلاغ"} يستخدم هذا الاسم</label>`:""}
+    <div class="rowact" style="margin-top:14px"><button class="btn" id="rok">حفظ</button><button class="btn ghost" onclick="closeM()">إلغاء</button></div>`,
+  m=>$("#rok",m).onclick=async()=>{const v=$("#rn",m).value.trim();
+    if(!v)return toast("اكتب الاسم");if(v!==old&&D.cfg[k].includes(v))return toast("الاسم موجود مسبقاً");
+    try{$("#rok",m).disabled=true;const arr=[...D.cfg[k]];arr[i]=v;
+      if(v!==old&&n&&$("#rnU",m)&&$("#rnU",m).checked) await migrate(L,old,v);
+      await saveCfg({[k]:arr});closeM();toast("تم التعديل ✅");content()}
+    catch(x){toast(errTxt(x));$("#rok",m).disabled=false}});
+}
+function deleteItem(L,i){
+  const k=L.k,old=D.cfg[k][i],n=usage(L,old),others=D.cfg[k].filter((_,j)=>j!==i);
+  if(!others.length) return toast("لا يمكن حذف آخر عنصر في القائمة");
+  modal(`<h3>🗑 حذف «${esc(old)}»</h3>
+    ${n?`<div class="note">يوجد ${n} ${L.f?"إعلان":"بلاغ"} يستخدم هذا العنصر.</div><label>نقلها إلى</label>
+      <select id="mv"><option value="">(تركها كما هي)</option>${opts(others)}</select>`:`<p>سيُحذف العنصر من القائمة.</p>`}
+    <div class="rowact" style="margin-top:14px"><button class="btn danger" id="dok">حذف</button><button class="btn ghost" onclick="closeM()">إلغاء</button></div>`,
+  m=>$("#dok",m).onclick=async()=>{
+    try{$("#dok",m).disabled=true;const to=$("#mv",m)?$("#mv",m).value:"";
+      if(to&&n) await migrate(L,old,to);
+      await saveCfg({[k]:D.cfg[k].filter((_,j)=>j!==i)});closeM();toast("تم الحذف");content()}
+    catch(x){toast(errTxt(x));$("#dok",m).disabled=false}});
+}
+const UI_CATALOG=["الوضع الليلي", "تبديل الوضع الليلي", "مشاركة", "مشاركة التطبيق", "ابحث: محاسب، سائق، مهندس...", "نشر إعلان جديد", "مثال: أحمد محمد", "مثال: شركة النيل للتجارة", "إغلاق", "السابق", "التالي", "ناشر الإعلان", "مفضلة", "مشاركة الإعلان", "مشاركة كصورة", "إبلاغ للإدارة", "رجوع", "تغيير الصورة", "تصغير", "تكبير", "تنزيل", "مثال: مطلوب محاسب بخبرة سنتين", "مثال: 300,000 جنيه أو 400 دولار", "اكتب وصف الوظيفة بوضوح", "مثال: محاسبة، إكسل، قيادة سيارة، لغة إنجليزية", "اكتب رسالتك...", "وظائف السودان | Sudan Jobs", "فعّل", "فقط (التسجيل بالبريد الإلكتروني).", "أضف الدومين الذي سترفع عليه الملف (مثل localhost أو دومينك).", "لا يعمل تسجيل الدخول عند فتحه مباشرة بـ file://", "الكولكشنات المستخدمة:", "jobs      : الإعلانات", "favorites : المفضلة  (docId = uid_jobId)", "reports   : البلاغات عن الإعلانات", "chats     : المحادثات (docId = jobId_uidالمتقدم) وتحتها messages", "cvRequests: طلبات عرض السيرة (docId = jobId_uidالطالب)", "admins    : لإضافة مشرف أنشئ وثيقة docId = uid المشرف", "وظائف السودان", "ابحث عن وظيفتك أو اعثر على الموظف المناسب", "إعلانات مجانية في جميع ولايات السودان", "بحث", "الرئيسية", "المفضلة", "الرسائل", "الإعدادات", "الخرطوم", "الجزيرة", "النيل الأبيض", "النيل الأزرق", "سنار", "القضارف", "كسلا", "البحر الأحمر", "نهر النيل", "الشمالية", "شمال كردفان", "جنوب كردفان", "غرب كردفان", "شمال دارفور", "جنوب دارفور", "غرب دارفور", "وسط دارفور", "شرق دارفور", "خارج السودان", "إدارة وأعمال", "محاسبة ومالية", "هندسة", "تقنية المعلومات", "طب وصحة", "تعليم وتدريب", "مبيعات وتسويق", "خدمة عملاء", "سائقون ونقل", "عمال ومهن حرفية", "أمن وحراسة", "مطاعم وضيافة", "زراعة وثروة حيوانية", "منظمات ومشاريع", "قانون", "أخرى", "دوام كامل", "دوام جزئي", "عقد", "عمل حر", "تدريب", "بدون مؤهل", "ابتدائي / متوسط", "ثانوي", "دبلوم", "بكالوريوس", "دبلوم عالي", "ماجستير", "دكتوراه", "بدون خبرة", "أقل من سنة", "1 - 2 سنة", "3 - 5 سنوات", "6 - 10 سنوات", "أكثر من 10 سنوات", "منصة مجانية لربط أصحاب العمل بالباحثين عن عمل", "تم تصميم التطبيق من قبل مؤسسة المثنى للإبداع الرقمي", "جميع الحقوق محفوظة لسنة 2026™", "⚠️ لا تدفع أي مبالغ مقابل الحصول على وظيفة. أبلغ عن أي إعلان مشبوه.", "احتيال / طلب مبالغ مالية", "إعلان مكرر", "معلومات غير صحيحة", "محتوى غير لائق", "الآن", "📡 لا يوجد اتصال بالإنترنت — يتم عرض آخر تحديث محفوظ", "البريد أو كلمة المرور غير صحيحة", "كلمة المرور غير صحيحة", "لا يوجد حساب بهذا البريد", "هذا البريد مستخدم من قبل", "كلمة المرور ضعيفة (6 أحرف على الأقل)", "بريد إلكتروني غير صالح", "تم إغلاق نافذة الدخول", "تحقق من اتصال الإنترنت", "طريقة الدخول غير مفعلة", "أعد تسجيل الدخول ثم حاول مرة أخرى", "محاولات كثيرة، حاول لاحقاً", "اكتب كلمة المرور الحالية", "الدومين غير مصرّح به", "ليس لديك صلاحية — تحقق من قواعد Firestore", "لا صلاحية للرفع، تواصل مع الإدارة", "فشل رفع الملف، تحقق من الاتصال", "أُلغي الرفع", "خدمة الرفع غير متاحة حالياً", "تعذّر رفع الملف، حاول لاحقاً", "حدث خطأ غير متوقع", "اضغط مرة أخرى للخروج من التطبيق", "الأخضر", "الأزرق", "البنفسجي", "الوردي", "الأحمر", "السماوي", "البني", "الذهبي", "الرمادي", "تلقائي", "فاتح", "داكن", "الوضع النهاري", "🎨 المظهر", "إيقاف الحركة والتأثيرات", "يوقف كل الحركات المتحركة لتوفير البطارية وتسهيل القراءة.", "إيقاف حركة القائمة السفلية", "يوقف حركة وتأثيرات الشريط السفلي وحده.", "إيقاف حركة القائمة العلوية", "يوقف حركة وتأثيرات الشريط العلوي وحده.", "تأثيرات الضغط", "نبض وتموج خفيف عند لمس الأزرار والبطاقات.", "عرض مضغوط للبطاقات", "يخفي الوصف والوسوم الإضافية لعرض إعلانات أكثر في الشاشة.", "تسجيل الخروج", "هل أنت متأكد أنك تريد تسجيل الخروج؟", "نعم، تسجيل الخروج", "إلغاء", "تم تسجيل الخروج", "🚩 عرض البلاغات", "🛡 مراقبة المحادثات", "تعديل", "تمييز ⭐", "حذف", "🛡 لوحة المشرف", "أدوات الإدارة داخل الإعلان", "إظهار أزرار التعديل والتمييز والحذف في تفاصيل إعلانات الآخرين.", "الولاية الافتراضية في الرئيسية", "تُطبَّق تلقائياً كفلتر عند فتح التطبيق.", "نوع الإعلانات الافتراضي", "الكل", "مطلوب موظفين", "باحثون عن عمل", "ترتيب الإعلانات", "الأحدث أولاً", "الأقدم أولاً", "الأكثر مشاهدة", "الإعلانات المميزة ⭐ تبقى في الأعلى دائماً.", "حجم الخط", "🧹 مسح البيانات المحفوظة", "↺ استعادة الافتراضي", "تم الحفظ ✅", "مسح البيانات المحفوظة", "هل أنت متأكد من مسح الإعلانات والرسائل المحفوظة على جهازك؟ (لن يتأثر حسابك)", "نعم، مسح", "تم مسح البيانات المحفوظة", "تمت استعادة الإعدادات", "تبحث عن وظيفة؟ أو تحتاج موظفاً مناسباً؟", "كل الفرص أقرب إليك في تطبيق واحد ✨", "✅ إعلانات مجانية", "✅ كل ولايات السودان", "✅ تواصل مباشر مع صاحب الإعلان", "📲 حمّل التطبيق الآن:", "شاركه مع من تحب، فقد تكون سبباً في رزقه 🤝", "شارك التطبيق", "واتساب", "نسخ الرسالة", "تم نسخ الرسالة ✅", "تم نسخ الرابط", "نسخ الرابط", "تم تحديث المحتوى ✨", "أو", "عند الدخول من النموذج", "أندرويد", "آيفون / آيباد", "ويندوز", "ماك", "لينكس", "غير معروف", "تطبيق", "متصفح", "سجّل الدخول أولاً", "البريد الإلكتروني", "كلمة المرور", "اكتب بريدك أولاً", "تم إرسال رابط إعادة التعيين", "تعذّر تجهيز الصورة", "تعذّر ضغط الصورة", "حجم الصورة بعد الضغط ما زال كبيراً؛ اختر صورة أصغر", "تعذّرت قراءة الصورة بعد الضغط", "تعذّر معالجة الصورة على هذا الجهاز", "الإدارة", "👑 إعلان مميز", "عرض المزيد", "في المفضلة", "حفظ", "أُضيفت للمفضلة ❤️", "أُزيلت من المفضلة", "سجّل الدخول لعرض مفضلتك", "❤️ المفضلة", "سجّل الدخول لإدارة إعلاناتك", "📋 إعلاناتي", "تم التحديث", "حذف الإعلان", "هل أنت متأكد من حذف الإعلان نهائياً؟", "نعم، حذف", "تم الحذف", "تم تحديث الصورة ✅", "تمت إزالة الصورة", "اختر ملف صورة", "جاري معالجة الصورة...", "تعذّر قراءة الصورة", "تعذّر النسخ تلقائياً — حدّد النص وانسخه يدوياً.", "تحديد الكل", "تم النسخ ✅", "نعم", "حذف الصورة", "هل أنت متأكد من حذف صورتك الشخصية؟", "مرحباً بك في", "📄 السيرة الذاتية (PDF) متاحة داخل الإعلان", "عبر تطبيق", "منصة التوظيف المجانية في كل ولايات السودان", "أبحث عن عمل", "مطلوب موظف", "⭐ مميز", "الاسم", "الموقع", "المؤهل", "الخبرة", "التخصص", "الراتب المتوقع", "الجهة", "الراتب", "آخر موعد", "نبذة", "التفاصيل", "المهارات", "المتطلبات", "للتواصل والتقديم", "⏳ جارٍ تصميم الصورة...", "تعذّر تصميم الصورة", "اضغط مطولاً على الصورة لحفظها إن لم تعمل الأزرار", "واتساب (نص)", "⬇ تنزيل الصورة", "نسخ النص", "المشاركة غير مدعومة هنا — تم نسخ النص", "تعذّرت المشاركة، جرّب الأزرار الأخرى", "جارٍ التنزيل", "تم نسخ النص ✅", "تفاصيل الإعلان", "الولاية", "🚩 إبلاغ", "أوقف المعلن المراسلة", "تم تفعيل المراسلة ✅", "تم إيقاف المراسلة", "تم", "إبلاغ عن الإعلان", "سبب البلاغ", "تفاصيل (اختياري)", "إرسال البلاغ", "تم إرسال البلاغ للإدارة ✅", "سبق أن أبلغت عن هذا الإعلان", "انتهت مهلة الرفع", "خدمة الرفع غير متاحة", "تعذّر تحميل عارض PDF", "⏳ جارٍ تحميل الملف...", "الملف غير موجود", "تعذّر فتح الملف", "إعادة المحاولة", "(الملف غير جاهز بعد، حاول بعد دقيقة)", "لا يوجد رابط للملف", "سيظهر اسمك واسم مؤسستك مع إعلاناتك بشكل مميز ليعرفك الناس.", "الاسم الكامل *", "اسم المؤسسة أو الشركة", "(اختياري)", "حفظ ومتابعة", "تعديل بياناتي", "👤 البيانات الشخصية", "يظهر اسمك واسم مؤسستك مع إعلاناتك.", "رقم الهاتف", "(يُعبّأ تلقائياً في إعلاناتك)", "حفظ البيانات", "✉️ البريد الإلكتروني", "البريد الجديد", "كلمة المرور الحالية (للتأكيد)", "تغيير البريد", "🔑 كلمة المرور", "كلمة المرور الحالية", "كلمة المرور الجديدة", "تأكيد كلمة المرور الجديدة", "تغيير كلمة المرور", "نسيت كلمة المرور؟ أرسل رابط إعادة التعيين لبريدي", "⚠️ حذف الحساب", "يحذف حسابك وجميع إعلاناتك نهائياً ولا يمكن التراجع.", "حذف حسابي نهائياً", "هذا هو بريدك الحالي", "تم تغيير البريد ✅", "أُرسل رابط تأكيد للبريد الجديد، افتحه لإتمام التغيير ✉️", "كلمتا المرور غير متطابقتين", "الكلمة الجديدة مطابقة للحالية", "تم تغيير كلمة المرور ✅", "تم إرسال الرابط لبريدك ✉️", "حذف الحساب", "هل أنت متأكد من حذف حسابك وجميع إعلاناتك نهائياً؟ لا يمكن التراجع.", "نعم، حذف الحساب", "تم حذف حسابك", "النشر متوقف مؤقتاً من الإدارة", "🏢 مطلوب موظف", "🙋 أبحث عن عمل", "عنوان الإعلان *", "اسم الشركة / الجهة", "إظهار اسمي مع الإعلان", "— اسم الشركة أو المؤسسة يظهر دائماً", "العمر", "الجنس", "ذكر", "أنثى", "المؤهل العلمي *", "سنوات الخبرة", "السيرة الذاتية (PDF)", "إتاحة السيرة الذاتية للجميع", "عند التفعيل يستطيع أي زائر عرضها مباشرة. عند الإيقاف لا تُفتح إلا بعد موافقتك على طلب كل زائر.", "📄 اختيار ملف PDF", "إزالة", "PDF فقط وبحد أقصى 5 ميجابايت. لن يستطيع أحد فتحها إلا بعد موافقتك على طلبه عبر الرسائل.", "التخصص *", "نوع الدوام *", "الولاية *", "المدينة / المنطقة", "الراتب (اختياري)", "التفاصيل *", "المتطلبات / المهارات", "سجّل الدخول لعرض رسائلك", "💬 الرسائل", "صاحب الإعلان", "طلبك قيد الانتظار ⏳ — بانتظار موافقة صاحب السيرة", "لم يوافق صاحب الإعلان على عرض سيرته الذاتية", "أوقف المعلن المراسلة، ولا يمكن إرسال الطلب", "طلب الاطلاع على السيرة", "سيصل صاحب الإعلان طلب موافقة برسالة مباشرة، ولن تُفتح السيرة إلا إذا وافق. هل تريد المتابعة؟", "نعم، متابعة", "تم إرسال طلب الموافقة لصاحب الإعلان ✅", "هذا إعلانك", "المحادثة غير موجودة", "🚫 أوقف المعلن المراسلة", "⏳ بانتظار القرار", "✅ تمت الموافقة", "⛔ تم الرفض", "افتح الإعلان لعرض السيرة", "✅ تمت الموافقة، يمكنك الآن عرض سيرتي الذاتية من داخل الإعلان.", "⛔ عذراً، لم أوافق على عرض سيرتي الذاتية.", "انقطع الاتصال — يُعرض آخر تحديث محفوظ", "عاد الاتصال ✅"];
+const TX={q:"",only:false,page:1};
+function txPanel(){
+  let box=$("#txc"); if(!box){ box=document.createElement("div"); box.id="txc"; $("#cb").appendChild(box); }
+  const cur=()=>new Map((D.cfg.uiTexts||[]).filter(p=>p&&typeof p.o==="string").map(p=>[p.o,p.n]));
+  const draw=()=>{
+    const m=cur(), q=TX.q.trim();
+    let arr=UI_CATALOG.filter(t=>(!q||t.includes(q)||(m.get(t)||"").includes(q))&&(!TX.only||(m.has(t)&&m.get(t)!==t)));
+    const per=25, pages=Math.max(1,Math.ceil(arr.length/per)); TX.page=Math.min(TX.page,pages);
+    const sl=arr.slice((TX.page-1)*per,TX.page*per);
+    box.innerHTML=`<div class="card"><h3>🔤 كل نصوص التطبيق</h3>
+      <div class="note">هنا كل العبارات الثابتة في التطبيق (${UI_CATALOG.length}). غيّر أي نص وسيظهر مكانه في التطبيق عند فتحه. التعديل يطابق النص الكامل للعنصر، فالعبارات التي يتغير جزء منها ديناميكياً (كالأسماء والأرقام) لا تظهر هنا.</div>
+      <div class="addrow" style="margin-top:0"><input id="txq" placeholder="🔍 ابحث في النصوص..." value="${esc(TX.q)}"><button type="button" class="btn ghost sm" id="txo">${TX.only?"عرض الكل":"المعدّلة فقط ("+[...m].filter(([k,v])=>k!==v).length+")"}</button></div>
+      <div id="txl">${sl.map(t=>{ const v=m.has(t)?m.get(t):t, ch=m.has(t)&&m.get(t)!==t; return `<div class="it" style="flex-direction:column;align-items:stretch;gap:4px">
+        <small style="white-space:normal;color:var(--muted)">${ch?"✏️ معدّل — الأصل: ":"الأصل: "}${esc(t)}</small>
+        <div style="display:flex;gap:6px"><input data-tx="${esc(t)}" value="${esc(v)}" maxlength="300" style="flex:1"><button type="button" class="ib" data-txr="${esc(t)}" title="استعادة الأصل" ${ch?"":"disabled"}>↺</button></div></div>`}).join("")||`<div class="hint" style="color:var(--muted);padding:10px">لا نتائج</div>`}</div>
+      <div class="rowact" style="margin-top:10px;align-items:center"><button type="button" class="btn ghost sm" id="txp" ${TX.page<=1?"disabled":""}>السابق</button><span style="flex:1;text-align:center;font-weight:700">${TX.page} / ${pages}</span><button type="button" class="btn ghost sm" id="txn" ${TX.page>=pages?"disabled":""}>التالي</button></div></div>`;
+    $("#txq").oninput=e=>{ TX.q=e.target.value; TX.page=1; clearTimeout(TX.t); TX.t=setTimeout(()=>{ draw(); const i=$("#txq"); i.focus(); i.setSelectionRange(i.value.length,i.value.length); },250); };
+    $("#txo").onclick=()=>{ TX.only=!TX.only; TX.page=1; draw(); };
+    $("#txp").onclick=()=>{ TX.page--; draw(); box.scrollIntoView(); };
+    $("#txn").onclick=()=>{ TX.page++; draw(); box.scrollIntoView(); };
+    const save=async(orig,val)=>{ const mm=cur(); val=val.trim(); if(!val||val===orig) mm.delete(orig); else mm.set(orig,val);
+      const arr2=[...mm].map(([k,v])=>({o:k,n:v}));
+      try{ await saveCfg({uiTexts:arr2}); D.cfg.uiTexts=arr2; toast(val&&val!==orig?"تم حفظ النص ✅":"تمت استعادة الأصل"); draw(); }catch(x){ toast(errTxt(x)); } };
+    box.querySelectorAll("[data-tx]").forEach(i=>i.onchange=()=>save(i.dataset.tx,i.value));
+    box.querySelectorAll("[data-txr]").forEach(b=>b.onclick=()=>save(b.dataset.txr,""));
+  };
+  draw();
+}
+function textsPanel(){
+  const c=D.cfg, F=[["appName","اسم التطبيق (الشعار والعنوان)"],["heroTitle","العنوان الرئيسي في الصفحة الرئيسية"],["heroSub","العنوان الفرعي"],
+    ["searchPh","نص خانة البحث"],["footNote","جملة أسفل الصفحة الرئيسية"],["creditText","سطر التصميم (الحقوق)"],["rightsText","سطر حفظ الحقوق"]];
+  $("#cb").innerHTML=`<form class="card" id="tf"><h3>✍️ نصوص التطبيق</h3>
+    ${F.map(([k,n])=>`<label>${n}</label><input name="${k}" maxlength="120" value="${esc(c[k])}">`).join("")}
+    <label>تحذير الاحتيال (أسفل تفاصيل الإعلان)</label><textarea name="warnText" maxlength="300" style="min-height:70px">${esc(c.warnText)}</textarea>
+    <div class="rowact" style="margin-top:14px"><button class="btn">💾 حفظ النصوص</button><button type="button" class="btn ghost" id="trs">استعادة الافتراضي</button></div></form>`;
+  $("#tf").onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+    for(const k in d) d[k]=d[k].trim(); if(!d.appName) return toast("اسم التطبيق مطلوب");
+    try{await saveCfg(d);toast("تم الحفظ ✅")}catch(x){toast(errTxt(x))}};
+  txPanel();
+  $("#trs").onclick=()=>confirmM("استعادة كل النصوص الافتراضية؟",async()=>{const d={};[...F.map(x=>x[0]),"warnText"].forEach(k=>d[k]=DEF[k]);await saveCfg(d);toast("تمت الاستعادة");content()},"استعادة");
+}
+
+/* ---------- تأثيرات البطاقات ---------- */
+const FXPAL={green:["#0e8a65","#6fe0b6"],gold:["#f5a524","#ffe08a"],blue:["#2b7de9","#7fd4ff"],pink:["#ff4d8d","#ffb3d1"],purple:["#7a4dff","#d28bff"],red:["#e5383b","#ff9f43"],rainbow:["#ff3b3b","#a855f7"]};
+const FXNAME={green:"أخضر",gold:"ذهبي",blue:"أزرق",pink:"وردي",purple:"بنفسجي",red:"أحمر",rainbow:"قوس قزح"};
+const FXEFF=[["none","بدون حركة"],["led","💡 إضاءة LED تدور على الحواف"],["glow","✨ توهّج نابض"],["neon","🔆 نيون ثابت"],["shimmer","⚡ لمعة تمرّ على البطاقة"],["breathe","🫧 تنفّس (تكبير خفيف)"]];
+const FXSPD={slow:5,normal:3,fast:1.6};
+const okC=v=>/^#[0-9a-f]{3,8}$/i.test(String(v||""));
+function fxVars(o){ let c1,c2;
+  if(o.color==="custom"&&okC(o.c1)){c1=o.c1;c2=okC(o.c2)?o.c2:o.c1}else[c1,c2]=FXPAL[o.color]||FXPAL.green;
+  const g=o.color==="rainbow"?"#ff3b3b,#ffd23b,#34d058,#2b7de9,#a855f7,#ff3b3b":`${c1},${c2},${c1}`;
+  return `--c1:${c1};--c2:${c2};--grad:${g};--sp:${FXSPD[o.speed]||3}s`}
+function fxPreview(o,feat){
+  const on=o&&o.on, pre=feat?"ffx":"fx"; let cls="pvc",ex="";
+  if(on){cls+=" "+pre;const e=["glow","led","shimmer","neon","breathe"].includes(o.effect)?o.effect:"";if(e)cls+=` ${pre}-${e}`;
+    if(feat){if(["gold","soft","royal","midnight"].includes(o.bg))cls+=" ffx-bg-"+o.bg+((o.bg==="royal"||o.bg==="midnight")?" ffx-dk":"");
+      if(o.ribbon){cls+=" ffx-rb";ex+=`<span class="fribbon">👑 إعلان مميز</span>`}
+      if(o.sparkle)ex+=`<i class="fspk s1">✦</i><i class="fspk s2">✦</i><i class="fspk s3">✦</i>`}}
+  return `<article class="${cls}" ${on?`style="${fxVars(o)}"`:""}>${ex}<div style="margin-bottom:6px"><span class="tag">مطلوب موظف</span>${feat?`<span class="tag feat">⭐ مميز</span>`:""}</div>
+    <h4>مطلوب محاسب بخبرة</h4><div class="row"><span>🏢 شركة النيل</span><span>📍 الخرطوم</span><span>💰 500$</span></div>
+    <div class="row"><span class="pn">أحمد محمد</span><span>🕒 قبل ساعة</span></div></article>`}
+function fxPanel(){
+  const C=D.cfg, cur={fx:{...C.fx},ffx:{...C.ffx}};
+  const block=(k,title,feat)=>{const o=cur[k];
+    return `<div class="card" data-k="${k}"><h3>${title}</h3>
+      <label class="chk"><input type="checkbox" data-f="on" ${o.on?"checked":""}> <b>تفعيل التأثيرات</b></label>
+      <div data-body class="${o.on?"":"hidden"}">
+        <label>التأثير</label><select data-f="effect">${FXEFF.map(([v,n])=>`<option value="${v}" ${o.effect===v?"selected":""}>${n}</option>`).join("")}</select>
+        <label>اللون</label><div class="sw">${Object.entries(FXPAL).map(([v,c])=>`<button type="button" data-col="${v}" title="${FXNAME[v]}" class="${o.color===v?"on":""}" style="background:${v==="rainbow"?"conic-gradient(red,yellow,lime,cyan,blue,magenta,red)":`linear-gradient(135deg,${c[0]},${c[1]})`}"></button>`).join("")}<button type="button" data-col="custom" title="لون مخصص" class="cu ${o.color==="custom"?"on":""}"></button></div>
+        <div class="colrow ${o.color==="custom"?"":"hidden"}" data-cust><div><label>اللون الأول</label><input type="color" data-f="c1" value="${okC(o.c1)?o.c1:"#0e8a65"}"></div><div><label>اللون الثاني</label><input type="color" data-f="c2" value="${okC(o.c2)?o.c2:"#6fe0b6"}"></div></div>
+        <label>السرعة</label><select data-f="speed"><option value="slow" ${o.speed==="slow"?"selected":""}>بطيئة</option><option value="normal" ${o.speed==="normal"?"selected":""}>متوسطة</option><option value="fast" ${o.speed==="fast"?"selected":""}>سريعة</option></select>
+        ${feat?`<div class="sec"><b>👑 مميزات حصرية للإعلانات المميزة</b>
+          <label>خلفية البطاقة</label><select data-f="bg">${[["none","عادية"],["gold","ذهبية فاخرة"],["soft","ناعمة ملوّنة"],["royal","ملكية (بنفسجي داكن)"],["midnight","منتصف الليل (أسود وذهبي)"]].map(([v,n])=>`<option value="${v}" ${o.bg===v?"selected":""}>${n}</option>`).join("")}</select>
+          <label class="chk" style="margin-top:10px"><input type="checkbox" data-f="ribbon" ${o.ribbon?"checked":""}> شريط «👑 إعلان مميز» أعلى البطاقة</label>
+          <label class="chk"><input type="checkbox" data-f="sparkle" ${o.sparkle?"checked":""}> نجوم لامعة ✦ متحركة</label></div>`:""}
+      </div></div>`};
+  $("#cb").innerHTML=`<div class="note">كل مجموعة مستقلة تماماً: بطاقات الإعلانات العادية لها إعداداتها، والمميزة لها إعداداتها الخاصة، ويمكنك تفعيل إحداهما فقط. المعاينة أدناه تتحدث مباشرة.</div>
+    <div class="pvbox"><div id="pv1"></div><div id="pv2"></div></div>
+    ${block("fx","🃏 بطاقات الإعلانات العادية",false)}${block("ffx","⭐ بطاقات الإعلانات المميزة",true)}
+    <div class="rowact"><button class="btn" id="fxSave">💾 حفظ وتطبيق في التطبيق</button><button class="btn ghost" id="fxOff">إيقاف كل التأثيرات</button></div>`;
+  const draw=()=>{$("#pv1").innerHTML=fxPreview(cur.fx,false);$("#pv2").innerHTML=fxPreview(cur.ffx,true)};draw();
+  const cb=$("#cb");
+  const onCh=e=>{const bl=e.target.closest("[data-k]");if(!bl||!e.target.dataset.f)return;const o=cur[bl.dataset.k],f=e.target.dataset.f;
+    o[f]=e.target.type==="checkbox"?e.target.checked:e.target.value;
+    if(f==="on")bl.querySelector("[data-body]").classList.toggle("hidden",!o.on);draw()};
+  cb.addEventListener("change",onCh);cb.addEventListener("input",e=>{if(e.target.type==="color")onCh(e)});
+  cb.addEventListener("click",e=>{const b=e.target.closest("[data-col]");if(!b)return;const bl=b.closest("[data-k]"),o=cur[bl.dataset.k];
+    o.color=b.dataset.col;bl.querySelectorAll("[data-col]").forEach(x=>x.classList.toggle("on",x===b));
+    bl.querySelector("[data-cust]").classList.toggle("hidden",o.color!=="custom");draw()});
+  $("#fxSave").onclick=async()=>{try{await saveCfg({fx:cur.fx,ffx:cur.ffx});toast("تم الحفظ ✅ — يظهر في التطبيق عند فتحه")}catch(x){toast(errTxt(x))}};
+  $("#fxOff").onclick=()=>confirmM("إيقاف تأثيرات كل البطاقات؟",async()=>{cur.fx.on=false;cur.ffx.on=false;await saveCfg({fx:cur.fx,ffx:cur.ffx});toast("تم الإيقاف");content()},"إيقاف");
+}
+function ctrlPanel(){
+  const c=D.cfg;
+  $("#cb").innerHTML=`<form class="card" id="cf"><h3>🎛 التحكم في التطبيق</h3>
+    <div class="g2"><div><label>نشر الإعلانات من التطبيق</label><select name="postingOn"><option value="true">مفعّل</option><option value="false">متوقف مؤقتاً</option></select></div>
+      <div><label>مراجعة الإعلانات الجديدة قبل النشر</label><select name="reviewOn"><option value="true">مفعّلة — موافقة الإدارة أولاً</option><option value="false">متوقفة — نشر مباشر</option></select></div>
+      <div><label>الحد الأقصى لإعلانات المستخدم</label><input name="maxAds" type="number" min="1" max="500" value="${esc(c.maxAds)}"></div></div>
+    <div class="sec"><b>📢 شريط التنبيه أعلى الصفحة الرئيسية</b>
+      <div class="g2"><div><label>الحالة</label><select name="announceOn"><option value="false">مخفي</option><option value="true">ظاهر</option></select></div>
+        <div><label>اللون</label><select name="announceType"><option value="info">أزرق (معلومة)</option><option value="warn">أصفر (تنبيه)</option><option value="ok">أخضر (خبر سار)</option><option value="bad">أحمر (مهم)</option></select></div></div>
+      <label>نص التنبيه</label><textarea name="announceText" maxlength="300" style="min-height:70px">${esc(c.announceText)}</textarea></div>
+    <div class="rowact" style="margin-top:14px"><button class="btn">💾 حفظ</button></div></form>`;
+  const f=$("#cf");f.postingOn.value=String(c.postingOn!==false);f.reviewOn.value=String(c.reviewOn!==false);f.announceOn.value=String(!!c.announceOn);f.announceType.value=c.announceType||"info";
+  f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
+    try{await saveCfg({postingOn:d.postingOn==="true",reviewOn:d.reviewOn==="true",maxAds:Math.max(1,Number(d.maxAds)||10),announceOn:d.announceOn==="true",announceType:d.announceType,announceText:(d.announceText||"").trim()});toast("تم الحفظ ✅")}
+    catch(x){toast(errTxt(x))}};
+}
+
+/* ============ Settings (GitHub + صيانة + نسخ احتياطي) ============ */
+function backupJSON(){
+  const rep=function(k,v){const o=this[k];return o&&typeof o.toMillis==="function"?new Date(o.toMillis()).toISOString():v};
+  const data={exportedAt:new Date().toISOString(),config:D.cfg,jobs:D.jobs,reports:D.reports,blocked:D.blocked,favorites:D.favs};
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,rep,1)],{type:"application/json"}));
+  a.download=`wazaef-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();toast("تم تنزيل النسخة الاحتياطية");
+}
+/* ---------- التحكم في إعدادات التطبيق + صلاحيات المشرفين ---------- */
+const PERMS=[["panel","إظهار لوحة المشرف في التطبيق"],["reports","عرض البلاغات"],["chats","مراقبة المحادثات"],["edit","تعديل إعلانات الآخرين"],["feature","تمييز الإعلانات ⭐"],["delete","حذف إعلانات الآخرين"]];
+function ctlCards(){
+  const A=D.cfg.appCtl||{}, P=D.cfg.adminPerms||{};
+  const yn=(n,v,on="مفعّل",off="متوقف")=>`<select name="${n}"><option value="true" ${v!==false?"selected":""}>${on}</option><option value="false" ${v===false?"selected":""}>${off}</option></select>`;
+  const no=(n,v,on="نعم",off="لا")=>`<select name="${n}"><option value="false" ${!v?"selected":""}>${off}</option><option value="true" ${v?"selected":""}>${on}</option></select>`;
+  const so=(n,v,arr)=>`<select name="${n}">${arr.map(([k,t])=>`<option value="${k}" ${(v||"")===k?"selected":""}>${t}</option>`).join("")}</select>`;
+  const accs=(U.accounts||[]), nameOf=uid=>{const a=accs.find(x=>x.uid===uid); return a?(a.name||a.email||""):""};
+  const rows=Object.keys(P).map(uid=>{ const p=P[uid]||{};
+    return `<div class="card" style="margin:10px 0;padding:12px" data-uid="${esc(uid)}">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>${esc(nameOf(uid)||"مشرف")}</b><div dir="ltr" style="font-size:11px;color:var(--muted);word-break:break-all">${esc(uid)}</div></div>
+        <button type="button" class="btn danger sm" data-rm="${esc(uid)}">حذف الإعداد</button></div>
+      <div class="g2" style="margin-top:8px">${PERMS.map(([k,t])=>`<label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:0"><input type="checkbox" style="width:auto" data-p="${k}" ${p[k]===false?"":"checked"}> ${t}</label>`).join("")}</div>
+      <button type="button" class="btn sm" style="margin-top:10px" data-sv="${esc(uid)}">💾 حفظ صلاحيات هذا المشرف</button></div>`; }).join("");
+  return `
+  <div class="card"><h3>🎛 التحكم في إعدادات التطبيق</h3>
+    <div class="note">تُطبَّق على كل المستخدمين فوراً. القيم «الافتراضية» تؤثر فقط على من لم يغيّر الإعداد بنفسه من التطبيق.</div>
+    <form id="ctlF">
+      <h4 style="margin:6px 0">🖼 الصور الشخصية</h4>
+      <div class="g2">
+        <div><label>رفع الصور الشخصية</label>${yn("photosOn",A.photosOn)}</div>
+        <div><label>إظهارها في بطاقات الإعلانات</label>${yn("cardPhotos",A.cardPhotos,"تظهر","مخفية")}</div>
+        <div><label>إظهارها في الرسائل</label>${yn("chatPhotos",A.chatPhotos,"تظهر","مخفية")}</div>
+      </div>
+      <h4 style="margin:14px 0 6px">⚙️ القيم الافتراضية للمستخدمين الجدد</h4>
+      <div class="g2">
+        <div><label>نوع الإعلانات</label>${so("defKind",A.defKind,[["","الكل"],["hire","مطلوب موظفين"],["seek","باحثون عن عمل"]])}</div>
+        <div><label>ترتيب الإعلانات</label>${so("defSort",A.defSort,[["new","الأحدث أولاً"],["old","الأقدم أولاً"],["views","الأكثر مشاهدة"]])}</div>
+        <div><label>حجم الخط</label>${so("defFs",A.defFs||"md",[["sm","صغير"],["md","عادي"],["lg","كبير"],["xl","أكبر"]])}</div>
+        <div><label>عرض مضغوط للبطاقات</label>${no("defCmp",A.defCmp)}</div>
+        <div><label>إيقاف الحركة والتأثيرات</label>${no("defRm",A.defRm)}</div>
+        <div><label>إيقاف حركة القائمة السفلية</label>${no("defNbm",A.defNbm)}</div>
+        <div><label>إيقاف حركة القائمة العلوية</label>${no("defTbm",A.defTbm)}</div>
+      </div>
+      <h4 style="margin:14px 0 6px">🔒 فرض إعداد على الجميع</h4>
+      <div class="g2"><div><label>إيقاف الحركة والتأثيرات للجميع</label>${no("forceRm",A.forceRm,"مفروض","غير مفروض")}</div></div>
+      <button class="btn" style="margin-top:14px">💾 حفظ إعدادات التطبيق</button>
+    </form></div>
+  <div class="card"><h3>👮 صلاحيات المشرفين في التطبيق</h3>
+    <div class="addrow" style="margin-top:0"><input id="apUid" dir="ltr" list="apList" placeholder="معرّف المشرف (UID) أو بريده"><button type="button" class="btn sm" id="apAdd">＋ إضافة</button></div>
+    <datalist id="apList">${accs.map(a=>`<option value="${esc(a.email||a.uid)}">${esc(a.name||"")}</option>`).join("")}</datalist>
+    ${accs.length?"":`<div class="hint" style="font-size:12px;color:var(--muted);margin-top:6px">لعرض أسماء المستخدمين في الاقتراحات افتح تبويب «المستخدمون» مرة أولاً.</div>`}
+    <div id="apRows">${rows||`<div class="hint" style="color:var(--muted);margin-top:10px">لا توجد إعدادات خاصة بعد — كل المشرفين يملكون كل الصلاحيات.</div>`}</div>
+  </div>`;
+}
+function bindCtl(){
+  const f=$("#ctlF"); if(f) f.onsubmit=async e=>{ e.preventDefault(); const d=Object.fromEntries(new FormData(f)); const b=k=>d[k]==="true";
+    const appCtl={photosOn:b("photosOn"),cardPhotos:b("cardPhotos"),chatPhotos:b("chatPhotos"),defKind:d.defKind||"",defSort:d.defSort||"new",defFs:d.defFs||"md",
+      defCmp:b("defCmp"),defRm:b("defRm"),defNbm:b("defNbm"),defTbm:b("defTbm"),forceRm:b("forceRm")};
+    try{ await saveCfg({appCtl}); toast("تم حفظ إعدادات التطبيق ✅"); }catch(x){ toast(errTxt(x)); } };
+  const add=$("#apAdd"); if(add) add.onclick=async()=>{ let v=$("#apUid").value.trim(); if(!v) return toast("أدخل المعرّف أو البريد");
+    const a=(U.accounts||[]).find(x=>x.uid===v||String(x.email||"").toLowerCase()===v.toLowerCase()); const uid=a?a.uid:v;
+    if(!/^[A-Za-z0-9_-]{6,128}$/.test(uid)) return toast("المعرّف غير صالح — استخدم UID أو بريداً من المستخدمين المسجلين");
+    const p={}; PERMS.forEach(([k])=>p[k]=true);
+    try{ await setDoc(doc(db,"settings","config"),{adminPerms:{[uid]:p},updatedAt:serverTimestamp()},{merge:true}); D.cfg.adminPerms=Object.assign({},D.cfg.adminPerms,{[uid]:p}); toast("تمت الإضافة"); settings(); }catch(x){ toast(errTxt(x)); } };
+  document.querySelectorAll("[data-sv]").forEach(b=>b.onclick=async()=>{ const uid=b.dataset.sv, box=b.closest("[data-uid]"), p={};
+    box.querySelectorAll("[data-p]").forEach(c=>p[c.dataset.p]=c.checked);
+    try{ await setDoc(doc(db,"settings","config"),{adminPerms:{[uid]:p},updatedAt:serverTimestamp()},{merge:true}); D.cfg.adminPerms=Object.assign({},D.cfg.adminPerms,{[uid]:p}); toast("تم حفظ الصلاحيات ✅"); }catch(x){ toast(errTxt(x)); } });
+  document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>confirmM("حذف إعدادات هذا المشرف؟ سيعود لكل الصلاحيات.",async()=>{
+    try{ await updateDoc(doc(db,"settings","config"),{["adminPerms."+b.dataset.rm]:deleteField()}); const n={...D.cfg.adminPerms}; delete n[b.dataset.rm]; D.cfg.adminPerms=n; toast("تم الحذف"); settings(); }catch(x){ toast(errTxt(x)); } },"حذف"));
+}
+
+/* ===== نظام النجوم: تحكم الإدارة (settings/stars) + إهداء + سجل ===== */
+const STARS_DEF={enabled:true,purchaseEnabled:true,featureEnabled:true,adFreeEnabled:true,featureCost:10,featureDays:7,offerText:"",
+  adFreePackages:[{id:"noads_30",name:"إيقاف الإعلانات شهر",stars:50,days:30,active:true},
+    {id:"noads_365",name:"إيقاف الإعلانات سنة",stars:300,days:365,active:true}],
+  packages:[{productId:"stars_10",stars:10,bonus:0,priceLabel:"",offerLabel:"",active:true},
+    {productId:"stars_30",stars:30,bonus:5,priceLabel:"",offerLabel:"عرض: +5 نجوم هدية",active:true},
+    {productId:"stars_100",stars:100,bonus:25,priceLabel:"",offerLabel:"عرض: +25 نجمة هدية",active:true},
+    {productId:"stars_300",stars:300,bonus:100,priceLabel:"",offerLabel:"الأفضل قيمة: +100 نجمة هدية",active:true}],
+  featurePackages:[{id:"soft_3",name:"ناعمة ملونة",stars:5,days:3,theme:"soft",ribbon:false,sparkle:false,active:true},
+    {id:"gold_7",name:"ذهبية فاخرة",stars:10,days:7,theme:"gold",ribbon:true,sparkle:true,active:true},
+    {id:"royal_14",name:"ملكية",stars:18,days:14,theme:"royal",ribbon:true,sparkle:true,active:true},
+    {id:"midnight_30",name:"منتصف الليل",stars:35,days:30,theme:"midnight",ribbon:true,sparkle:true,active:true}]};
+const starsCfg=()=>{const x=D.starsSettings||{};return {...STARS_DEF,...x,
+  packages:Array.isArray(x.packages)&&x.packages.length?x.packages:STARS_DEF.packages,
+  featurePackages:Array.isArray(x.featurePackages)&&x.featurePackages.length?x.featurePackages:STARS_DEF.featurePackages,
+  adFreePackages:Array.isArray(x.adFreePackages)&&x.adFreePackages.length?x.adFreePackages:STARS_DEF.adFreePackages};};
+async function giftStars(uid,amount,note){
+  if(!auth.currentUser) throw {message:"سجّل دخول المدير أولاً"};
+  const t=await auth.currentUser.getIdToken();
+  const r=await fetch(CV_WORKER+"/stars/gift",{method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},
+    body:JSON.stringify({uid,amount,note:note||""})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.ok) throw {message:d.error==="insufficient_stars"?"رصيد المستخدم لا يكفي لهذا الخصم":
+    d.error==="forbidden"?"ليس لديك صلاحية إهداء النجوم":"تعذّر تنفيذ العملية ("+(d.error||r.status)+") — تأكد من نشر Worker النجوم"};
+  return d;
+}
+async function adFreeAdmin(uid,action,packageId,days,note){
+  if(!auth.currentUser) throw {message:"سجّل دخول المدير أولاً"};
+  const t=await auth.currentUser.getIdToken();
+  const r=await fetch(CV_WORKER+"/stars/ad-free-admin",{method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},
+    body:JSON.stringify({uid,action,packageId:packageId||"",days:days||0,note:note||""})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.ok) throw {message:d.error==="forbidden"?"ليس لديك صلاحية إدارة إيقاف الإعلانات":
+    "تعذّر تنفيذ العملية ("+(d.error||r.status)+") — تأكد من نشر Worker النجوم"};
+  return d;
+}
+function giftForm(uid,name){
+  modal(`<h3>⭐ إهداء / خصم نجوم</h3><div class="uid">${esc(name||"")} — ${esc(uid)}</div>
+    <div id="giftBal" class="card" style="margin:10px 0">جارٍ جلب الرصيد…</div>
+    <h3 style="margin:14px 0 8px">🚫 إيقاف الإعلانات لهذا المستخدم</h3>
+    <div class="g2"><div><label>الباقة (إهداء/تمديد)</label><select id="afPack">${starsCfg().adFreePackages.filter(x=>x.active!==false).map(x=>`<option value="${esc(x.id)}">${esc(x.name)} — ${Number(x.days)} يوماً</option>`).join("")}</select></div>
+    <div><label>أو أيام مخصصة (0 = مدة الباقة)</label><input id="afDays" type="number" min="0" max="3650" value="0"></div></div>
+    <div class="rowact" style="margin-top:10px"><button class="btn alt" id="afGift">🎁 إهداء / تمديد</button>
+    <button class="btn danger" id="afCancel">إلغاء إيقاف الإعلانات</button></div>
+    <label>عدد النجوم (موجب للإهداء، سالب للخصم)</label><input id="giftAmt" type="number" value="10">
+    <label>ملاحظة (تظهر في سجل المستخدم)</label><input id="giftNote" maxlength="200" placeholder="مثال: هدية من الإدارة 🎁">
+    <div class="rowact" style="margin-top:14px"><button class="btn" id="giftOk">تنفيذ</button>
+    <button class="btn ghost" onclick="closeM()">إلغاء</button></div>`,
+  m=>{ getDoc(doc(db,"wallets",uid)).then(d=>{ $("#giftBal",m).innerHTML=
+        `الرصيد الحالي: <b>${d.exists()?Math.floor(Number(d.data().balance))||0:0} ⭐</b>`+
+        (d.exists()&&d.data().adFreeUntil&&Date.parse(d.data().adFreeUntil)>Date.now()
+          ?`<br>🚫 الإعلانات موقوفة حتى <b>${new Date(d.data().adFreeUntil).toLocaleDateString("ar",{dateStyle:"medium"})}</b>`:"<br>الإعلانات غير موقوفة حالياً"); })
+      .catch(e=>{ $("#giftBal",m).textContent=errTxt(e); });
+    $("#giftOk",m).onclick=async()=>{ const amt=Math.floor(Number($("#giftAmt",m).value));
+      if(!amt) return toast("أدخل عدد النجوم");
+      $("#giftOk",m).disabled=true;
+      try{ const d=await giftStars(uid,amt,$("#giftNote",m).value.trim());
+        toast((amt>0?"تم إهداء ":"تم خصم ")+Math.abs(amt)+" نجمة ⭐ الرصيد الجديد: "+d.balance); closeM();
+      }catch(e){ toast(errTxt(e)); $("#giftOk",m).disabled=false; } };
+    const afRun=async action=>{ try{ const d=await adFreeAdmin(uid,action,$("#afPack",m).value,
+        Math.floor(Number($("#afDays",m).value))||0,"من لوحة الإدارة");
+      toast(action==="cancel"?"أُلغي إيقاف الإعلانات لهذا المستخدم":
+        "الإعلانات موقوفة لهذا المستخدم حتى "+new Date(d.adFreeUntil).toLocaleDateString("ar",{dateStyle:"medium"})+" 🚫"); closeM();
+    }catch(e){ toast(errTxt(e)); } };
+    $("#afGift",m).onclick=()=>afRun("gift");
+    $("#afCancel",m).onclick=()=>afRun("cancel"); });
+}
+function starsCard(){
+  const c=starsCfg();
+  const sel=(name,val)=>`<select name="${name}"><option value="true"${val?" selected":""}>مفعّل</option><option value="false"${!val?" selected":""}>متوقف</option></select>`;
+  const themeSel=v=>`<select data-f="theme">${[["gold","ذهبية فاخرة 👑"],["soft","ناعمة ملونة 🌈"],["royal","ملكية 💜"],["midnight","منتصف الليل 🌙"]]
+    .map(([k,n])=>`<option value="${k}"${v===k?" selected":""}>${n}</option>`).join("")}</select>`;
+  return `<div class="card"><h3>⭐ نظام النجوم والإعلانات المميزة</h3>
+    <form id="starsF">
+      <div data-stab-panel="system"><div class="g2">
+        <div><label>النظام كله</label>${sel("enabled",c.enabled!==false)}</div>
+        <div><label>شراء النجوم (Google Play)</label>${sel("purchaseEnabled",c.purchaseEnabled!==false)}</div>
+        <div><label>تمييز الإعلانات بالنجوم</label>${sel("featureEnabled",c.featureEnabled!==false)}</div>
+        <div><label>إيقاف الإعلانات بالنجوم (شهر/سنة)</label>${sel("adFreeEnabled",c.adFreeEnabled!==false)}</div>
+        <div><label>نص عرض عام (يظهر للمستخدم)</label><input name="offerText" maxlength="200" value="${esc(c.offerText||"")}" placeholder="مثال: عرض الأسبوع: نجوم إضافية على الباقات الكبيرة"></div>
+      </div></div>
+      <div data-stab-panel="packages"><h3 style="margin-top:16px">🛒 باقات شراء النجوم</h3>
+      <p style="color:var(--muted)">معرّف المنتج يجب أن يطابق منتج الشراء داخل التطبيق في Google Play Console. السعر الفعلي من Play، و«نص السعر» احتياطي للعرض فقط.</p>
+      <div id="buyPacks">${c.packages.map((p,i)=>`
+        <div class="card" data-pack style="margin-bottom:8px"><div class="g2">
+          <div><label>معرّف منتج Play</label><input data-f="productId" value="${esc(p.productId)}"></div>
+          <div><label>مفعّلة</label><select data-f="active"><option value="true"${p.active!==false?" selected":""}>نعم</option><option value="false"${p.active===false?" selected":""}>لا</option></select></div>
+          <div><label>عدد النجوم</label><input data-f="stars" type="number" min="1" value="${Number(p.stars)||0}"></div>
+          <div><label>نجوم هدية (عرض)</label><input data-f="bonus" type="number" min="0" value="${Number(p.bonus)||0}"></div>
+          <div><label>نص السعر (اختياري)</label><input data-f="priceLabel" value="${esc(p.priceLabel||"")}" placeholder="مثال: 9.99 ر.س"></div>
+          <div><label>نص العرض</label><input data-f="offerLabel" value="${esc(p.offerLabel||"")}"></div>
+        </div><button type="button" class="btn danger sm" data-delpack style="margin-top:8px">حذف الباقة</button></div>`).join("")}</div>
+      <button type="button" class="btn alt sm" id="addBuyPack">＋ باقة شراء</button>
+      <h3 style="margin-top:16px">👑 باقات تفعيل الإعلان المميز</h3>
+      <p style="color:var(--muted)">يختار المستخدم الباقة عند إنفاق النجوم فيتفعّل إعلانه مباشرة بالمظهر والمدة أدناه.</p>
+      <div id="featPacks">${c.featurePackages.map((x,i)=>`
+        <div class="card" data-fpack style="margin-bottom:8px"><div class="g2">
+          <div><label>اسم الباقة</label><input data-f="name" value="${esc(x.name)}"></div>
+          <div><label>معرّف الباقة</label><input data-f="id" value="${esc(x.id)}"></div>
+          <div><label>النجوم المطلوبة</label><input data-f="stars" type="number" min="0" value="${Number(x.stars)||0}"></div>
+          <div><label>المدة (أيام)</label><input data-f="days" type="number" min="1" max="365" value="${Number(x.days)||1}"></div>
+          <div><label>المظهر</label>${themeSel(x.theme)}</div>
+          <div><label>مفعّلة</label><select data-f="active"><option value="true"${x.active!==false?" selected":""}>نعم</option><option value="false"${x.active===false?" selected":""}>لا</option></select></div>
+          <div><label>شريط «إعلان مميز»</label><select data-f="ribbon"><option value="true"${x.ribbon?" selected":""}>نعم 👑</option><option value="false"${!x.ribbon?" selected":""}>لا</option></select></div>
+          <div><label>نجوم لامعة متحركة</label><select data-f="sparkle"><option value="true"${x.sparkle?" selected":""}>نعم ✦</option><option value="false"${!x.sparkle?" selected":""}>لا</option></select></div>
+        </div><button type="button" class="btn danger sm" data-delfpack style="margin-top:8px">حذف الباقة</button></div>`).join("")}</div>
+      <button type="button" class="btn alt sm" id="addFeatPack">＋ باقة تفعيل</button></div>
+      <div data-stab-panel="adfree"><h3 style="margin-top:16px">🚫 باقات إيقاف الإعلانات</h3>
+      <p style="color:var(--muted)">يختار المستخدم من الإعدادات فيختفي البانر والإعلان البيني فوراً؛ التجديد يمدّد المدة.</p>
+      <div id="afPacks">${c.adFreePackages.map(x=>`
+        <div class="card" data-afpack style="margin-bottom:8px"><div class="g2">
+          <div><label>اسم الباقة</label><input data-f="name" value="${esc(x.name)}"></div>
+          <div><label>معرّف الباقة</label><input data-f="id" value="${esc(x.id)}"></div>
+          <div><label>النجوم المطلوبة</label><input data-f="stars" type="number" min="0" value="${Number(x.stars)||0}"></div>
+          <div><label>المدة (أيام)</label><input data-f="days" type="number" min="1" max="3650" value="${Number(x.days)||1}"></div>
+          <div><label>مفعّلة</label><select data-f="active"><option value="true"${x.active!==false?" selected":""}>نعم</option><option value="false"${x.active===false?" selected":""}>لا</option></select></div>
+        </div><button type="button" class="btn danger sm" data-delafpack style="margin-top:8px">حذف الباقة</button></div>`).join("")}</div>
+      <button type="button" class="btn alt sm" id="addAfPack">＋ باقة إيقاف إعلانات</button></div>
+      <div class="rowact" id="starsSaveRow" style="margin-top:14px"><button class="btn">💾 حفظ إعدادات النجوم</button></div>
+    </form>
+    <div data-stab-panel="gift"><h3 style="margin-top:18px">🎁 إهداء نجوم لمستخدم</h3>
+    <div class="g2">
+      <div><label>بريد المستخدم أو UID</label><input id="giftWho" placeholder="email أو UID"></div>
+      <div><label>عدد النجوم (سالب للخصم)</label><input id="giftAmt2" type="number" value="10"></div>
+      <div><label>ملاحظة</label><input id="giftNote2" maxlength="200" placeholder="هدية من الإدارة 🎁"></div>
+    </div>
+    <div class="rowact" style="margin-top:10px"><button class="btn alt" id="giftGo">تنفيذ الإهداء / الخصم</button></div></div>
+    <div data-stab-panel="adfree"><h3 style="margin-top:18px">🚫 إهداء / تمديد / إلغاء إيقاف الإعلانات</h3>
+    <div class="g2">
+      <div><label>بريد المستخدم أو UID</label><input id="afWho" placeholder="email أو UID"></div>
+      <div><label>الباقة</label><select id="afPack2">${c.adFreePackages.filter(x=>x.active!==false).map(x=>`<option value="${esc(x.id)}">${esc(x.name)} — ${Number(x.days)} يوماً</option>`).join("")}</select></div>
+      <div><label>أو أيام مخصصة (0 = مدة الباقة)</label><input id="afDays2" type="number" min="0" max="3650" value="0"></div>
+      <div><label>ملاحظة</label><input id="afNote" maxlength="200" placeholder="هدية من الإدارة 🎁"></div>
+    </div>
+    <div class="rowact" style="margin-top:10px"><button class="btn alt" id="afGiftGo">🎁 إهداء / تمديد</button>
+    <button class="btn danger" id="afCancelGo">إلغاء إيقاف الإعلانات</button></div></div>
+    <div data-stab-panel="subs"><h3 style="margin-top:18px">👥 مشتركو إيقاف الإعلانات</h3>
+    <div class="rowact"><button class="btn alt sm" id="adFreeSubsBtn">عرض المشتركين الحاليين</button></div>
+    <div id="adFreeSubs" style="margin-top:10px"></div></div>
+    <div data-stab-panel="ledger"><h3 style="margin-top:18px">🧾 أرصدة وسجل العمليات</h3>
+    <div class="rowact"><button class="btn ghost sm" id="starsLedgerBtn">عرض آخر العمليات والأرصدة</button></div>
+    <div id="starsLedger" style="margin-top:10px"></div></div>
+  </div>`;
+}
+function bindStarsAdmin(){
+  const f=$("#starsF"); if(!f) return;
+  const rowHtmlBuy=`<div class="card" data-pack style="margin-bottom:8px"><div class="g2">
+    <div><label>معرّف منتج Play</label><input data-f="productId" value="stars_new"></div>
+    <div><label>مفعّلة</label><select data-f="active"><option value="true" selected>نعم</option><option value="false">لا</option></select></div>
+    <div><label>عدد النجوم</label><input data-f="stars" type="number" min="1" value="10"></div>
+    <div><label>نجوم هدية (عرض)</label><input data-f="bonus" type="number" min="0" value="0"></div>
+    <div><label>نص السعر (اختياري)</label><input data-f="priceLabel" value=""></div>
+    <div><label>نص العرض</label><input data-f="offerLabel" value=""></div></div>
+    <button type="button" class="btn danger sm" data-delpack style="margin-top:8px">حذف الباقة</button></div>`;
+  const rowHtmlFeat=`<div class="card" data-fpack style="margin-bottom:8px"><div class="g2">
+    <div><label>اسم الباقة</label><input data-f="name" value="باقة جديدة"></div>
+    <div><label>معرّف الباقة</label><input data-f="id" value="pack_${Date.now().toString(36)}"></div>
+    <div><label>النجوم المطلوبة</label><input data-f="stars" type="number" min="0" value="10"></div>
+    <div><label>المدة (أيام)</label><input data-f="days" type="number" min="1" max="365" value="7"></div>
+    <div><label>المظهر</label><select data-f="theme"><option value="gold">ذهبية فاخرة 👑</option><option value="soft">ناعمة ملونة 🌈</option><option value="royal">ملكية 💜</option><option value="midnight">منتصف الليل 🌙</option></select></div>
+    <div><label>مفعّلة</label><select data-f="active"><option value="true" selected>نعم</option><option value="false">لا</option></select></div>
+    <div><label>شريط «إعلان مميز»</label><select data-f="ribbon"><option value="true" selected>نعم 👑</option><option value="false">لا</option></select></div>
+    <div><label>نجوم لامعة متحركة</label><select data-f="sparkle"><option value="true" selected>نعم ✦</option><option value="false">لا</option></select></div></div>
+    <button type="button" class="btn danger sm" data-delfpack style="margin-top:8px">حذف الباقة</button></div>`;
+  $("#addBuyPack").onclick=()=>{ $("#buyPacks").insertAdjacentHTML("beforeend",rowHtmlBuy); bindDel(); };
+  $("#addFeatPack").onclick=()=>{ $("#featPacks").insertAdjacentHTML("beforeend",rowHtmlFeat); bindDel(); };
+  const rowHtmlAf=`<div class="card" data-afpack style="margin-bottom:8px"><div class="g2">
+    <div><label>اسم الباقة</label><input data-f="name" value="إيقاف الإعلانات شهر"></div>
+    <div><label>معرّف الباقة</label><input data-f="id" value="noads_${Date.now().toString(36)}"></div>
+    <div><label>النجوم المطلوبة</label><input data-f="stars" type="number" min="0" value="50"></div>
+    <div><label>المدة (أيام)</label><input data-f="days" type="number" min="1" max="3650" value="30"></div>
+    <div><label>مفعّلة</label><select data-f="active"><option value="true" selected>نعم</option><option value="false">لا</option></select></div></div>
+    <button type="button" class="btn danger sm" data-delafpack style="margin-top:8px">حذف الباقة</button></div>`;
+  $("#addAfPack").onclick=()=>{ $("#afPacks").insertAdjacentHTML("beforeend",rowHtmlAf); bindDel(); };
+  const bindDel=()=>{ f.querySelectorAll("[data-delpack],[data-delfpack],[data-delafpack]").forEach(b=>b.onclick=()=>b.closest("[data-pack],[data-fpack],[data-afpack]").remove()); };
+  bindDel();
+  f.onsubmit=async e=>{ e.preventDefault();
+    const val=(row,k)=>row.querySelector(`[data-f="${k}"]`).value;
+    const packages=[...f.querySelectorAll("[data-pack]")].map(r=>({
+      productId:val(r,"productId").trim(),stars:Math.max(0,Math.floor(Number(val(r,"stars"))||0)),
+      bonus:Math.max(0,Math.floor(Number(val(r,"bonus"))||0)),priceLabel:val(r,"priceLabel").trim(),
+      offerLabel:val(r,"offerLabel").trim(),active:val(r,"active")==="true"}))
+      .filter(p=>/^[a-z0-9_.-]{1,64}$/.test(p.productId)&&p.stars>0);
+    const featurePackages=[...f.querySelectorAll("[data-fpack]")].map(r=>({
+      id:val(r,"id").trim(),name:val(r,"name").trim()||"باقة تمييز",
+      stars:Math.max(0,Math.floor(Number(val(r,"stars"))||0)),
+      days:Math.min(365,Math.max(1,Math.floor(Number(val(r,"days"))||1))),
+      theme:val(r,"theme"),ribbon:val(r,"ribbon")==="true",sparkle:val(r,"sparkle")==="true",
+      active:val(r,"active")==="true"}))
+      .filter(x=>/^[a-z0-9_-]{1,64}$/.test(x.id));
+    if(!packages.length) return toast("أضف باقة شراء صالحة واحدة على الأقل");
+    const adFreePackages=[...f.querySelectorAll("[data-afpack]")].map(r=>({
+      id:val(r,"id").trim(),name:val(r,"name").trim()||"إيقاف الإعلانات",
+      stars:Math.max(0,Math.floor(Number(val(r,"stars"))||0)),
+      days:Math.min(3650,Math.max(1,Math.floor(Number(val(r,"days"))||1))),
+      active:val(r,"active")==="true"}))
+      .filter(x=>/^[a-z0-9_-]{1,64}$/.test(x.id));
+    if(!featurePackages.length) return toast("أضف باقة تفعيل صالحة واحدة على الأقل");
+    if(!adFreePackages.length) return toast("أضف باقة إيقاف إعلانات صالحة واحدة على الأقل");
+    if(new Set(adFreePackages.map(x=>x.id)).size!==adFreePackages.length) return toast("معرّفات باقات إيقاف الإعلانات مكررة");
+    if(new Set(featurePackages.map(x=>x.id)).size!==featurePackages.length) return toast("معرّفات باقات التفعيل مكررة");
+    const d=Object.fromEntries(new FormData(f));
+    const data={enabled:d.enabled==="true",purchaseEnabled:d.purchaseEnabled==="true",
+      featureEnabled:d.featureEnabled==="true",adFreeEnabled:d.adFreeEnabled==="true",
+      offerText:(d.offerText||"").trim(),adFreePackages,
+      featureCost:featurePackages[0].stars,featureDays:featurePackages[0].days,
+      packages,featurePackages,updatedAt:serverTimestamp()};
+    try{ await setDoc(doc(db,"settings","stars"),data,{merge:true});
+      D.starsSettings={...starsCfg(),...data}; toast("تم حفظ إعدادات النجوم ⭐"); }
+    catch(x){ toast(errTxt(x)); } };
+  $("#giftGo").onclick=async()=>{ const who=$("#giftWho").value.trim(),amt=Math.floor(Number($("#giftAmt2").value));
+    if(!who||!amt) return toast("أدخل المستخدم وعدد النجوم");
+    const a=(U.accounts||[]).find(x=>x.uid===who||String(x.email||"").toLowerCase()===who.toLowerCase());
+    const uid=a?a.uid:who;
+    if(!/^[A-Za-z0-9_-]{6,128}$/.test(uid)) return toast("المستخدم غير موجود — استخدم UID أو بريداً مسجلاً");
+    try{ const d=await giftStars(uid,amt,$("#giftNote2").value.trim());
+      toast((amt>0?"تم إهداء ":"تم خصم ")+Math.abs(amt)+" نجمة ⭐ الرصيد الجديد: "+d.balance); }
+    catch(x){ toast(errTxt(x)); } };
+  const afGo=async action=>{ const who=$("#afWho").value.trim();
+    if(!who) return toast("أدخل المستخدم");
+    const a=(U.accounts||[]).find(x=>x.uid===who||String(x.email||"").toLowerCase()===who.toLowerCase());
+    const uid=a?a.uid:who;
+    if(!/^[A-Za-z0-9_-]{6,128}$/.test(uid)) return toast("المستخدم غير موجود — استخدم UID أو بريداً مسجلاً");
+    try{ const d=await adFreeAdmin(uid,action,$("#afPack2").value,
+        Math.floor(Number($("#afDays2").value))||0,$("#afNote").value.trim());
+      toast(action==="cancel"?"أُلغي إيقاف الإعلانات لهذا المستخدم":
+        "الإعلانات موقوفة لهذا المستخدم حتى "+new Date(d.adFreeUntil).toLocaleDateString("ar",{dateStyle:"medium"})+" 🚫");
+    }catch(x){ toast(errTxt(x)); } };
+  $("#afGiftGo").onclick=()=>afGo("gift");
+  $("#afCancelGo").onclick=()=>afGo("cancel");
+  const loadAdFreeSubs=async()=>{ const box=$("#adFreeSubs"); if(!box) return;
+    box.innerHTML="جارٍ التحميل…";
+    try{ const [ws,as]=await Promise.all([
+        getDocs(query(collection(db,"wallets"),limit(1000))),
+        getDocs(query(collection(db,"accounts"),limit(1000)))]);
+      const acc=new Map(as.docs.map(d=>[d.id,d.data()]));
+      const now=Date.now();
+      const subs=ws.docs.map(d=>({uid:d.id,balance:Math.floor(Number(d.data().balance))||0,
+          until:Date.parse(d.data().adFreeUntil||"")}))
+        .filter(w=>w.until>now).sort((a,b)=>a.until-b.until);
+      if(!subs.length){ box.innerHTML=`<div class="empty">لا يوجد مشتركون حاليون في إيقاف الإعلانات بعد</div>`; return; }
+      box.innerHTML=`<p>المشتركون الحاليون: <b>${subs.length}</b> — مرتبون بالأقرب انتهاءً</p>`
+        +subs.map(w=>{ const a=acc.get(w.uid)||{}, days=Math.max(1,Math.ceil((w.until-now)/864e5));
+          return `<div class="trow"><div><b>${esc(a.name||a.email||"بدون اسم")}</b>`
+          +(a.email?`<br><small dir="ltr">${esc(a.email)}</small>`:"")
+          +`<br><small>🚫 بلا إعلانات حتى ${new Date(w.until).toLocaleDateString("ar",{dateStyle:"medium"})} — متبقٍ ${days} يوماً — رصيده ${w.balance} ⭐</small></div>`
+          +`<span class="rowact"><button class="btn alt sm" data-af-extend="${esc(w.uid)}">تمديد شهر</button>`
+          +`<button class="btn danger sm" data-af-cancel="${esc(w.uid)}">إلغاء</button></span></div>`; }).join("");
+      box.querySelectorAll("[data-af-extend]").forEach(b=>b.onclick=async()=>{ b.disabled=true;
+        try{ const pack=starsCfg().adFreePackages.find(x=>x.active!==false)||{};
+          await adFreeAdmin(b.dataset.afExtend,"gift",pack.id||"",30,"تمديد من قائمة المشتركين");
+          toast("تم تمديد الاشتراك شهراً 🚫"); loadAdFreeSubs();
+        }catch(x){ toast(errTxt(x)); b.disabled=false; } });
+      box.querySelectorAll("[data-af-cancel]").forEach(b=>b.onclick=async()=>{
+        if(!await askConfirm("إلغاء إيقاف الإعلانات","إلغاء إيقاف الإعلانات لهذا المشترك؟ ستعود الإعلانات للظهور له.","نعم، إلغاء")) return; b.disabled=true;
+        try{ await adFreeAdmin(b.dataset.afCancel,"cancel","",0,"إلغاء من قائمة المشتركين");
+          toast("أُلغي إيقاف الإعلانات لهذا المشترك"); loadAdFreeSubs();
+        }catch(x){ toast(errTxt(x)); b.disabled=false; } });
+    }catch(x){ box.innerHTML=`<div class="empty">${esc(errTxt(x))}</div>`; } };
+  $("#adFreeSubsBtn").onclick=loadAdFreeSubs;
+  $("#starsLedgerBtn").onclick=async()=>{ const box=$("#starsLedger");
+    box.innerHTML="جارٍ التحميل…";
+    try{ const [ws,ls]=await Promise.all([
+        getDocs(query(collection(db,"wallets"),limit(200))),
+        getDocs(query(collection(db,"starLedger"),limit(200)))]);
+      const wallets=ws.docs.map(d=>({uid:d.id,balance:Math.floor(Number(d.data().balance))||0,adFreeUntil:d.data().adFreeUntil||""}))
+        .sort((a,b)=>b.balance-a.balance);
+      const ledger=ls.docs.map(d=>({id:d.id,...d.data()}))
+        .sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).slice(0,50);
+      const typeTxt={purchase:"شراء",gift:"إهداء",admin_deduct:"خصم إدارة",feature:"تمييز إعلان",adfree:"إيقاف إعلانات",adfree_gift:"إيقاف إعلانات هدية",adfree_cancel:"إلغاء إيقاف إعلانات"};
+      box.innerHTML=`<p>إجمالي النجوم في المحافظ: <b>${wallets.reduce((s,w)=>s+w.balance,0)} ⭐</b> — ${wallets.length} محفظة</p>`
+        +wallets.slice(0,20).map(w=>`<div class="trow"><div><div class="uid">${esc(w.uid)}</div>${w.adFreeUntil&&Date.parse(w.adFreeUntil)>Date.now()?`<small>🚫 بلا إعلانات حتى ${new Date(w.adFreeUntil).toLocaleDateString("ar",{dateStyle:"medium"})}</small>`:""}</div><b>${w.balance} ⭐</b></div>`).join("")
+        +`<h3 style="margin-top:14px">آخر العمليات</h3>`
+        +(ledger.map(l=>`<div class="trow"><div><b>${esc(typeTxt[l.type]||l.type||"")}</b> ${l.packageName?`«${esc(l.packageName)}»`:""} ${l.jobTitle?esc(l.jobTitle):""}
+          <br><small>${l.createdAt?new Date(l.createdAt).toLocaleString("ar",{dateStyle:"medium",timeStyle:"short"}):""} — <span class="uid">${esc(l.uid||"")}</span>${l.note?` — ${esc(l.note)}`:""}</small></div>
+          <b>${Number(l.delta)>=0?"+":""}${Number(l.delta)||0} ⭐</b></div>`).join("")||`<div class="empty">لا عمليات بعد</div>`);
+    }catch(x){ box.innerHTML=`<div class="empty">${esc(errTxt(x))}</div>`; } };
+}
+
+function stars(){
+  const t=S.stab||"system";
+  const tabs=[["system","⭐ النظام"],["ledger","🧾 أرصدة وسجل العمليات"],["packages","🛒 الباقات"],["subs","👥 المشتركون"],["adfree","🚫 إيقاف الإعلانات"],["gift","🎁 الإهداء"]];
+  $("#view").innerHTML=`<div class="toptabs">${tabs.map(([k,n])=>`<button class="${t===k?"on":""}" data-stab="${k}">${n}</button>`).join("")}</div>`+starsCard();
+  const apply=()=>{ document.querySelectorAll("[data-stab-panel]").forEach(el=>{ el.style.display=el.dataset.stabPanel===S.stab?"":"none"; });
+    document.querySelectorAll("[data-stab]").forEach(b=>b.classList.toggle("on",b.dataset.stab===S.stab)); const sr=$("#starsSaveRow"); if(sr) sr.style.display=(S.stab==="gift"||S.stab==="subs"||S.stab==="ledger")?"none":""; };
+  document.querySelector(".toptabs").onclick=e=>{ const b=e.target.closest("[data-stab]"); if(b&&b.dataset.stab!==S.stab){ S.stab=b.dataset.stab; _histPush(_pageState()); apply(); window.scrollTo(0,0); } };
+  apply();
+  bindStarsAdmin();
+}
+function notifications(){
+  $("#view").innerHTML=`
+    <div class="card"><h3>🔔 إرسال إشعار من الإدارة للكل</h3>
+      <p style="color:var(--muted)">تصل في جرس الإشعارات داخل التطبيق، وإشعاراً على هواتف من فعّل الإشعارات.</p>
+      <form id="bcF"><label>العنوان</label><input name="title" required maxlength="80" placeholder="مثال: تنبيه من إدارة وظائف السودان">
+      <label>نص الرسالة</label><textarea name="body" required maxlength="500" style="min-height:80px"></textarea>
+      <div class="rowact" style="margin-top:12px"><button class="btn">🔔 إرسال للكل</button></div></form></div>
+    <div class="card"><h3>📣 آخر الإشعارات المرسلة</h3><div id="bcList">جارٍ التحميل…</div></div>`;
+  const bf=$("#bcF");
+  bf.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(bf));const title=String(d.title||"").trim(),body=String(d.body||"").trim();if(!title||!body)return;
+    if(!await askConfirm("🔔 إرسال للكل","إرسال هذه الرسالة لكل المستخدمين؟","نعم، إرسال",false))return;const btn=bf.querySelector("button");btn.disabled=true;
+    try{await addDoc(collection(db,"notifications"),{audience:"all",recipientUid:"",senderUid:auth.currentUser.uid,type:"broadcast",jobId:"",title,body,readBy:[],createdAt:serverTimestamp()});
+      const r=await workerCall("/notify-broadcast",{title,body});
+      toast("أُرسلت الرسالة للكل 🔔"+(r&&r.sent!=null?` (إشعارات هاتف: ${r.sent})`:""));bf.reset();loadBroadcasts();
+    }catch(x){toast(errTxt(x))} btn.disabled=false};
+  loadBroadcasts();
+}
+async function loadBroadcasts(){
+  const box=$("#bcList"); if(!box) return;
+  try{ const snap=await getDocs(query(collection(db,"notifications"),limit(200)));
+    const rows=snap.docs.map(d=>({id:d.id,...d.data()})).filter(n=>n.type==="broadcast"||n.audience==="all")
+      .sort((a,b)=>(ms(b.createdAt)||0)-(ms(a.createdAt)||0)).slice(0,20);
+    box.innerHTML=rows.length?rows.map(n=>`<div class="trow" style="cursor:default"><div><b>${esc(n.title||"")}</b><br><small>${esc(n.body||"")}</small></div><small>${fdate(n.createdAt)}</small></div>`).join("")
+      :`<div class="empty">لا إشعارات مرسلة بعد</div>`;
+  }catch(x){ box.innerHTML=`<div class="empty">${esc(errTxt(x))}</div>`; }
+}
+function settings(){
+  const ads=D.adsSettings||{bannerEnabled:true,interstitialEnabled:true,interstitialEveryPages:4,interstitialEveryLaunches:2};
+  const closed=D.jobs.filter(j=>j.status!=="active");
+  const cvCount=D.jobs.filter(j=>j.cvPath).length;
+  const me=S.me||U.user||{};
+  $("#view").innerHTML=`
+    <div class="card"><h3>👤 الحساب</h3>
+      <div class="acct">${avatar({name:me.displayName||"",email:me.email||""})}
+        <div class="who2"><b>${esc(me.displayName||"المدير")}</b><small dir="ltr">${esc(me.email||"—")}</small></div>
+        <span class="pill">مشرف</span>
+        <button class="btn ghost sm" id="acctOut">تسجيل الخروج</button></div></div>
+    ${ctlCards()}
+    <div class="card"><h3>📢 التحكم في إعلانات التطبيق</h3>
+      <form id="adsF">
+        <div class="g2">
+          <div><label>البانر أسفل الشاشة</label><select name="bannerEnabled"><option value="true">مفعّل</option><option value="false">متوقف</option></select></div>
+          <div><label>الإعلان البيني</label><select name="interstitialEnabled"><option value="true">مفعّل</option><option value="false">متوقف</option></select></div>
+          <div><label>البيني كل كم صفحة</label><input name="interstitialEveryPages" type="number" min="1" max="50" value="${esc(ads.interstitialEveryPages??4)}"></div>
+          <div><label>البيني كل كم فتح للتطبيق</label><input name="interstitialEveryLaunches" type="number" min="1" max="50" value="${esc(ads.interstitialEveryLaunches??2)}"></div>
+        </div>
+        <div class="rowact" style="margin-top:14px"><button class="btn">💾 حفظ إعدادات الإعلانات</button></div>
+      </form></div>
+
+    <div class="card"><h3>🖼 أيقونة التطبيق</h3>
+      <p style="color:var(--muted)">اختر أيقونة التطبيق على هواتف المستخدمين؛ تُطبَّق عند فتح التطبيق التالي دون تحديث من المتجر. ملاحظة: أندرويد لا يسمح بصورة مرفوعة كأيقونة مشغّل مباشرة، لذلك الاختيار من أيقونات جاهزة داخل التطبيق، والصورة المرفوعة تظهر داخل التطبيق ويمكن للمستخدم تثبيتها كاختصار على شاشته الرئيسية.</p>
+      <div id="iconGrid" style="display:flex;gap:10px;flex-wrap:wrap">${[["blue","الأزرق","#1565C0"],["emerald","الزمردي","#065F46"],["burgundy","العنابي","#7F1D3A"],["gold","الذهبي","#92400E"],["flag","علم السودان","#D21034"],["dark","الداكن","#111827"]].map(([id,n,c])=>`<button type="button" class="btn ${(D.iconSettings?.iconId||"blue")===id?"":"alt"}" data-iconpick="${id}"><span style="display:inline-block;width:22px;height:22px;border-radius:6px;background:${c};vertical-align:-6px;margin-left:6px"></span>${n}</button>`).join("")}</div>
+      <label style="margin-top:14px">رفع صورة أيقونة مخصصة (تظهر داخل التطبيق وكاختصار قابل للتثبيت)</label>
+      <input type="file" id="iconFile" accept="image/*">
+      ${D.iconSettings?.customIconData?`<div style="margin-top:10px"><img src="${D.iconSettings.customIconData}" style="width:56px;height:56px;border-radius:14px" alt=""></div>`:""}
+      <div class="rowact" style="margin-top:14px"><button class="btn" id="iconSave">💾 حفظ الأيقونة وتطبيقها على المستخدمين</button></div>
+    </div>
+    <div class="card"><h3>📄 السير الذاتية</h3>
+      <p style="color:var(--muted)">تُرفع وتُفتح عبر Cloudflare Worker الآمن والمستودع الخاص، دون أي توكن في المتصفح. عدد الإعلانات ذات السيرة: <b>${cvCount}</b></p>
+      <p><a href="privacy.html" target="_blank" rel="noopener">رابط سياسة الخصوصية</a></p></div>
+    <div class="card"><h3>🧹 أدوات الصيانة</h3>
+      <div class="rowact"><button class="btn danger sm" id="mClosed" ${closed.length?"":"disabled"}>حذف الإعلانات المغلقة (${closed.length})</button>
+        <button class="btn danger sm" id="mRep" ${D.reports.length?"":"disabled"}>حذف كل البلاغات (${D.reports.length})</button></div>
+      <label>حذف الإعلانات الأقدم من (عدد الأيام)</label>
+      <div class="addrow" style="margin-top:0"><input id="oldD" type="number" min="1" value="90"><button class="btn danger sm" id="mOld">حذف</button></div></div>
+    <div class="card"><h3>💾 نسخة احتياطية</h3>
+      <p style="color:var(--muted);margin:0 0 10px">تنزيل ملف JSON فيه كل الإعلانات والبلاغات والمحظورين وإعدادات المحتوى.</p>
+      <button class="btn alt" id="bk">⬇ تنزيل نسخة احتياطية (JSON)</button></div>`;
+  const af=$("#adsF");
+  af.bannerEnabled.value=String(ads.bannerEnabled!==false);
+  af.interstitialEnabled.value=String(ads.interstitialEnabled!==false);
+  af.onsubmit=async e=>{ e.preventDefault(); const d=Object.fromEntries(new FormData(af));
+    const data={bannerEnabled:d.bannerEnabled==="true",interstitialEnabled:d.interstitialEnabled==="true",
+      interstitialEveryPages:Math.min(50,Math.max(1,Number(d.interstitialEveryPages)||4)),
+      interstitialEveryLaunches:Math.min(50,Math.max(1,Number(d.interstitialEveryLaunches)||2)),updatedAt:serverTimestamp()};
+    try{ await setDoc(doc(db,"settings","ads"),data,{merge:true}); D.adsSettings={...ads,...data};
+      try{window.SudanJobsAndroid&&window.SudanJobsAndroid.refreshAdsSettings&&window.SudanJobsAndroid.refreshAdsSettings()}catch(_){}
+      toast("تم حفظ إعدادات الإعلانات ✅"); }catch(x){ toast(errTxt(x)); } };
+  $("#mClosed").onclick=()=>confirmM(`حذف ${closed.length} إعلان مغلق نهائياً؟`,async()=>{await delJobs(closed.map(j=>j.id));toast("تم الحذف");await refresh()},"حذف");
+  $("#mRep").onclick=()=>confirmM(`حذف كل البلاغات (${D.reports.length})؟`,async()=>{
+    for(let i=0;i<D.reports.length;i+=400){const wb=writeBatch(db);D.reports.slice(i,i+400).forEach(r=>wb.delete(doc(db,"reports",r.id)));await wb.commit()}
+    toast("تم");await refresh()},"حذف الكل");
+  $("#mOld").onclick=()=>{const days=Number($("#oldD").value);if(!days||days<1)return toast("أدخل عدد الأيام");
+    const lim=Date.now()-days*864e5,ids=D.jobs.filter(j=>ms(j.createdAt)&&ms(j.createdAt)<lim).map(j=>j.id);
+    if(!ids.length)return toast("لا توجد إعلانات بهذا العمر");
+    confirmM(`حذف ${ids.length} إعلان أقدم من ${days} يوماً؟`,async()=>{await delJobs(ids);toast("تم الحذف");await refresh()},"حذف")};
+  $("#bk").onclick=backupJSON;
+  $("#acctOut").onclick=()=>confirmM("تسجيل الخروج من لوحة الإدارة؟",async()=>{await signOut(auth)},"خروج");
+
+  let iconPick=(D.iconSettings&&D.iconSettings.iconId)||"blue", iconData=(D.iconSettings&&D.iconSettings.customIconData)||"";
+  document.querySelectorAll("[data-iconpick]").forEach(b=>b.onclick=()=>{ iconPick=b.dataset.iconpick;
+    document.querySelectorAll("[data-iconpick]").forEach(x=>x.classList.toggle("alt",x!==b)); });
+  const iconFile=$("#iconFile");
+  if(iconFile) iconFile.onchange=()=>{ const f=iconFile.files&&iconFile.files[0]; if(!f) return;
+    const img=new Image(); img.onload=()=>{ const c=document.createElement("canvas"); c.width=c.height=192;
+      const x=c.getContext("2d"); const s=Math.min(img.width,img.height);
+      x.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,192,192);
+      iconData=c.toDataURL("image/png"); URL.revokeObjectURL(img.src); toast("تم تجهيز الصورة — اضغط حفظ"); };
+    img.onerror=()=>toast("تعذّرت قراءة الصورة"); img.src=URL.createObjectURL(f); };
+  const iconSave=$("#iconSave");
+  if(iconSave) iconSave.onclick=async()=>{ iconSave.disabled=true;
+    try{ const data={iconId:iconPick,customIconData:iconData,updatedAtMs:Date.now(),updatedAt:serverTimestamp()};
+      await setDoc(doc(db,"settings","icon"),data,{merge:true}); D.iconSettings=data;
+      toast("تم حفظ الأيقونة ✅ تُطبَّق على المستخدمين عند فتح التطبيق"); }
+    catch(x){ toast(errTxt(x)); } iconSave.disabled=false; };
+  bindCtl();
+}
+
+window.__adminBooted=true;
+_ensureRoot();
+showGate();
+watchAuth();
+</script>
+
+<!-- Firestore rules managed in Firebase sudan-jobs-akowd; CV via Cloudflare Worker only. -->
+</body>
+</html>
