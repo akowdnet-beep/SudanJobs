@@ -434,6 +434,7 @@ async function loadAll(){
   D.jobs.forEach(j=>{j.views=Number(j.views)||0;if(j.imgIds&&!Array.isArray(j.imgIds))j.imgIds=[]});
   try{ const sd=await getDoc(doc(db,"settings","ads")); D.adsSettings=sd.exists()?sd.data():null; }catch(e){ D.adsSettings=null; }
   try{ const ic=await getDoc(doc(db,"settings","icon")); D.iconSettings=ic.exists()?ic.data():null; }catch(e){ D.iconSettings=null; }
+  try{ const sp=await getDoc(doc(db,"settings","splash")); D.splashSettings=sp.exists()?sp.data():null; }catch(e){ D.splashSettings=null; }
   try{ const st=await getDoc(doc(db,"settings","stars")); D.starsSettings=st.exists()?st.data():null; }catch(e){ D.starsSettings=null; }
   try{ const cd=await getDoc(doc(db,"settings","config")); D.cfg=mergeCfg(cd.exists()?cd.data():null); }catch(e){ D.cfg=mergeCfg(null); }
   const n=D.reports.length; const b=$("#bRep"); b.textContent=n; b.classList.toggle("hidden",!n);
@@ -1752,12 +1753,30 @@ function settings(){
       </form></div>
 
     <div class="card"><h3>🖼 أيقونة التطبيق</h3>
-      <p style="color:var(--muted)">اختر أيقونة التطبيق على هواتف المستخدمين؛ تُطبَّق عند فتح التطبيق التالي دون تحديث من المتجر. ملاحظة: أندرويد لا يسمح بصورة مرفوعة كأيقونة مشغّل مباشرة، لذلك الاختيار من أيقونات جاهزة داخل التطبيق، والصورة المرفوعة تظهر داخل التطبيق ويمكن للمستخدم تثبيتها كاختصار على شاشته الرئيسية.</p>
-      <div id="iconGrid" style="display:flex;gap:10px;flex-wrap:wrap">${[["blue","الأزرق","#1565C0"],["emerald","الزمردي","#065F46"],["burgundy","العنابي","#7F1D3A"],["gold","الذهبي","#92400E"],["flag","علم السودان","#D21034"],["dark","الداكن","#111827"]].map(([id,n,c])=>`<button type="button" class="btn ${(D.iconSettings?.iconId||"blue")===id?"":"alt"}" data-iconpick="${id}"><span style="display:inline-block;width:22px;height:22px;border-radius:6px;background:${c};vertical-align:-6px;margin-left:6px"></span>${n}</button>`).join("")}</div>
+      <p style="color:var(--muted)">التحكم بالأيقونة من هنا فقط (لا خيار داخل إعدادات التطبيق للمستخدمين)؛ تُطبَّق عند فتح التطبيق التالي دون تحديث من المتجر، وأيقونة بطاقة المتجر لا تتغير. ملاحظة: أندرويد لا يسمح بصورة مرفوعة كأيقونة مشغّل مباشرة، لذلك الاختيار من أيقونات جاهزة داخل التطبيق، والصورة المرفوعة تظهر داخل التطبيق ويمكن للمستخدم تثبيتها كاختصار على شاشته الرئيسية.</p>
+      <div id="iconGrid" style="display:flex;gap:10px;flex-wrap:wrap">${[["original","الأصلية (أيقونة المتجر)","#FFFFFF"],["blue","الأزرق","#1565C0"],["emerald","الزمردي","#065F46"],["burgundy","العنابي","#7F1D3A"],["gold","الذهبي","#92400E"],["flag","علم السودان","#D21034"],["dark","الداكن","#111827"]].map(([id,n,c])=>`<button type="button" class="btn ${(D.iconSettings?.iconId||"original")===id?"":"alt"}" data-iconpick="${id}"><span style="display:inline-block;width:22px;height:22px;border-radius:6px;background:${c};vertical-align:-6px;margin-left:6px"></span>${n}</button>`).join("")}</div>
       <label style="margin-top:14px">رفع صورة أيقونة مخصصة (تظهر داخل التطبيق وكاختصار قابل للتثبيت)</label>
       <input type="file" id="iconFile" accept="image/*">
       ${D.iconSettings?.customIconData?`<div style="margin-top:10px"><img src="${D.iconSettings.customIconData}" style="width:56px;height:56px;border-radius:14px" alt=""></div>`:""}
       <div class="rowact" style="margin-top:14px"><button class="btn" id="iconSave">💾 حفظ الأيقونة وتطبيقها على المستخدمين</button></div>
+    </div>
+
+    <div class="card"><h3>🌅 شاشة البداية (Splash)</h3>
+      <p style="color:var(--muted)">صورة تظهر عند فتح التطبيق ثم تختفي ويفتح التطبيق، مع كتابة أسفل الصورة. ارفع الصورة من هاتفك واختر المدة 3 أو 5 ثوانٍ.</p>
+      <label>تفعيل شاشة البداية</label>
+      <select id="splashEnabled"><option value="true">مفعّلة</option><option value="false">متوقفة</option></select>
+      <label style="margin-top:12px">رفع صورة شاشة البداية من الهاتف</label>
+      <input type="file" id="splashFile" accept="image/*">
+      <label style="margin-top:12px">الكتابة أسفل الصورة (تعليق)</label>
+      <textarea id="splashCaption" maxlength="200" placeholder="مثال: وظائف السودان — فرصتك تبدأ من هنا" style="min-height:64px">${esc(D.splashSettings?.caption||"")}</textarea>
+      <label style="margin-top:12px">مدة العرض</label>
+      <select id="splashDuration"><option value="3">3 ثوانٍ</option><option value="5">5 ثوانٍ</option></select>
+      <div style="margin-top:14px"><b>معاينة</b>
+        <div id="splashPreview" style="position:relative;max-width:280px;aspect-ratio:9/16;background:#0b1220;border-radius:18px;overflow:hidden;margin-top:8px">
+          <img id="splashPreviewImg" alt="" style="width:100%;height:100%;object-fit:cover;display:${D.splashSettings?.imageData?"block":"none"}" ${D.splashSettings?.imageData?`src="${D.splashSettings.imageData}"`:""}>
+          <div id="splashPreviewCap" style="position:absolute;left:0;right:0;bottom:0;padding:22px 14px;text-align:center;color:#fff;font-weight:700;background:linear-gradient(transparent,rgba(0,0,0,.72));white-space:pre-line">${esc(D.splashSettings?.caption||"")}</div>
+        </div></div>
+      <div class="rowact" style="margin-top:14px"><button class="btn alt" id="splashTest" type="button">▶ تجربة المعاينة</button><button class="btn" id="splashSave">💾 حفظ شاشة البداية</button></div>
     </div>
     <div class="card"><h3>📄 السير الذاتية</h3>
       <p style="color:var(--muted)">تُرفع وتُفتح عبر Cloudflare Worker الآمن والمستودع الخاص، دون أي توكن في المتصفح. عدد الإعلانات ذات السيرة: <b>${cvCount}</b></p>
@@ -1791,7 +1810,7 @@ function settings(){
   $("#bk").onclick=backupJSON;
   $("#acctOut").onclick=()=>confirmM("تسجيل الخروج من لوحة الإدارة؟",async()=>{await signOut(auth)},"خروج");
 
-  let iconPick=(D.iconSettings&&D.iconSettings.iconId)||"blue", iconData=(D.iconSettings&&D.iconSettings.customIconData)||"";
+  let iconPick=(D.iconSettings&&D.iconSettings.iconId)||"original", iconData=(D.iconSettings&&D.iconSettings.customIconData)||"";
   document.querySelectorAll("[data-iconpick]").forEach(b=>b.onclick=()=>{ iconPick=b.dataset.iconpick;
     document.querySelectorAll("[data-iconpick]").forEach(x=>x.classList.toggle("alt",x!==b)); });
   const iconFile=$("#iconFile");
@@ -1807,6 +1826,34 @@ function settings(){
       await setDoc(doc(db,"settings","icon"),data,{merge:true}); D.iconSettings=data;
       toast("تم حفظ الأيقونة ✅ تُطبَّق على المستخدمين عند فتح التطبيق"); }
     catch(x){ toast(errTxt(x)); } iconSave.disabled=false; };
+
+  /* شاشة البداية */
+  let splashData=(D.splashSettings&&D.splashSettings.imageData)||"";
+  const spEn=$("#splashEnabled"),spDur=$("#splashDuration"),spCap=$("#splashCaption");
+  if(spEn) spEn.value=String(!D.splashSettings||D.splashSettings.enabled!==false);
+  if(spDur) spDur.value=String(Number(D.splashSettings?.durationSec)===5?5:3);
+  const spPrev=()=>{ const im=$("#splashPreviewImg"); if(im){im.src=splashData;im.style.display=splashData?"block":"none";}
+    const cp=$("#splashPreviewCap"); if(cp) cp.textContent=spCap?spCap.value:""; };
+  if(spCap) spCap.oninput=spPrev;
+  const spFile=$("#splashFile");
+  if(spFile) spFile.onchange=()=>{ const f=spFile.files&&spFile.files[0]; if(!f)return;
+    const img=new Image(); img.onload=()=>{ const W=540,H=960,c=document.createElement("canvas");c.width=W;c.height=H;
+      const x=c.getContext("2d"),sc=Math.max(W/img.width,H/img.height),w=img.width*sc,h=img.height*sc;
+      x.drawImage(img,(W-w)/2,(H-h)/2,w,h); splashData=c.toDataURL("image/jpeg",0.75);
+      URL.revokeObjectURL(img.src); spPrev(); toast("تم تجهيز الصورة — اضغط حفظ"); };
+    img.onerror=()=>toast("تعذّرت قراءة الصورة"); img.src=URL.createObjectURL(f); };
+  const spTest=$("#splashTest");
+  if(spTest) spTest.onclick=()=>{ if(!splashData)return toast("ارفع صورة أولاً");
+    const pv=$("#splashPreview"); pv.style.transition="opacity .6s"; pv.style.opacity="1"; pv.scrollIntoView({behavior:"smooth",block:"center"});
+    setTimeout(()=>{pv.style.opacity="0";setTimeout(()=>pv.style.opacity="1",700)},(Number(spDur.value)===5?5:3)*1000); };
+  const spSave=$("#splashSave");
+  if(spSave) spSave.onclick=async()=>{ if(spEn.value==="true"&&!splashData)return toast("ارفع صورة شاشة البداية أولاً");
+    spSave.disabled=true;
+    try{ const data={enabled:spEn.value==="true",imageData:splashData,caption:(spCap.value||"").trim().slice(0,200),
+        durationSec:Number(spDur.value)===5?5:3,updatedAtMs:Date.now(),updatedAt:serverTimestamp()};
+      await setDoc(doc(db,"settings","splash"),data,{merge:true}); D.splashSettings=data;
+      toast("تم حفظ شاشة البداية ✅ أغلق التطبيق وافتحه لتظهر"); }
+    catch(x){ toast(errTxt(x)); } spSave.disabled=false; };
   bindCtl();
 }
 
