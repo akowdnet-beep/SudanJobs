@@ -961,7 +961,7 @@ const appearanceBox=()=>`<details class="box" id="thBox" ${LSget("thOpen")==="1"
   <label class="swrow"><span><b>إيقاف حركة القائمة السفلية</b><div class="hint" style="margin:0">يوقف حركة وتأثيرات الشريط السفلي وحده.</div></span><input type="checkbox" id="nbChk" ${_nbm?"checked":""}><span class="sl"></span></label>
   <label class="swrow"><span><b>إيقاف حركة القائمة العلوية</b><div class="hint" style="margin:0">يوقف حركة وتأثيرات الشريط العلوي وحده.</div></span><input type="checkbox" id="tbChk" ${_tbm?"checked":""}><span class="sl"></span></label>
   <label class="swrow"><span><b>تأثيرات الضغط</b><div class="hint" style="margin:0">نبض وتموج خفيف عند لمس الأزرار والبطاقات.</div></span><input type="checkbox" id="pfChk" ${_pf?"checked":""}><span class="sl"></span></label>
-  <label class="swrow"><span><b>عرض مضغوط للبطاقات</b><div class="hint" style="margin:0">يخفي الوصف والوسوم الإضافية لعرض إعلانات أكثر في الشاشة.</div></span><input type="checkbox" id="cmpChk" ${_cmp?"checked":""}><span class="sl"></span></label></div>`;
+  <label class="swrow"><span><b>عرض مضغوط للبطاقات</b><div class="hint" style="margin:0">يخفي الوصف والوسوم الإضافية لعرض إعلانات أكثر في الشاشة.</div></span><input type="checkbox" id="cmpChk" ${_cmp?"checked":""}><span class="sl"></span></label></div>`+iconBox();
 // حفظ حالة الطي حتى لا تنغلق القائمة عند اختيار لون أو وضع
 document.addEventListener("toggle",e=>{ if(e.target.id==="thBox") LSset("thOpen",e.target.open?"1":"0"); },true);
 function confirmLogout(){
@@ -1006,6 +1006,39 @@ function bindAdsCtl(){
       try{ window.SudanJobsAndroid&&SudanJobsAndroid.refreshAdsSettings&&SudanJobsAndroid.refreshAdsSettings(); }catch{}
     }catch(e){ toast(fireErr(e)); }
     b.disabled=false; };
+}
+
+
+/* ===== أيقونة التطبيق من الإدارة (settings/icon) =====
+   أندرويد لا يسمح بصورة محمّلة كأيقونة مشغّل؛ المتاح أيقونات جاهزة داخل
+   التطبيق (activity-alias) يختارها المشرف أو المستخدم، والصورة المرفوعة
+   تُستخدم داخل التطبيق وكاختصار مثبّت على الشاشة الرئيسية. */
+const ICON_PRESETS=[["blue","الأزرق","#1565C0"],["emerald","الزمردي","#065F46"],["burgundy","العنابي","#7F1D3A"],["gold","الذهبي","#92400E"],["flag","علم السودان","#D21034"],["dark","الداكن","#111827"]];
+let _iconCfg={iconId:"blue",customIconData:"",updatedAtMs:0},_iconLive=false;
+function applyIconCfg(d){
+  if(d&&typeof d==="object") _iconCfg={..._iconCfg,...d};
+  if(_iconCfg.customIconData){ let l=document.querySelector('link[rel="icon"]'); if(!l){l=document.createElement("link");l.rel="icon";document.head.appendChild(l);} l.href=_iconCfg.customIconData; }
+  const userAt=Number(LSget("iconUserAt")||0);
+  try{ if(window.SudanJobsAndroid&&Number(_iconCfg.updatedAtMs||0)>=userAt&&_iconCfg.iconId) SudanJobsAndroid.refreshIconSettings&&SudanJobsAndroid.refreshIconSettings(); }catch{}
+  document.querySelectorAll("[data-appicon]").forEach(b=>b.classList.toggle("on",b.dataset.appicon===(_iconCfg.iconId||"blue")));
+}
+function watchIconCfg(){ if(_iconLive) return; _iconLive=true;
+  try{ onSnapshot(doc(db,"settings","icon"),d=>applyIconCfg(d.exists()?d.data():null),e=>{_iconLive=false;console.warn("icon live",e)}); }catch(e){_iconLive=false;} }
+watchIconCfg();
+const iconBox=()=>`<div class="box"><h4>🖼 أيقونة التطبيق</h4>
+  <div class="hint" style="margin:0 0 10px">اختر أيقونة التطبيق على شاشة هاتفك. تغيير الإدارة الأحدث يطبَّق على الجميع، واختيارك الشخصي يبقى حتى تغيّرها الإدارة مجدداً.</div>
+  <div class="themes" id="iconGrid">${ICON_PRESETS.map(([id,n,c])=>`<button type="button" class="sw ${(_iconCfg.iconId||"blue")===id?"on":""}" data-appicon="${id}"><i style="background:${c}">💼</i>${n}</button>`).join("")}</div>
+  ${_iconCfg.customIconData?`<div style="margin-top:12px;display:flex;gap:10px;align-items:center"><img src="${_iconCfg.customIconData}" alt="" style="width:48px;height:48px;border-radius:12px"><button type="button" class="btn alt" id="pinIconBtn">📌 تثبيت أيقونة الإدارة على الشاشة الرئيسية</button></div>`:""}
+</div>`;
+function bindIconBox(){
+  const g=$("#iconGrid"); if(g) g.onclick=e=>{ const b=e.target.closest("[data-appicon]"); if(!b) return;
+    LSset("iconUserAt",String(Date.now())); _iconCfg.iconId=b.dataset.appicon;
+    try{ if(window.SudanJobsAndroid&&SudanJobsAndroid.setAppIcon){ SudanJobsAndroid.setAppIcon(b.dataset.appicon); toast("تم تغيير أيقونة التطبيق ✅ قد تتأخر لحظات على الشاشة الرئيسية"); }
+      else toast("تغيير الأيقونة يعمل داخل تطبيق أندرويد المحدّث"); }catch{ toast("تعذّر تغيير الأيقونة"); }
+    g.querySelectorAll("[data-appicon]").forEach(x=>x.classList.toggle("on",x===b)); };
+  const p=$("#pinIconBtn"); if(p) p.onclick=()=>{ try{
+    if(window.SudanJobsAndroid&&SudanJobsAndroid.pinCustomIcon) toast(SudanJobsAndroid.pinCustomIcon(_iconCfg.customIconData)?"وافق على التثبيت من نافذة النظام 📌":"التثبيت غير مدعوم على هذا الجهاز");
+    else toast("يعمل داخل تطبيق أندرويد المحدّث"); }catch{ toast("تعذّر التثبيت"); } };
 }
 
 /* ===== نظام النجوم: رصيد + شراء باقات + تمييز إعلان (settings/stars) =====
@@ -1335,6 +1368,7 @@ const settingsBox=()=>{ const ds=LSget("defState")||"";
   <div class="seg4" id="fsSeg">${[["sm","صغير"],["md","عادي"],["lg","كبير"],["xl","أكبر"]].map(([k,n])=>`<button type="button" data-f="${k}" class="${_fs===k?"on":""}">${n}</button>`).join("")}</div>
   <div class="actions" style="margin-top:12px"><button type="button" class="btn ghost" id="clrCache">🧹 مسح البيانات المحفوظة</button><button type="button" class="btn ghost" id="rstSet">↺ استعادة الافتراضي</button></div></div>`; };
 function bindSettings(){
+  bindIconBox();
   const tb=$("#themeBtn2"); if(tb) tb.onclick=toggleTheme;
   const sa=$("#shareApp2"); if(sa) sa.onclick=shareApp;
   const sb=$("#starsBtn"); if(sb) sb.onclick=openStarsModal;
