@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 2026-12-21 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 2026-12-21 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -702,6 +702,9 @@ main{max-width:100%;overflow-x:hidden}
 </style>
 </head>
 <body>
+<div id="splashOv" style="display:none;position:fixed;inset:0;z-index:9999;background:#0b1220;transition:opacity .6s"><img id="splashImg" alt="" style="width:100%;height:100%;object-fit:cover;display:block"><div id="splashCap" style="position:absolute;left:0;right:0;bottom:0;padding:28px 20px calc(28px + env(safe-area-inset-bottom));text-align:center;color:#fff;font:700 20px Cairo,sans-serif;background:linear-gradient(transparent,rgba(0,0,0,.72));white-space:pre-line"></div></div>
+<script>window.__showSplash=function(c){try{if(!c||c.enabled===false||!c.imageData||sessionStorage.getItem("splashShown"))return false;sessionStorage.setItem("splashShown","1");var o=document.getElementById("splashOv");document.getElementById("splashImg").src=c.imageData;document.getElementById("splashCap").textContent=c.caption||"";o.style.display="block";o.style.opacity="1";var d=(Number(c.durationSec)===5?5:3)*1000;setTimeout(function(){o.style.opacity="0";setTimeout(function(){o.style.display="none"},650)},d);return true}catch(e){return false}};try{window.__splashFromCache=window.__showSplash(JSON.parse(localStorage.getItem("splashCfg")||"null"))}catch(e){}</script>
+
 
 <div id="scroller">
 <div class="offbar hidden" id="offBar" role="status"></div>
@@ -1025,6 +1028,12 @@ function applyIconCfg(d){
 function watchIconCfg(){ if(_iconLive) return; _iconLive=true;
   try{ onSnapshot(doc(db,"settings","icon"),d=>applyIconCfg(d.exists()?d.data():null),e=>{_iconLive=false;console.warn("icon live",e)}); }catch(e){_iconLive=false;} }
 watchIconCfg();
+/* ===== شاشة البداية من الإدارة (settings/splash) ===== */
+(async()=>{try{const d=await getDoc(doc(db,"settings","splash"));const c=d.exists()?d.data():null;
+ if(c){try{localStorage.setItem("splashCfg",JSON.stringify({enabled:c.enabled!==false,imageData:c.imageData||"",caption:c.caption||"",durationSec:Number(c.durationSec)===5?5:3}))}catch(e){}
+  if(!window.__splashFromCache) window.__showSplash(c);}
+ else try{localStorage.removeItem("splashCfg")}catch(e){}
+}catch(e){console.warn("splash",e)}})();
 const iconBox=()=>`<div class="box"><h4>🖼 أيقونة التطبيق</h4>
   <div class="hint" style="margin:0 0 10px">اختر أيقونة التطبيق على شاشة هاتفك. تغيير الإدارة الأحدث يطبَّق على الجميع، واختيارك الشخصي يبقى حتى تغيّرها الإدارة مجدداً.</div>
   <div class="themes" id="iconGrid">${ICON_PRESETS.map(([id,n,c])=>`<button type="button" class="sw ${(_iconCfg.iconId||"blue")===id?"on":""}" data-appicon="${id}"><i style="background:${c}">💼</i>${n}</button>`).join("")}</div>
