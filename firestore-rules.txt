@@ -94,7 +94,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.uid == request.resource.data.ownerUid;
       allow update: if chatParty(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['lastMessage','lastAt','lastSender','reads','participants'])
+             .hasOnly(['lastMessage','lastAt','lastSender','reads','unread','participants'])
         && (!('lastSender' in request.resource.data.diff(resource.data).affectedKeys())
             || request.resource.data.lastSender == request.auth.uid);
       allow delete: if isAdmin();

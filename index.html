@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 2026-12-21 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 2026-12-21 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1552,6 +1552,14 @@ function startNotifs(){
 }
 async function openNotifs(){
   if(!requireAuth())return;
+  if(_notifsBroken||!_unsubNotifs.length) startNotifs();
+  try{ const snaps=await Promise.all([
+      getDocs(query(collection(db,"notifications"),where("audience","==","all"),limit(40))),
+      getDocs(query(collection(db,"notifications"),where("recipientUid","==",S.user.uid),limit(40)))]);
+    const m=new Map(_notifs.map(x=>[x.id,x]));
+    snaps.forEach(sn=>sn.docs.forEach(d=>m.set(d.id,{id:d.id,...d.data({serverTimestamps:"estimate"})})));
+    _notifs=[...m.values()].sort((a,b)=>tms(b.createdAt)-tms(a.createdAt)).slice(0,60); updBell();
+  }catch(e){ console.warn("notifs fetch",e); }
   const unread=_notifs.filter(x=>!(x.readBy||[]).includes(S.user.uid));
   openModal(`<div class="sheet-head"><h2>🔔 الإشعارات</h2><button class="x" onclick="closeModal()">✕</button></div><div id="notifList">${notifsHtml()}</div>`);
   for(const x of unread){try{await updateDoc(doc(db,"notifications",x.id),{readBy:arrayUnion(S.user.uid)});x.readBy=[...(x.readBy||[]),S.user.uid]}catch(e){console.warn(e)}}
@@ -2807,7 +2815,7 @@ function startChats(){
   const parts=[[],[],[]];
   const merge=()=>{ const m=new Map(); parts.flat().forEach(c=>{ const o=m.get(c.id);
       if(!o||tms(c.lastAt)>tms(o.lastAt)||(tms(c.lastAt)===tms(o.lastAt)&&unreadCount(c)>=unreadCount(o))) m.set(c.id,c); });
-    S.chats=[...m.values()].sort((a,b)=>tms(b.lastAt)-tms(a.lastAt));
+    S.chats=[...m.values()].sort((a,b)=>((b.id.startsWith("gift_")?1:0)-(a.id.startsWith("gift_")?1:0))||tms(b.lastAt)-tms(a.lastAt));
     cacheSet("chats_"+uid,S.chats); updBadge(); if(S.tab==="chats"){ const sc=$("#scroller")?.scrollTop||0; renderChats(); const el=$("#scroller"); if(el) el.scrollTop=sc; } };
   _unsubChats=[["participants","array-contains"],["ownerUid","=="],["userUid","=="]].map(([f,op],i)=>
     onSnapshot(query(collection(db,"chats"),where(f,op,uid)),
@@ -2941,7 +2949,7 @@ async function openChat(id,admin=false){
     if(me!==chat.ownerUid) return `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">${lbl}</b>${cvSt==="approved"?bt("open","📄 فتح السيرة","wa"):""}</div>`;
     return `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">${lbl}</b>${cvSt!=="approved"?bt("approved","✅ موافقة","wa"):""}${cvSt!=="rejected"?bt("rejected","⛔ رفض","danger"):""}</div>`;
   };
-  const paint=list=>{ lastList=list;
+  const paint=raw=>{ const list=[...raw].sort((a,b)=>tms(a.createdAt)-tms(b.createdAt)); lastList=list;
     const near=body.scrollHeight-body.scrollTop-body.clientHeight<140||!!body.querySelector(".empty");
     let last="", h="";
     list.forEach(m=>{
