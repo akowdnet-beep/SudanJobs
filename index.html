@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 2026-12-21 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 2026-12-21 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -684,6 +684,22 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 .settings-top .icon-btn{background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:var(--shadow)}
 .bell-badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#e02424;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}.bell-badge.hidden{display:none}.notif-item{padding:12px;border:1px solid var(--line,#e5e7eb);border-radius:14px;margin:10px 0}.notif-item.unread{background:rgba(245,165,36,.12)}
 </style>
+
+<style id="safe-area-purchase-v1">
+/* Android 15 edge-to-edge: WebView env(safe-area) may be 0 */
+.hero{padding-top:calc(38px + env(safe-area-inset-top))}
+nav.bottom{padding-bottom:calc(26px + env(safe-area-inset-bottom))}
+#scroller{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
+main{max-width:100%;overflow-x:hidden}
+.card{max-width:100%;overflow:hidden}
+.chat-row{width:100%;min-width:0}
+.chat-row>div{min-width:0}
+.chat-row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-time-col{max-width:64px}
+.sheet{max-width:100vw;overflow-x:hidden}
+.row{max-width:100%}
+@media(max-width:480px){.hero h1{white-space:normal;text-align:center}.filters,.chips{max-width:100vw}}
+</style>
 </head>
 <body>
 
@@ -1003,9 +1019,9 @@ const STARS_DEF={enabled:true,purchaseEnabled:true,featureEnabled:true,adFreeEna
     {id:"royal_14",name:"ملكية",stars:18,days:14,theme:"royal",ribbon:true,sparkle:true,active:true},
     {id:"midnight_30",name:"منتصف الليل",stars:35,days:30,theme:"midnight",ribbon:true,sparkle:true,active:true}],
   packages:[{productId:"stars_10",stars:10,bonus:0,priceLabel:"",offerLabel:"",active:true},
-    {productId:"stars_30",stars:30,bonus:5,priceLabel:"",offerLabel:"عرض: +5 نجوم هدية",active:true},
-    {productId:"stars_100",stars:100,bonus:25,priceLabel:"",offerLabel:"عرض: +25 نجمة هدية",active:true},
-    {productId:"stars_300",stars:300,bonus:100,priceLabel:"",offerLabel:"الأفضل قيمة: +100 نجمة هدية",active:true}]};
+    {productId:"stars_30",stars:30,bonus:5,priceLabel:"9.99 ر.س",offerLabel:"عرض: +5 نجوم هدية",active:true},
+    {productId:"stars_100",stars:100,bonus:25,priceLabel:"29.99 ر.س",offerLabel:"عرض: +25 نجمة هدية",active:true},
+    {productId:"stars_300",stars:300,bonus:100,priceLabel:"79.99 ر.س",offerLabel:"الأفضل قيمة: +100 نجمة هدية",active:true}]};
 let _stars={cfg:JSON.parse(JSON.stringify(STARS_DEF)),balance:null,adFreeUntil:"",adFreePackageId:"",ledger:[],prices:{},loaded:false};
 const isFeat=j=>!!j.featured&&(!j.featuredUntil||tms(j.featuredUntil)>Date.now());
 const featUntilTxt=j=>j.featuredUntil?new Date(tms(j.featuredUntil)).toLocaleDateString("ar",{dateStyle:"medium"}):"";
@@ -1149,13 +1165,21 @@ function featureWithStars(jobId){ _featureJobId=jobId;
 
 function starsBox(boxId="starsBox"){
   const c=_stars.cfg; if(c.enabled===false) return "";
-  const inApp=!!(window.SudanJobsAndroid&&typeof SudanJobsAndroid.buyStars==="function");
+  const inApp=!!((window.SudanJobsAndroid&&typeof SudanJobsAndroid.buyStars==="function")||/SudanJobsAndroid\//.test(navigator.userAgent));
   const packs=c.packages.filter(p=>p.active!==false);
   const typeTxt={purchase:"شراء باقة",gift:"إهداء من الإدارة",admin_deduct:"خصم من الإدارة",feature:"تمييز إعلان",adfree:"إيقاف الإعلانات",adfree_gift:"إيقاف إعلانات هدية من الإدارة",adfree_cancel:"إلغاء إيقاف الإعلانات من الإدارة",gift_sent:"🎁 إهداء أرسلته",gift_received:"🎁 إهداء وصلك"};
   return `<div class="box" id="${boxId}"><h4>⭐ نجومي</h4>
     <div class="stats" style="margin:8px 0"><div class="stat"><b>${_stars.balance==null?"…":_stars.balance}</b><small>رصيد النجوم</small></div>
     <div class="stat"><b>${Math.min(...(c.featurePackages||[]).filter(x=>x.active!==false).map(x=>Number(x.stars)||0),c.featureCost)}</b><small>نجمة تبدأ باقات التمييز</small></div>
     <div class="stat"><b>${(c.featurePackages||[]).filter(x=>x.active!==false).length}</b><small>باقة تفعيل</small></div></div>
+    ${c.purchaseEnabled===false?`<p class="hint">شراء النجوم متوقف حالياً من الإدارة.</p>`:
+      inApp?`<h4 style="margin:14px 0 8px">شراء نجوم</h4>`+packs.map(p=>`
+        <div class="row" style="justify-content:space-between;align-items:center;border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin-bottom:8px">
+          <div><b>⭐ ${Number(p.stars)||0}${Number(p.bonus)?` + ${Number(p.bonus)} هدية`:""} نجمة</b>
+          ${p.offerLabel?`<div class="hint" style="margin:0">${esc(p.offerLabel)}</div>`:""}</div>
+          <button class="btn" data-buy="${esc(p.productId)}">${esc(_stars.prices[p.productId]||p.priceLabel||"شراء")}</button>
+        </div>`).join("")
+      :`<p class="hint">شراء النجوم متاح داخل تطبيق أندرويد عبر Google Play.</p>`}
     ${c.offerText?`<p class="hint">🎁 ${esc(c.offerText)}</p>`:""}
     ${c.featureEnabled===false?`<p class="hint">تمييز الإعلانات بالنجوم متوقف حالياً من الإدارة.</p>`:
       `<p class="hint">ميّز إعلانك من داخل تفاصيله واختر باقة التفعيل (المدة والمظهر) ليبقى في الأعلى ⭐</p>
@@ -1168,14 +1192,6 @@ function starsBox(boxId="starsBox"){
          return `<div class="row${curPro?" sub-active":""}" style="justify-content:space-between;align-items:center;border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin-bottom:8px">
            <div><b>🚫 ${esc(x.name)}</b>${curPro?`<span class="sub-badge">👑 مفعّل حتى ${adFreeUntilTxt()}</span>`:""}<div class="hint" style="margin:0">${Number(x.days)>=365?"سنة كاملة":Number(x.days)+" يوماً"} بلا بانر ولا إعلان بيني</div></div>
            <button class="btn" data-noads="${esc(x.id)}" ${afford?"":"disabled"}>${Number(x.stars)} ⭐ ${curPro?"تمديد":"تفعيل"}</button></div>`;}).join("")}`}
-    ${c.purchaseEnabled===false?`<p class="hint">شراء النجوم متوقف حالياً من الإدارة.</p>`:
-      inApp?`<h4 style="margin:14px 0 8px">شراء نجوم</h4>`+packs.map(p=>`
-        <div class="row" style="justify-content:space-between;align-items:center;border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin-bottom:8px">
-          <div><b>⭐ ${Number(p.stars)||0}${Number(p.bonus)?` + ${Number(p.bonus)} هدية`:""} نجمة</b>
-          ${p.offerLabel?`<div class="hint" style="margin:0">${esc(p.offerLabel)}</div>`:""}</div>
-          <button class="btn" data-buy="${esc(p.productId)}">${esc(_stars.prices[p.productId]||p.priceLabel||"شراء")}</button>
-        </div>`).join("")
-      :`<p class="hint">شراء النجوم متاح داخل تطبيق أندرويد عبر Google Play.</p>`}
     ${_stars.ledger.length?`<h4 style="margin:14px 0 8px">سجل النجوم</h4>`+_stars.ledger.map(l=>`
       <div class="row" style="justify-content:space-between"><span>${esc(typeTxt[l.type]||l.type||"عملية")}${l.jobTitle?` — ${esc(l.jobTitle)}`:""}${l.toEmail?` إلى ${esc(l.toEmail)}`:""}${l.fromEmail?` من ${esc(l.fromEmail)}`:""}${l.note?` — ${esc(l.note)}`:""}</span>
       <b style="color:${Number(l.delta)>=0?"var(--brand,#0e8a65)":"#c0392b"}">${Number(l.delta)>=0?"+":""}${Number(l.delta)||0} ⭐</b></div>
