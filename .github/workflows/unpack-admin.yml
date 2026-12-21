@@ -1,0 +1,35 @@
+name: Unpack admin icon system
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/unpack-admin.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack admin package
+        run: |
+          set -euo pipefail
+          test -f admin-only.zip
+          unzip -l admin-only.zip
+          unzip -o admin-only.zip
+          rm admin-only.zip
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short
+          if git diff --cached --quiet; then
+            echo 'No changes'
+            exit 0
+          fi
+          git commit -m 'Publish icon system admin'
+          git push
