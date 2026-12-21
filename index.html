@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 2026-12-21 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 2026-12-21 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2744,7 +2744,9 @@ function postForm(job){
       <label>البريد الإلكتروني</label><input name="email" type="email" dir="ltr" value="${esc(e?(job.email||""):(S.user.email||""))}">
       <label class="swrow"><span><b>💬 تفعيل المراسلة</b><div class="hint" style="margin:0">عند الإيقاف لن يستطيع أحد مراسلتك عبر التطبيق بخصوص هذا الإعلان.</div></span><input type="checkbox" name="chatOn" ${job.chatOn===false?"":"checked"}><span class="sl"></span></label>
       <div class="err" id="perr"></div>
-      <button class="btn full" type="submit" style="margin-top:8px">${e?"حفظ التعديلات":"نشر الإعلان مجاناً"}</button>
+      <button class="btn full" type="submit" id="pubFree" style="margin-top:8px">${e?"حفظ التعديلات":"نشر الإعلان مجاناً"}</button>
+      ${e?"":`<button class="btn gold full" type="button" id="pubFeat" style="margin-top:10px">⭐ نشر الإعلان مميز</button>
+      <div class="hint" style="text-align:center;margin-top:6px">الإعلان المميز يبقى في الأعلى — اختر باقة النجوم بعد النشر مباشرة</div>`}
     </form>`;
 
   const mount=root=>{
@@ -2817,11 +2819,24 @@ function postForm(job){
     $("#cvDel",root).onclick=()=>{ cvFile=null; keepCv=false; $("#cvFile",root).value=""; cvUi(); };
     cvUi();
 
+    let wantFeat=false;
+    const pubFreeBtn=$("#pubFree",root), pubFeatBtn=$("#pubFeat",root);
+    if(pubFreeBtn) pubFreeBtn.onclick=()=>{ wantFeat=false; };
+    if(pubFeatBtn) pubFeatBtn.onclick=()=>{ wantFeat=true; f.requestSubmit(); };
     f.onsubmit=async ev=>{ ev.preventDefault();
+      const featPublish=wantFeat&&!e; wantFeat=false;
       const d=Object.fromEntries(new FormData(f)), btn=$("button[type=submit]",f), perr=$("#perr",root);
       if(!cleanPhone(d.phone).replace(/\D/g,"").match(/^\d{9,15}$/)) return perr.textContent="رقم الهاتف غير صحيح";
-      btn.disabled=true; perr.textContent="";
+      btn.disabled=true; if(pubFeatBtn) pubFeatBtn.disabled=true; perr.textContent="";
       try{
+        if(featPublish){
+          if(_stars.cfg.enabled===false||_stars.cfg.featureEnabled===false) throw {message:"تمييز الإعلانات بالنجوم متوقف حالياً من الإدارة — يمكنك النشر مجاناً"};
+          if(_stars.balance==null) await loadStars();
+          const packs=(_stars.cfg.featurePackages||[]).filter(x=>x.active!==false);
+          if(!packs.length) throw {message:"لا توجد باقات تمييز متاحة حالياً — يمكنك النشر مجاناً"};
+          const cheapest=Math.min(...packs.map(x=>Number(x.stars)||0));
+          if((_stars.balance||0)<cheapest) throw {message:`رصيدك ${_stars.balance||0} نجمة ولا يكفي لأرخص باقة تمييز (${cheapest} ⭐) — اشترِ نجوماً من الإعدادات أو انشر مجاناً`};
+        }
         if(!e&&S.jobs.filter(j=>j.uid===S.user.uid).length>=(CFG.maxAds||10)) throw {message:`وصلت للحد الأقصى (${CFG.maxAds||10} إعلانات نشطة). احذف أو أغلق إعلاناً قديماً.`};
         const seek=kind==="seek";
         // حفظ الصور الجديدة (نص Base64) ثم ربطها بالإعلان
@@ -2854,9 +2869,10 @@ function postForm(job){
           if(review){ await addDoc(collection(db,"notifications"),{audience:"admins",recipientUid:"",senderUid:S.user.uid,type:"job_review",jobId:_jr.id,title:"إعلان جديد بانتظار المراجعة",body:data.title||"",readBy:[],createdAt:serverTimestamp()}).catch(()=>{}); notifyPush("/notify-review",{jobId:_jr.id}); }
           else notifyPush("/notify-job",{jobId:_jr.id});
           try{localStorage.removeItem("wz_draft"); localStorage.setItem("wz_resume","0")}catch{}
-          toast(review?"أُرسل إعلانك للإدارة للمراجعة ⏳ سيظهر بعد الموافقة":"تم نشر إعلانك 🎉"); go("mine",true,true); }
+          toast(review?"أُرسل إعلانك للإدارة للمراجعة ⏳ سيظهر بعد الموافقة":"تم نشر إعلانك 🎉"); go("mine",true,true);
+          if(featPublish) setTimeout(()=>featureWithStars(_jr.id),350); }
         loadJobs();
-      }catch(x){ perr.textContent=fireErr(x); btn.disabled=false; btn.textContent=e?"حفظ التعديلات":"نشر الإعلان مجاناً"; }
+      }catch(x){ perr.textContent=fireErr(x); btn.disabled=false; if(pubFeatBtn) pubFeatBtn.disabled=false; btn.textContent=e?"حفظ التعديلات":"نشر الإعلان مجاناً"; }
     };
   };
   if(e) openModal(html,mount); else { view.innerHTML=`<div class="box" style="margin-top:6px">${html}</div>`; mount(view); }
