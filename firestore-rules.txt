@@ -94,7 +94,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.uid == request.resource.data.ownerUid;
       allow update: if chatParty(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['lastMessage','lastAt','lastSender','reads','unread','participants'])
+             .hasOnly(['lastMessage','lastAt','lastSender','lastSenderName','lastSenderThumb','ownerName','ownerThumb','userName','userThumb','reads','unread','participants'])
+        && (!('ownerName' in request.resource.data.diff(resource.data).affectedKeys()) || (request.auth.uid == resource.data.get('ownerUid','') && request.resource.data.ownerName is string && request.resource.data.ownerName.size() <= 60))
+        && (!('ownerThumb' in request.resource.data.diff(resource.data).affectedKeys()) || (request.auth.uid == resource.data.get('ownerUid','') && request.resource.data.ownerThumb is string && request.resource.data.ownerThumb.size() <= 60000))
+        && (!('userName' in request.resource.data.diff(resource.data).affectedKeys()) || (request.auth.uid == resource.data.get('userUid','') && request.resource.data.userName is string && request.resource.data.userName.size() <= 60))
+        && (!('userThumb' in request.resource.data.diff(resource.data).affectedKeys()) || (request.auth.uid == resource.data.get('userUid','') && request.resource.data.userThumb is string && request.resource.data.userThumb.size() <= 60000))
+        && (!('lastSenderName' in request.resource.data.diff(resource.data).affectedKeys()) || (request.resource.data.lastSender == request.auth.uid))
+        && (!('lastSenderThumb' in request.resource.data.diff(resource.data).affectedKeys()) || (request.resource.data.lastSender == request.auth.uid))
         && (!('lastSender' in request.resource.data.diff(resource.data).affectedKeys())
             || request.resource.data.lastSender == request.auth.uid);
       allow delete: if isAdmin();

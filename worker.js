@@ -292,6 +292,14 @@ const fields=doc=>Object.fromEntries(Object.entries(doc?.fields||{}).map(([k,v])
 async function fsGet(env,path){const t=await serviceAccountToken(env);
   const r=await fetch(`${FS}/${path}`,{headers:{Authorization:`Bearer ${t}`}});
   return r.ok?fields(await r.json()):null;}
+const _genName=n=>!String(n||"").trim()||["مستخدم","صاحب الإعلان","user"].includes(String(n).trim());
+async function profileOf(env,uid){ // merge accounts+users: name/photo may live in either
+  const [a,u]=await Promise.all([fsGet(env,`accounts/${uid}`).catch(()=>null),fsGet(env,`users/${uid}`).catch(()=>null)]);
+  const name=[a?.name,a?.displayName,a?.fullName,u?.name,u?.displayName,u?.fullName].find(x=>!_genName(x))||"";
+  const thumb=String(u?.thumb||a?.thumb||u?.photo||a?.photo||"");
+  const email=String(a?.email||u?.email||a?.mail||u?.mail||"");
+  return {name:String(name),thumb:thumb.slice(0,60000),email};
+}
 async function fsPatch(env,path,obj){const t=await serviceAccountToken(env);
   const mask=Object.keys(obj).map(k=>`updateMask.fieldPaths=${k}`).join("&");
   const enc=v=>Array.isArray(v)?{arrayValue:{values:v.map(x=>({stringValue:String(x)}))}}:
@@ -330,10 +338,11 @@ async function handleNotifyMessage(request,env,claims){
   if(Date.now()-Date.parse(chat.lastNotifiedAt||0)<60000)
     return json({ok:true,sent:0,skipped:"cooldown"});
   const to=parts.find(p=>p!==claims.sub); if(!to)return json({ok:true,sent:0});
-  const name=claims.sub===chat.ownerUid?chat.ownerName:chat.userName;
-  const res=await sendFcm(env,to,`رسالة جديدة من ${name||"مستخدم"}`,
+  let name=claims.sub===chat.ownerUid?chat.ownerName:chat.userName;
+  if(_genName(name)) name=(await profileOf(env,claims.sub)).name||chat.lastSenderName||"";
+  const res=await sendFcm(env,to,`رسالة جديدة من ${_genName(name)?"مستخدم":name}`,
     String(chat.lastMessage||"لديك رسالة جديدة").slice(0,120),
-    "https://akowdnet-beep.github.io/SudanJobs/");
+    `https://akowdnet-beep.github.io/SudanJobs/?chat=${encodeURIComponent(chatId)}`);
   await fsPatch(env,`chats/${chatId}`,{lastNotifiedAt:new Date().toISOString()});
   return json({ok:true,...res});
 }
@@ -625,8 +634,10 @@ async function resolveRecipient(env, to) {
         for (const doc of j.documents || []) {
           const a = fields(doc);
           const em = String(a.email || a.mail || a.emailAddress || "").trim().toLowerCase();
-          if (em === email)
-            return { uid: doc.name.split("/").pop(), email: em, name: String(a.name || a.displayName || a.fullName || "") };
+          if (em === email) {
+            const uid2=doc.name.split("/").pop(), prof=await profileOf(env,uid2);
+            return { uid: uid2, email: em, name: prof.name || String(a.name || a.displayName || a.fullName || ""), thumb: prof.thumb };
+          }
         }
         pageToken = j.nextPageToken || "";
         if (!pageToken) break;
@@ -635,10 +646,10 @@ async function resolveRecipient(env, to) {
     return null;
   }
   if (!/^[A-Za-z0-9_-]{6,128}$/.test(raw)) return null;
-  const acc = await fsGet(env, `accounts/${raw}`);
-  if (acc) return { uid: raw, email: String(acc.email || ""), name: String(acc.name || "") };
-  const usr = await fsGet(env, `users/${raw}`);
-  if (usr) return { uid: raw, email: String(usr.email || ""), name: String(usr.name || "") };
+  const prof = await profileOf(env, raw);
+  if (prof.email || prof.name || prof.thumb) return { uid: raw, email: prof.email, name: prof.name, thumb: prof.thumb };
+  const acc = await fsGet(env, `accounts/${raw}`), usr = acc ? null : await fsGet(env, `users/${raw}`);
+  if (acc || usr) return { uid: raw, email: prof.email, name: prof.name, thumb: prof.thumb };
   return null;
 }
 async function handleStarsTransfer(request, env, claims) {
@@ -652,9 +663,9 @@ async function handleStarsTransfer(request, env, claims) {
   if (rcpt.uid === claims.sub) return json({ ok: false, error: "self_gift" }, 400);
   const noteTxt = String(note || "").slice(0, 200);
   const fromEmail = String(claims.email || "");
-  const senderAcc = await fsGet(env, `accounts/${claims.sub}`).catch(() => null)
-    || await fsGet(env, `users/${claims.sub}`).catch(() => null);
-  const senderName = String(senderAcc?.name || senderAcc?.displayName || fromEmail.split("@")[0] || "مستخدم");
+  const senderProf = await profileOf(env, claims.sub);
+  const senderName = String(senderProf.name || fromEmail.split("@")[0] || "مستخدم");
+  const senderThumb = senderProf.thumb || "";
   const chatId = "gift_" + [claims.sub, rcpt.uid].sort().join("_");
   const giftText = `🎁 أهديتك ${amt} ⭐ من النجوم${noteTxt ? " — " + noteTxt : ""}`;
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -675,7 +686,7 @@ async function handleStarsTransfer(request, env, claims) {
       ledgerWrite({ uid: rcpt.uid, delta: amt, balanceAfter: rBal + amt,
         type: "gift_received", fromUid: claims.sub, fromEmail, note: noteTxt }),
       writeDoc(`notifications/${crypto.randomUUID()}`, {
-        audience: "user", recipientUid: rcpt.uid, senderUid: claims.sub, senderName,
+        audience: "user", recipientUid: rcpt.uid, senderUid: claims.sub, senderName, senderThumb,
         type: "stars_gift", title: "🎁 وصلك إهداء نجوم", chatId, amount: amt, note: noteTxt,
         body: `أهداك ${senderName} ${amt} ⭐${noteTxt ? " — " + noteTxt : ""}. رصيدك الآن ${rBal + amt} نجمة.`,
         readBy: [], createdAt: { __ts: now } }, { exists: false }),
@@ -686,8 +697,9 @@ async function handleStarsTransfer(request, env, claims) {
       // Messages list (renderChats filters on lastSender / names).
       writeDoc(`chats/${chatId}`, {
         jobId: "", jobTitle: "🎁 إهداء نجوم",
-        ownerUid: rcpt.uid, ownerName: rcpt.name || rcpt.email.split("@")[0] || "مستخدم",
-        userUid: claims.sub, userName: senderName,
+        ownerUid: rcpt.uid, ownerName: rcpt.name || rcpt.email.split("@")[0] || "مستخدم", ownerThumb: rcpt.thumb || "",
+        userUid: claims.sub, userName: senderName, userThumb: senderThumb,
+        lastSenderName: senderName, lastSenderThumb: senderThumb,
         ...(chatRaw ? {} : { createdAt: { __ts: now } }),
         participants: [rcpt.uid, claims.sub],
         lastMessage: giftText.slice(0, 80), lastSender: claims.sub, lastAt: { __ts: now },
@@ -697,7 +709,7 @@ async function handleStarsTransfer(request, env, claims) {
           [rcpt.uid]: (Math.floor(Number(chatRaw?.data?.unread?.[rcpt.uid])) || 0) + 1 },
       }, chatRaw ? { updateTime: chatRaw.updateTime } : { exists: false }),
       writeDoc(`chats/${chatId}/messages/${crypto.randomUUID()}`, {
-        uid: claims.sub, senderUid: claims.sub, senderName,
+        uid: claims.sub, senderUid: claims.sub, senderName, senderThumb,
         text: giftText, type: "stars_gift", amount: amt, note: noteTxt,
         createdAt: { __ts: now },
       }, { exists: false }),

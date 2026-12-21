@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 2026-12-21 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 2026-12-21 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1278,7 +1278,7 @@ function openGiftStarsModal(){
             <p style="text-align:center;line-height:1.9">تم إهداء <b>${d.sent} ⭐</b> إلى <b>${esc(who)}</b><br>وصلته رسالة مباشرة في الرسائل 💬${d.push&&d.push.sent?" وإشعار على هاتفه 📱":""}<br>رصيدك الآن: <b>${d.balance} ⭐</b></p>
             <div class="actions"><button class="btn" id="giftOpenChat" type="button">💬 فتح الرسائل</button><button class="btn ghost" onclick="closeModal()" type="button">إغلاق</button></div>`,
           sh2=>{ const oc=$("#giftOpenChat",sh2); if(oc) oc.onclick=()=>{ closeModal();
-            if(d.chatId){ S.tab="chats"; render(); openChat(d.chatId); }
+            if(d.chatId){ S.tab="chats"; render(); openChat(d.chatId,false,{explicit:true}); }
             else { S.tab="chats"; render(); } }; });
         }catch(x){ err.textContent=x.message; b.disabled=false; b.textContent="🎁 إرسال الإهداء"; }
       };
@@ -1539,7 +1539,7 @@ let _resumed=false, _chatBack=false;
 let _notifs=[],_unsubNotifs=[],_notifsBroken=false;
 function updBell(){const b=$("#bellBadge");if(!b)return;const n=S.user?_notifs.filter(x=>!(x.readBy||[]).includes(S.user.uid)).length:0;b.textContent=n>9?"9+":String(n);b.classList.toggle("hidden",!n)}
 function stopNotifs(){_unsubNotifs.forEach(f=>{try{f()}catch{}});_unsubNotifs=[];_notifs=[];_notifsBroken=false;updBell()}
-function notifsHtml(){ const unread=S.user?_notifs.filter(x=>!(x.readBy||[]).includes(S.user.uid)):[]; return _notifs.length?_notifs.map(x=>`<div class="notif-item ${unread.includes(x)?"unread":""}"><b>${esc(x.title||"إشعار")}</b><div style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(x.body||"")}</div><small>${esc(ago(x.createdAt))}</small></div>`).join(""):`<div class="empty"><b>🔔</b>لا توجد إشعارات بعد</div>`; }
+function notifsHtml(){ const unread=S.user?_notifs.filter(x=>!(x.readBy||[]).includes(S.user.uid)):[]; return _notifs.length?_notifs.map(x=>`<div class="notif-item ${unread.includes(x)?"unread":""}">${x.senderName&&!_genericName(x.senderName)?`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="avatar" style="width:32px;height:32px;font-size:14px;flex:none">${avInner(x.senderThumb||"",x.senderName)}</span><b>${esc(x.senderName)}</b></div>`:""}<b>${esc(x.title||"إشعار")}</b><div style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(x.body||"")}</div><small>${esc(ago(x.createdAt))}</small></div>`).join(""):`<div class="empty"><b>🔔</b>لا توجد إشعارات بعد</div>`; }
 function paintNotifs(){ const el=$("#notifList"); if(el) el.innerHTML=notifsHtml(); }
 function startNotifs(){
   stopNotifs(); if(!S.user) return;
@@ -1692,9 +1692,10 @@ onAuthStateChanged(auth, async u=>{
   if(u){
     S.favs=new Set(cacheGet("favs_"+u.uid)||[]); S.isAdmin=!!cacheGet("adm_"+u.uid); S.perms=cacheGet("admp_"+u.uid)||{};   // يظهر فوراً حتى بدون إنترنت
     startChats(); startNotifs(); startLiveUser(u); render();
-    if(UI&&UI.chat&&!_chatBack){ _chatBack=true; setTimeout(()=>openChat(UI.chat),400); }
+    /* الدخول من إشعار الهاتف أو استعادة الشاشة لا يفتح المحادثة ولا يعلّمها مقروءة:
+       يبقى عدّاد غير المقروء في «الرسائل» حتى يضغط المستخدم المحادثة داخل التطبيق */
     const _deepChat=new URLSearchParams(location.search).get("chat");
-    if(_deepChat&&!_chatBack){ _chatBack=true; S.tab="chats"; render(); setTimeout(()=>openChat(_deepChat),500);
+    if(_deepChat&&!_chatBack){ _chatBack=true; S.tab="chats"; render();
       try{ history.replaceState(null,"",location.pathname); }catch{} }
     if(RESUME&&!_resumed&&cacheGet("draft")){ _resumed=true; setTimeout(()=>go("post",true),0); }   // رجوع تلقائي لنموذج الإعلان بعد إعادة تشغيل الصفحة أثناء اختيار ملف
   }
@@ -2811,7 +2812,20 @@ function tms(t){ if(!t) return 0; if(typeof t==="number") return t;
   const sec=t.seconds??t._seconds; if(typeof sec==="number") return sec*1000+Math.floor((t.nanoseconds??t._nanoseconds??0)/1e6);
   const d=Date.parse(t); return isNaN(d)?0:d; }
 const chatId=(jobId,uid)=>`${jobId}_${uid}`;
-const myName=()=>S.user.displayName||S.user.email.split("@")[0];
+const myName=()=>String(S.name||S.user.displayName||"").trim()||S.user.email.split("@")[0];
+const _genericName=n=>!String(n||"").trim()||["مستخدم","صاحب الإعلان","user"].includes(String(n).trim());
+const chatOtherUid=c=>!S.user?"":(S.user.uid===c.ownerUid?c.userUid:c.ownerUid)||(c.participants||[]).find(x=>x!==S.user.uid)||"";
+function chatOtherName(c){ if(!S.user) return "مستخدم"; const ou=chatOtherUid(c);
+  const stored=S.user.uid===c.ownerUid?c.userName:c.ownerName;
+  const job=S.jobs.find(x=>x.id===c.jobId), byUid=S.jobs.find(x=>x.uid===ou&&!_genericName(x.ownerName));
+  const cands=[stored,(c.lastSender===ou?c.lastSenderName:""),(job&&job.uid===ou?job.ownerName:""),byUid&&byUid.ownerName,(job&&(job.fullName||job.company)),c.jobTitle];
+  return String(cands.find(x=>!_genericName(x))||"مستخدم").trim(); }
+function healChatIdentity(c){ if(!S.user||!c||!c.id) return; const me=S.user.uid, side=me===c.ownerUid?"owner":me===c.userUid?"user":""; if(!side) return;
+  const upd={}, nm=myName(), th=S.thumb||"";
+  if(!_genericName(nm)&&_genericName(c[side+"Name"])) upd[side+"Name"]=nm.slice(0,60);
+  if(th&&!c[side+"Thumb"]) upd[side+"Thumb"]=th;
+  if(!Object.keys(upd).length||c._healed) return; c._healed=true; Object.assign(c,upd);
+  updateDoc(doc(db,"chats",c.id),upd).catch(()=>{c._healed=false}); }
 const unreadCount=c=>{ if(!S.user) return 0;
   const n=Number(c.unread&&c.unread[S.user.uid]);
   if(Number.isFinite(n)&&n>0) return n;
@@ -2842,16 +2856,18 @@ function startChats(){
 
 function chatThumb(c){
   if(!S.user) return "";
-  if(S.user.uid===c.ownerUid){ return c.userThumb||""; }
-  const j=S.jobs.find(x=>x.id===c.jobId);
-  return (j&&j.ownerThumb)||c.ownerThumb||"";
+  const ou=chatOtherUid(c), stored=S.user.uid===c.ownerUid?c.userThumb:c.ownerThumb;
+  if(stored) return stored;
+  if(c.lastSender===ou&&c.lastSenderThumb) return c.lastSenderThumb;
+  const j=S.jobs.find(x=>x.id===c.jobId&&x.uid===ou&&x.ownerThumb)||S.jobs.find(x=>x.uid===ou&&x.ownerThumb);
+  return (j&&j.ownerThumb)||"";
 }
 const avInner=(t,name)=>(t&&phChats())?`<img src="${esc(t)}" alt="">`:esc((name||"م")[0]);
 function renderChats(){
   if(!S.user){ view.innerHTML=gate("سجّل الدخول لعرض رسائلك"); return bindGate(); }
   const items=S.chats.filter(c=>c.lastSender||c.lastMessage);
   view.innerHTML=`<h2 style="margin:6px 2px 12px">💬 الرسائل</h2><div class="list">${items.length?items.map(c=>{
-    const other=(S.user.uid===c.ownerUid?c.userName:c.ownerName)||c.jobTitle||"مستخدم", uc=unreadCount(c), un=uc>0;
+    healChatIdentity(c); const other=chatOtherName(c), uc=unreadCount(c), un=uc>0;
     return `<div class="card" data-chat="${esc(c.id)}"><div class="chat-row">
       <div class="avatar" style="width:44px;height:44px;font-size:18px;flex:none">${avInner(chatThumb(c),other)}</div>
       <div style="flex:1;min-width:0"><b>${esc(other)}</b>
@@ -2859,7 +2875,7 @@ function renderChats(){
         <div style="${un?"font-weight:700":"color:var(--muted)"};font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.lastSender===S.user.uid?"أنت: ":""}${esc(c.lastMessage)}</div></div>
       <div class="chat-time-col"><div class="hint" style="margin:0">${ago(c.lastAt)}</div>${un?`<span class="chat-unread-count" title="رسائل غير مقروءة">${uc>9?"9+":uc}</span>`:""}</div>
     </div></div>`}).join(""):`<div class="empty"><b>💬</b>لا توجد محادثات بعد<br>افتح أي إعلان واضغط «مراسلة»</div>`}</div>`;
-  view.querySelectorAll("[data-chat]").forEach(el=>el.onclick=()=>openChat(el.dataset.chat));
+  view.querySelectorAll("[data-chat]").forEach(el=>el.onclick=()=>openChat(el.dataset.chat,false,{explicit:true}));
 }
 
 /* ===== طلب الاطلاع على السيرة: يُرسَل لصاحبها كرسالة مباشرة فيها أزرار موافقة/رفض ===== */
@@ -2899,8 +2915,8 @@ async function requestCv(j,canManage){
     const id=await ensureChat(j), uid=S.user.uid;
     const text=`📄 ${myName()} يطلب الاطلاع على سيرتك الذاتية (PDF) في إعلان «${String(j.title||"").slice(0,50)}». هل توافق؟`;
     const b=writeBatch(db);
-    b.set(doc(collection(db,"chats",id,"messages")),{uid,text,type:"cvreq",createdAt:serverTimestamp()});
-    b.update(doc(db,"chats",id),{lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:uid,["reads."+uid]:serverTimestamp(),["unread."+uid]:0,["unread."+j.uid]:increment(1)});
+    b.set(doc(collection(db,"chats",id,"messages")),{uid,senderName:myName().slice(0,60),senderThumb:S.thumb||"",text,type:"cvreq",createdAt:serverTimestamp()});
+    b.update(doc(db,"chats",id),{lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:uid,lastSenderName:myName().slice(0,60),lastSenderThumb:S.thumb||"",userName:myName().slice(0,60),userThumb:S.thumb||"",["reads."+uid]:serverTimestamp(),["unread."+uid]:0,["unread."+j.uid]:increment(1)});
     await b.commit();notifyPush("/notify-message",{chatId:id});
     toast("تم إرسال طلب الموافقة لصاحب الإعلان ✅");
   }catch(x){ toast(fireErr(x)); }
@@ -2915,19 +2931,19 @@ async function startChat(j){
     if(!s.exists()) await setDoc(ref,{
       jobId:j.id, jobTitle:String(j.title||"").slice(0,90), ownerUid:j.uid,
       ownerName:String(j.ownerName||j.fullName||j.company||"صاحب الإعلان").slice(0,60),
-      userUid:S.user.uid, userName:myName().slice(0,60), participants:[j.uid,S.user.uid],
+      userUid:S.user.uid, userName:myName().slice(0,60), userThumb:S.thumb||"", ownerThumb:String(j.ownerThumb||""), participants:[j.uid,S.user.uid],
       lastMessage:"", lastSender:"", lastAt:serverTimestamp(), reads:{}, unread:{}, participants:[j.uid,S.user.uid], createdAt:serverTimestamp()});
-    closeModal(); openChat(id);
+    closeModal(); openChat(id,false,{explicit:true});
   }catch(x){ toast(fireErr(x)); }
 }
 
-async function openChat(id,admin=false){
+async function openChat(id,admin=false,opts={}){
   let chat=S.chats.find(c=>c.id===id);
   if(!chat){
     try{ const s=await getDoc(doc(db,"chats",id)); if(!s.exists()) return toast("المحادثة غير موجودة"); chat={id,...s.data()}; }
     catch(x){ return toast(fireErr(x)); }
   }
-  const me=S.user.uid, other=(me===chat.ownerUid?chat.userName:chat.ownerName)||chat.jobTitle||"مستخدم";
+  const me=S.user.uid; healChatIdentity(chat); const other=chatOtherName(chat);
   const ov=document.createElement("div"); ov.className="chatv";
   ov.innerHTML=`<div class="chat-bar"><button class="x" id="cX" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5.5 19.5 12 13 18.5"></path></svg></button>
       ${admin?"":`<div class="avatar" style="width:38px;height:38px;font-size:16px;flex:none">${avInner(chatThumb(chat),other)}</div>`}<div class="chat-t"><b>${esc(admin?`${chat.ownerName} ⇄ ${chat.userName}`:other)}</b><small>${esc(chat.jobTitle)}</small></div></div>
@@ -2943,7 +2959,7 @@ async function openChat(id,admin=false){
     else{ f.style.display=""; if(bar) bar.remove(); } };
   const unsubChatDoc=onSnapshot(doc(db,"chats",id),snap=>{ if(!snap.exists()) return;
       chat={id,...snap.data({serverTimestamps:"estimate"})};
-      const o=(me===chat.ownerUid?chat.userName:chat.ownerName)||chat.jobTitle||"مستخدم";
+      const o=chatOtherName(chat);
       const t=$(".chat-t",ov); if(t) t.innerHTML=`<b>${esc(admin?`${chat.ownerName} ⇄ ${chat.userName}`:o)}</b><small>${esc(chat.jobTitle)}</small>`;
       const av=$(".chat-bar .avatar",ov); if(av) av.innerHTML=avInner(chatThumb(chat),o);
     },()=>{});
@@ -2951,12 +2967,14 @@ async function openChat(id,admin=false){
       if(me!==chat.ownerUid) applyChatOn(snap.exists()&&snap.data().chatOn===false);
     },()=>{}):null;
   body.innerHTML=`<div class="empty" style="margin:auto">⏳</div>`;
-  const markRead=()=>{ if(admin||document.visibilityState!=="visible") return;
+  /* لا تعليم كمقروء إلا بفتح صريح للمحادثة من داخل التطبيق ومشاهدتها فعلاً */
+  const markRead=()=>{ if(admin||!opts.explicit||document.visibilityState!=="visible"||!ov.isConnected) return;
     const lc=S.chats.find(c=>c.id===id);
     if(lc){ lc.unread={...(lc.unread||{}),[me]:0}; lc.reads={...(lc.reads||{}),[me]:Date.now()}; updBadge(); }
     if(navigator.onLine) updateDoc(doc(db,"chats",id),{["reads."+me]:serverTimestamp(),["unread."+me]:0}).catch(()=>{}); };
-  const onVis=()=>{ if(document.visibilityState==="visible") markRead(); };
-  document.addEventListener("visibilitychange",onVis);
+  /* العودة للتطبيق/الواجهة وحدها لا تعلّم مقروءاً؛ التفاعل داخل المحادثة المفتوحة يعلّم */
+  const onInteract=()=>markRead();
+  ov.addEventListener("pointerdown",onInteract); ov.addEventListener("keydown",onInteract);
   const mkey="msgs_"+id;
   let cvSt="", lastList=null;
   const cvBox=()=>{
@@ -3000,13 +3018,13 @@ async function openChat(id,admin=false){
       const txt=st==="approved"?"✅ تمت الموافقة، يمكنك الآن عرض سيرتي الذاتية من داخل الإعلان.":"⛔ عذراً، لم أوافق على عرض سيرتي الذاتية.";
       const bt=writeBatch(db);
       bt.update(doc(db,"cvRequests",id),{status:st,updatedAt:serverTimestamp()});
-      bt.set(doc(collection(db,"chats",id,"messages")),{uid:me,text:txt,createdAt:serverTimestamp()});
-      bt.update(doc(db,"chats",id),{lastMessage:txt.slice(0,80),lastAt:serverTimestamp(),lastSender:me,["reads."+me]:serverTimestamp(),["unread."+me]:0,["unread."+chat.userUid]:increment(1)});
+      bt.set(doc(collection(db,"chats",id,"messages")),{uid:me,senderName:myName().slice(0,60),senderThumb:S.thumb||"",text:txt,createdAt:serverTimestamp()});
+      bt.update(doc(db,"chats",id),{lastMessage:txt.slice(0,80),lastAt:serverTimestamp(),lastSender:me,lastSenderName:myName().slice(0,60),lastSenderThumb:S.thumb||"",[me===chat.ownerUid?"ownerName":"userName"]:myName().slice(0,60),[me===chat.ownerUid?"ownerThumb":"userThumb"]:S.thumb||"",["reads."+me]:serverTimestamp(),["unread."+me]:0,["unread."+chat.userUid]:increment(1)});
       await bt.commit();notifyPush("/notify-message",{chatId:id});
     }catch(x){ b.disabled=false; toast(fireErr(x)); }
   });
   if(!admin) _openChatId=id;
-  const cleanup=()=>{ _openChatId=""; document.removeEventListener("visibilitychange",onVis); unsub(); unsubChatDoc(); if(unsubJobDoc) unsubJobDoc(); if(unsubC) unsubC(); ov.remove(); document.body.style.overflow=(modalRoot.innerHTML||LAYERS.length)?"hidden":""; if(S.tab==="chats") renderChats(); };
+  const cleanup=()=>{ _openChatId=""; ov.removeEventListener("pointerdown",onInteract); ov.removeEventListener("keydown",onInteract); unsub(); unsubChatDoc(); if(unsubJobDoc) unsubJobDoc(); if(unsubC) unsubC(); ov.remove(); document.body.style.overflow=(modalRoot.innerHTML||LAYERS.length)?"hidden":""; if(S.tab==="chats") renderChats(); };
   const CL=pushLayer(cleanup);
   $("#cX",ov).onclick=()=>CL.close();
   const form=$("#cF",ov);
@@ -3018,9 +3036,9 @@ async function openChat(id,admin=false){
       ta.value=""; ta.style.height="44px";
       try{
         const b=writeBatch(db);
-        b.set(doc(collection(db,"chats",id,"messages")),{uid:me,text:text.slice(0,1000),createdAt:serverTimestamp()});
+        b.set(doc(collection(db,"chats",id,"messages")),{uid:me,senderName:myName().slice(0,60),senderThumb:S.thumb||"",text:text.slice(0,1000),createdAt:serverTimestamp()});
         const otherUid=me===chat.ownerUid?chat.userUid:chat.ownerUid;
-        b.update(doc(db,"chats",id),{lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:me,["reads."+me]:serverTimestamp(),["unread."+me]:0,...(otherUid?{["unread."+otherUid]:increment(1)}:{})});
+        b.update(doc(db,"chats",id),{lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:me,lastSenderName:myName().slice(0,60),lastSenderThumb:S.thumb||"",[me===chat.ownerUid?"ownerName":"userName"]:myName().slice(0,60),[me===chat.ownerUid?"ownerThumb":"userThumb"]:S.thumb||"",["reads."+me]:serverTimestamp(),["unread."+me]:0,...(otherUid?{["unread."+otherUid]:increment(1)}:{})});
         await b.commit();notifyPush("/notify-message",{chatId:id});
       }catch(x){ ta.value=text; toast(fireErr(x)); }
     };
@@ -3164,7 +3182,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.uid == request.resource.data.ownerUid
         && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.get('chatOn', true) == true;
       allow update: if signedIn() && request.auth.uid in resource.data.participants
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastAt','lastSender','reads','unread','participants'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastAt','lastSender','lastSenderName','lastSenderThumb','ownerName','ownerThumb','userName','userThumb','reads','unread','participants'])
+        && (!('ownerName' in request.resource.data.diff(resource.data).affectedKeys()) || (request.auth.uid == resource.data.get('ownerUid','') && request.resource.data.ownerName is string && request.resource.data.ownerName.size() <= 60))
+        && (!('ownerThumb' in request.resource.data.diff(resource.data).affectedKeys()) || (request.auth.uid == resource.data.get('ownerUid','') && request.resource.data.ownerThumb is string && request.resource.data.ownerThumb.size() <= 60000))
+        && (!('userName' in request.resource.data.diff(resource.data).affectedKeys()) || (request.auth.uid == resource.data.get('userUid','') && request.resource.data.userName is string && request.resource.data.userName.size() <= 60))
+        && (!('userThumb' in request.resource.data.diff(resource.data).affectedKeys()) || (request.auth.uid == resource.data.get('userUid','') && request.resource.data.userThumb is string && request.resource.data.userThumb.size() <= 60000))
+        && (!('lastSenderName' in request.resource.data.diff(resource.data).affectedKeys()) || (request.resource.data.lastSender == request.auth.uid))
+        && (!('lastSenderThumb' in request.resource.data.diff(resource.data).affectedKeys()) || (request.resource.data.lastSender == request.auth.uid))
         && (!('lastSender' in request.resource.data.diff(resource.data).affectedKeys())
             || request.resource.data.lastSender == request.auth.uid);
       allow delete: if false;        // لا حذف: تبقى المحادثة للمراجعة
