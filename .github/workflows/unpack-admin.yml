@@ -22,7 +22,7 @@ jobs:
           set -euo pipefail
           test -f sudan-jobs-admin-only.zip
           unzip -l sudan-jobs-admin-only.zip
-          unzip -o sudan-jobs-admin-only.zip
+          mkdir -p /tmp/adminpkg admin-only && unzip -o sudan-jobs-admin-only.zip -d /tmp/adminpkg && cp /tmp/adminpkg/index.html admin-only/index.html
           rm sudan-jobs-admin-only.zip
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
