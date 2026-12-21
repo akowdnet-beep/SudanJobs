@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 2026-12-21 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 2026-12-21 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -92,7 +92,7 @@ a{color:inherit;text-decoration:none}
 .icon-btn{position:relative;background:rgba(255,255,255,.18);border:0;color:#fff;width:42px;height:42px;display:grid;place-items:center;
   border-radius:13px;cursor:pointer;transition:background .15s,transform .15s;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .icon-btn:active{transform:scale(.9);background:rgba(255,255,255,.3)}
-.hero h1{max-width:900px;margin:18px auto 0;font-size:clamp(13px,4.7vw,22px);line-height:1.6;white-space:nowrap}
+.hero h1{width:100%;max-width:900px;margin:18px auto 0;font-size:clamp(10px,4.35vw,22px);line-height:1.6;white-space:nowrap;text-align:center}
 .hero p{max-width:900px;margin:6px auto 0;font-size:clamp(11.5px,3.6vw,14px);line-height:1.8;white-space:nowrap;text-align:center;font-weight:600;
   color:transparent;
   background:
@@ -698,7 +698,9 @@ main{max-width:100%;overflow-x:hidden}
 .chat-time-col{max-width:64px}
 .sheet{max-width:100vw;overflow-x:hidden}
 .row{max-width:100%}
-@media(max-width:480px){.hero h1{white-space:normal;text-align:center}.filters,.chips{max-width:100vw}}
+/* hero-one-line-v1: العنوان الرئيسي سطر واحد في كل الشاشات */
+.hero h1{white-space:nowrap!important;text-align:center}
+@media(max-width:480px){.hero{padding-inline:10px}.hero h1{font-size:clamp(10px,4.35vw,18px)}.filters,.chips{max-width:100vw}}
 </style>
 </head>
 <body>
@@ -1427,7 +1429,7 @@ $("#logo").onclick=playLogo;
 function fitHero(){
   const h=$(".hero h1"); if(!h||!h.clientWidth) return;
   h.style.fontSize=""; let fs=parseFloat(getComputedStyle(h).fontSize);
-  while(h.scrollWidth>h.clientWidth+1&&fs>11){ fs-=.5; h.style.fontSize=fs+"px"; }
+  while(h.scrollWidth>h.clientWidth+1&&fs>9){ fs-=.25; h.style.fontSize=fs+"px"; }
 }
 let _hw=0;
 if(window.ResizeObserver) new ResizeObserver(()=>{ const w=$(".hero").clientWidth; if(w&&w!==_hw){ _hw=w; fitHero(); } }).observe($(".hero"));
@@ -1527,6 +1529,7 @@ function applyCfg(c){
   if(Number(c.maxAds)>0) CFG.maxAds=Number(c.maxAds);
   const set=(id,t)=>{const el=document.getElementById(id); if(el&&t) el.textContent=t};
   set("appNm",CFG.appName); set("heroT",CFG.heroTitle); set("heroS",CFG.heroSub);
+  requestAnimationFrame(()=>{ try{ fitHero(); }catch{} });
   const q=document.getElementById("q"); if(q&&CFG.searchPh) q.placeholder=CFG.searchPh;
   const ab=document.getElementById("annBar");
   if(ab){ const on=CFG.announceOn&&String(CFG.announceText||"").trim(); ab.className="ann "+(["info","warn","ok","bad"].includes(CFG.announceType)?CFG.announceType:"info")+(on?"":" hidden");
