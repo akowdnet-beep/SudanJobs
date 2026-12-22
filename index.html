@@ -1039,11 +1039,12 @@ function watchIconCfg(){ if(_iconLive) return; _iconLive=true;
   try{ onSnapshot(doc(db,"settings","icon"),d=>applyIconCfg(d.exists()?d.data():null),e=>{_iconLive=false;console.warn("icon live",e)}); }catch(e){_iconLive=false;} }
 watchIconCfg();
 /* ===== شاشة البداية من الإدارة (settings/splash) ===== */
-(async()=>{try{const d=await getDoc(doc(db,"settings","splash"));const c=d.exists()?d.data():null;
+/* realtime-all-v1: شاشة البدء من الإدارة لحظياً (تُحفظ للفتحة التالية دون مقاطعة الحالية) */
+(()=>{let first=true;try{onSnapshot(doc(db,"settings","splash"),d=>{const c=d.exists()?d.data():null;
  if(c){try{localStorage.setItem("splashCfg",JSON.stringify({enabled:c.enabled!==false,imageData:c.imageData||"",caption:c.caption||"",durationSec:Number(c.durationSec)===5?5:3}))}catch(e){}
-  if(!window.__splashFromCache) window.__showSplash(c);}
+  if(first&&!window.__splashFromCache) window.__showSplash(c);}
  else try{localStorage.removeItem("splashCfg")}catch(e){}
-}catch(e){console.warn("splash",e)}})();
+ first=false;},e=>console.warn("splash live",e))}catch(e){console.warn("splash",e)}})();
 /* ===== نظام النجوم: رصيد + شراء باقات + تمييز إعلان (settings/stars) =====
    الرصيد لا يُعدَّل من المتصفح أبداً: الخصم والإهداء والتحقق من شراء
    Google Play تتم في Worker، وهنا قراءة فقط + طلبات. */
@@ -1536,13 +1537,16 @@ applyCfg(cacheGet("cfg"));
 /* تحديث فوري: أي تعديل من لوحة الإدارة يظهر هنا مباشرة بدون إعادة فتح التطبيق */
 let _cfgLive=false, _cfgPending=false;
 function busyUi(){ const a=document.activeElement; return !!(document.querySelector("#modalRoot > *, .chatv")||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); }
-function cfgRerender(){ if(!S.loaded) return; if(busyUi()){ _cfgPending=true; return; } _cfgPending=false; try{ render(); }catch(e){ console.warn(e); } }
-setInterval(()=>{ if(_cfgPending&&!busyUi()) cfgRerender(); },1500);
+function typingUi(){ const a=document.activeElement; return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.value); }
+function cfgRerender(){ if(!S.loaded) return; if(typingUi()||S.tab==="post"){ _cfgPending=true; return; } _cfgPending=false;
+  const sc=$("#scroller")?.scrollTop||0; try{ render(); const el=$("#scroller"); if(el) el.scrollTop=sc; }catch(e){ console.warn(e); } }
+setInterval(()=>{ if(_cfgPending&&!typingUi()&&S.tab!=="post") cfgRerender(); },800);
 function watchCfg(){
   if(_cfgLive) return; _cfgLive=true; let first=true;
   try{ onSnapshot(doc(db,"settings","config"),snap=>{
-    if(!snap.exists()) return; const c=plainCfg(snap.data()); cacheSet("cfg",c); applyCfg(c);
-    if(first){ first=false; return; } cfgRerender(); toast("تم تحديث المحتوى ✨");
+    if(!snap.exists()) return; const c=plainCfg(snap.data()); const changed=JSON.stringify(c)!==JSON.stringify(plainCfg(CFG));
+    cacheSet("cfg",c); applyCfg(c);
+    if(first){ first=false; return; } if(changed){ cfgRerender(); toast("تم تحديث المحتوى ✨"); }
   },e=>{ _cfgLive=false; console.warn("cfg live",e); }); }catch(e){ _cfgLive=false; console.warn(e); }
 }
 
@@ -1729,11 +1733,11 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) softRefr
 addEventListener("focus",softRefresh);
 addEventListener("pageshow",softRefresh);
 addEventListener("online",softRefresh);
-/* gift-chat-time-badge-v2: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
+/* realtime-all-v1: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
 (async()=>{ try{
-  const cur=(document.documentElement.innerHTML.match(/gift-chat-time-badge-v\d+/g)||[]).pop()||"";
+  const cur=(document.documentElement.innerHTML.match(/realtime-all-v\d+/g)||[]).pop()||"";
   const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
-  const live=((await r.text()).match(/gift-chat-time-badge-v\d+/g)||[]).pop()||"";
+  const live=((await r.text()).match(/realtime-all-v\d+/g)||[]).pop()||"";
   if(live&&cur&&live!==cur&&!sessionStorage.getItem("wz_reloaded_"+live)){
     sessionStorage.setItem("wz_reloaded_"+live,"1"); location.reload(); }
 }catch{} })();
@@ -1835,7 +1839,10 @@ function onJobs(snap,client){
   const _openOld=_openJobId?old.get(_openJobId):null;
   S.jobs=list; S.loaded=true; updMeStats();
   if(!snap.metadata.fromCache){ cacheSet("jobs",list); cacheSet("sync",Date.now()); updOffline(); }
-  if(structural){ if(S.tab==="home"||S.tab==="fav") syncList(); }
+  if(structural){ if(S.tab==="home"||S.tab==="fav") syncList();
+    else if(S.tab==="mine") renderMine(true);
+    else if(S.tab==="me") updMeStats();
+    else if(S.tab==="chats"){ const sc=$("#scroller")?.scrollTop||0; renderChats(); const el=$("#scroller"); if(el) el.scrollTop=sc; } }
   vch.forEach(bumpViews); fch.forEach(x=>setFavUI(x.id));                                          // المشاهدات تتحدث لحظياً للجميع
   if(_openJobId&&structural) refreshOpenJob(_openOld);
   if(_firstJobs){ _firstJobs(); _firstJobs=null; }
