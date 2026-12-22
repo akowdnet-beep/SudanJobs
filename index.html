@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 2026-12-23 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 2026-12-23 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -838,7 +838,17 @@ const opts = (arr,ph) => (ph?`<option value="">${ph}</option>`:"")+arr.map(a=>`<
 function toast(m){ const t=document.createElement("div"); t.className="toast"; t.textContent=m;
   document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
 function ago(ts){
-  if(!ts) return "الآن"; const m=ts.toMillis?ts.toMillis():ts, d=(Date.now()-m)/1000;
+  /* gift-chat-time-badge-v2: وقت الإهداء قد يصل Timestamp أو {__ts} أو ISO أو رقم —
+     الصيغة غير المعروفة كانت تجعل الوقت عالقاً على «الآن» ولا يتغير أبداً */
+  let m=0;
+  if(typeof ts==="number") m=ts;
+  else if(ts&&typeof ts.toMillis==="function") m=ts.toMillis();
+  else if(ts&&typeof ts.__ts==="number") m=ts.__ts;
+  else if(ts&&typeof ts.__ts==="string") m=Date.parse(ts.__ts);
+  else if(ts&&(typeof ts.seconds==="number"||typeof ts._seconds==="number")) m=(ts.seconds??ts._seconds)*1000;
+  else if(typeof ts==="string") m=Date.parse(ts);
+  if(!m||isNaN(m)) return "";
+  const d=(Date.now()-m)/1000;
   if(d<60) return "الآن"; if(d<3600) return `قبل ${Math.floor(d/60)} دقيقة`;
   if(d<86400) return `قبل ${Math.floor(d/3600)} ساعة`; if(d<2592000) return `قبل ${Math.floor(d/86400)} يوم`;
   return new Date(m).toLocaleDateString("ar");
@@ -1719,6 +1729,14 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) softRefr
 addEventListener("focus",softRefresh);
 addEventListener("pageshow",softRefresh);
 addEventListener("online",softRefresh);
+/* gift-chat-time-badge-v2: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
+(async()=>{ try{
+  const cur=(document.documentElement.innerHTML.match(/gift-chat-time-badge-v\d+/g)||[]).pop()||"";
+  const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
+  const live=((await r.text()).match(/gift-chat-time-badge-v\d+/g)||[]).pop()||"";
+  if(live&&cur&&live!==cur&&!sessionStorage.getItem("wz_reloaded_"+live)){
+    sessionStorage.setItem("wz_reloaded_"+live,"1"); location.reload(); }
+}catch{} })();
 /* انتهاء التمييز/برو والعناوين الزمنية تتحدث وحدها */
 setInterval(()=>{
   if(document.hidden) return;
@@ -2885,15 +2903,21 @@ function healChatIdentity(c){ if(!S.user||!c||!c.id) return; const me=S.user.uid
   if(th&&!c[side+"Thumb"]) upd[side+"Thumb"]=th;
   if(!Object.keys(upd).length||c._healed) return; c._healed=true; Object.assign(c,upd);
   updateDoc(doc(db,"chats",c.id),upd).catch(()=>{c._healed=false}); }
+const chatTime=c=>c&&(c.lastAt||c.updatedAt||c.createdAt);
 const unreadCount=c=>{ if(!S.user||!c) return 0;
-  if(_openChatId&&c.id===_openChatId) return 0;
+  if(_openChatId&&c.id===_openChatId&&document.querySelector(".chatv")) return 0;
   const n=Number(c.unread&&c.unread[S.user.uid]);
   if(Number.isFinite(n)&&n>0) return n;
   /* gift-chat-send-unread-fix-v1: عدّاد unread قد يكون صفراً/مفقوداً في محادثات
      الإهداء رغم وصول رسالة جديدة — آخر مرسل + وقت القراءة يكفيان لإظهار الرقم */
   const readAt=tms(c.reads&&c.reads[S.user.uid]);
-  return (!!c.lastSender&&c.lastSender!==S.user.uid&&(tms(c.lastAt)>readAt||!readAt))?1:0; };
+  return (!!c.lastSender&&c.lastSender!==S.user.uid&&(tms(chatTime(c))>readAt||!readAt))?1:0; };
 const isUnread=c=>unreadCount(c)>0;
+/* gift-chat-time-badge-v2: تحديث عناوين الوقت وحدها كل 20 ثانية حتى لا يبقى «الآن» */
+setInterval(()=>{ if(document.hidden) return;
+  document.querySelectorAll("[data-ago]").forEach(el=>{ const t=Number(el.dataset.ago); if(t) el.textContent=ago(t); });
+  updBadge();
+},20000);
 let _unsubChats=null;
 function updBadge(){
   const b=$("#nb"); if(!b) return;
@@ -2908,7 +2932,7 @@ function startChats(){
   const parts=[[],[],[]];
   const merge=()=>{ const m=new Map(); parts.flat().forEach(c=>{ const o=m.get(c.id);
       if(!o||tms(c.lastAt)>tms(o.lastAt)+2000||(Math.abs(tms(c.lastAt)-tms(o.lastAt))<=2000&&unreadCount(c)>=unreadCount(o))) m.set(c.id,c); });
-    S.chats=[...m.values()].sort((a,b)=>((b.id.startsWith("gift_")?1:0)-(a.id.startsWith("gift_")?1:0))||tms(b.lastAt)-tms(a.lastAt));
+    S.chats=[...m.values()].sort((a,b)=>tms(chatTime(b))-tms(chatTime(a)));
     cacheSet("chats_"+uid,S.chats); updBadge(); if(S.tab==="chats"){ const sc=$("#scroller")?.scrollTop||0; renderChats(); const el=$("#scroller"); if(el) el.scrollTop=sc; } };
   _unsubChats=[["participants","array-contains"],["ownerUid","=="],["userUid","=="]].map(([f,op],i)=>
     onSnapshot(query(collection(db,"chats"),where(f,op,uid)),
@@ -2935,7 +2959,7 @@ function renderChats(){ updBadge();
       <div style="flex:1;min-width:0"><b>${esc(other)}</b>
         <div class="hint" style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.jobTitle)}</div>
         <div style="${un?"font-weight:700":"color:var(--muted)"};font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.lastSender===S.user.uid?"أنت: ":""}${esc(c.lastMessage)}</div></div>
-      <div class="chat-time-col"><div class="hint" style="margin:0">${ago(c.lastAt)}</div>${un?`<span class="chat-unread-count" title="رسائل غير مقروءة">${uc>9?"9+":uc}</span>`:""}</div>
+      <div class="chat-time-col"><div class="hint" style="margin:0" data-ago="${tms(chatTime(c))}">${ago(chatTime(c))}</div>${un?`<span class="chat-unread-count" title="رسائل غير مقروءة">${uc>9?"9+":uc}</span>`:""}</div>
     </div></div>`}).join(""):`<div class="empty"><b>💬</b>لا توجد محادثات بعد<br>افتح أي إعلان واضغط «مراسلة»</div>`}</div>`;
   view.querySelectorAll("[data-chat]").forEach(el=>el.onclick=()=>openChat(el.dataset.chat,false,{explicit:true}));
 }
@@ -3122,13 +3146,14 @@ async function openChat(id,admin=false,opts={}){
           {uid:me,senderName:myName().slice(0,60),senderThumb:thumb,text:text.slice(0,1000),createdAt:serverTimestamp()});
       }catch(x){ ta.value=text; toast(fireErr(x)); return; }
       const otherUid=chatOtherUid(chat);
-      const meta={lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:me,
+      const parts=(chat.participants&&chat.participants.length===2)?chat.participants:[chat.ownerUid,chat.userUid].filter(Boolean);
+      const meta={participants:parts,lastMessage:text.slice(0,80),lastAt:serverTimestamp(),lastSender:me,
         lastSenderName:myName().slice(0,60),lastSenderThumb:thumb,
         ["reads."+me]:serverTimestamp(),["unread."+me]:0,
         ...(otherUid?{["unread."+otherUid]:increment(1)}:{})};
       try{ await updateDoc(doc(db,"chats",id),meta); }
       catch(e1){ try{ await updateDoc(doc(db,"chats",id),
-        {lastMessage:meta.lastMessage,lastAt:serverTimestamp(),lastSender:me,
+        {participants:parts,lastMessage:meta.lastMessage,lastAt:serverTimestamp(),lastSender:me,
          ["reads."+me]:serverTimestamp(),["unread."+me]:0,
          ...(otherUid?{["unread."+otherUid]:increment(1)}:{})}); }catch(e2){ console.warn("chat meta",e2); } }
       notifyPush("/notify-message",{chatId:id});
@@ -3272,7 +3297,8 @@ service cloud.firestore {
         && chatId == request.resource.data.jobId + '_' + request.auth.uid
         && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.uid == request.resource.data.ownerUid
         && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.get('chatOn', true) == true;
-      allow update: if signedIn() && request.auth.uid in resource.data.participants
+      allow update: if signedIn() && (request.auth.uid in resource.data.get('participants', [])
+        || request.auth.uid == resource.data.get('ownerUid','') || request.auth.uid == resource.data.get('userUid',''))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastAt','lastSender','lastSenderName','lastSenderThumb','ownerName','ownerThumb','userName','userThumb','reads','unread','participants'])
         && (!('ownerName' in request.resource.data.diff(resource.data).affectedKeys()) || (request.auth.uid == resource.data.get('ownerUid','') && request.resource.data.ownerName is string && request.resource.data.ownerName.size() <= 60))
         && (!('ownerThumb' in request.resource.data.diff(resource.data).affectedKeys()) || (request.auth.uid == resource.data.get('ownerUid','') && request.resource.data.ownerThumb is string && request.resource.data.ownerThumb.size() <= 60000))
@@ -3285,9 +3311,13 @@ service cloud.firestore {
       allow delete: if false;        // لا حذف: تبقى المحادثة للمراجعة
 
       match /messages/{mid} {
-        allow read: if signedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
+        allow read: if signedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.get('participants', [])
+          || request.auth.uid == get(/databases/$(database)/documents/chats/$(chatId)).data.get('ownerUid','')
+          || request.auth.uid == get(/databases/$(database)/documents/chats/$(chatId)).data.get('userUid','') || isAdmin());
         allow create: if signedIn()
-          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+          && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.get('participants', [])
+          || request.auth.uid == get(/databases/$(database)/documents/chats/$(chatId)).data.get('ownerUid','')
+          || request.auth.uid == get(/databases/$(database)/documents/chats/$(chatId)).data.get('userUid',''))
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
