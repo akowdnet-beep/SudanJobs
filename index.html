@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 2026-12-21 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 2026-12-23 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3057,15 +3057,32 @@ async function openChat(id,admin=false,opts={}){
     if(near) body.scrollTop=body.scrollHeight;
   };
   const cached=admin?null:cacheGet(mkey); if(cached&&cached.length) paint(cached);   // تظهر فوراً حتى بدون إنترنت
+  /* chat-load-fix-v1: لا ساعة رملية للأبد — آخر رسالة من مستند المحادثة تظهر فوراً
+     (محادثات الإهداء خصوصاً)، وإن تأخر مستمع Firestore نجلب مباشرة بمهلة. */
+  const seed=(!cached||!cached.length)&&chat.lastMessage?[{uid:chat.lastSender||"",text:chat.lastMessage,createdAt:chat.lastAt||Date.now(),type:""}]:null;
+  if(seed) paint(seed);
+  let gotReal=false, loadTimer=null;
+  const mapDocs=docs=>docs.map(d=>{ const m=d.data({serverTimestamps:"estimate"}); return {uid:m.uid||m.senderUid||"",text:m.text||"",createdAt:m.createdAt||m.ts||0,pending:d.metadata.hasPendingWrites,type:m.type||""}; }).filter(x=>x.text);
+  const applyList=list=>{ if(!list.length&&seed&&!gotReal) return; gotReal=true; if(loadTimer){clearTimeout(loadTimer);loadTimer=null;}
+    paint(list.length?list:(seed||[]));
+    if(!admin&&list.length) cacheSet(mkey,list.filter(x=>!x.pending).slice(-120));
+    markRead(); };
+  const showLoadErr=e=>{ if(gotReal||seed) return;
+    body.innerHTML=`<div class="empty" style="margin:auto"><b>⚠️</b>${esc(fireErr(e))}<br><button type="button" class="btn" id="cRetry" style="margin-top:10px">إعادة المحاولة</button></div>`;
+    const rb=$("#cRetry",ov); if(rb) rb.onclick=()=>{ body.innerHTML=`<div class="empty" style="margin:auto">⏳</div>`; fetchOnce(); }; };
+  const fetchOnce=async()=>{ try{
+      /* بدون orderBy: رسائل قديمة/إهداء قد تفتقد createdAt فتُستبعد من الاستعلام المرتب */
+      const snap=await getDocs(query(collection(db,"chats",id,"messages"),limit(300)));
+      applyList(mapDocs(snap.docs));
+    }catch(e){ showLoadErr(e); } };
+  loadTimer=setTimeout(()=>{ if(!gotReal&&ov.isConnected) fetchOnce(); },5000);
   const unsub=onSnapshot(query(collection(db,"chats",id,"messages"),orderBy("createdAt","asc"),limit(300)),
     snap=>{
-      if(snap.metadata.fromCache&&snap.empty&&cached&&cached.length) return;
-      const list=snap.docs.map(d=>{ const m=d.data({serverTimestamps:"estimate"}); return {uid:m.uid,text:m.text,createdAt:m.createdAt,pending:d.metadata.hasPendingWrites,type:m.type||""}; });
-      paint(list);
-      if(!admin&&(!snap.metadata.fromCache||list.length)) cacheSet(mkey,list.filter(x=>!x.pending).slice(-120));
-      markRead();
+      if(snap.metadata.fromCache&&snap.empty&&(cached&&cached.length||seed)) return;
+      if(snap.empty&&seed){ fetchOnce(); return; }   // قد تكون الرسائل بلا createdAt
+      applyList(mapDocs(snap.docs));
     },
-    e=>{ if(!(cached&&cached.length)) body.innerHTML=`<div class="empty"><b>⚠️</b>${esc(fireErr(e))}</div>`; });
+    e=>{ fetchOnce(); });
   const unsubC=admin?null:onSnapshot(doc(db,"cvRequests",id),s=>{ cvSt=s.exists()?(s.data().status||""):""; if(lastList) paint(lastList); },()=>{});
   body.addEventListener("click",async e=>{
     const b=e.target.closest("[data-cv]"); if(!b) return;
@@ -3083,7 +3100,7 @@ async function openChat(id,admin=false,opts={}){
     }catch(x){ b.disabled=false; toast(fireErr(x)); }
   });
   if(!admin) _openChatId=id;
-  const cleanup=()=>{ _openChatId=""; ov.removeEventListener("pointerdown",onInteract); ov.removeEventListener("keydown",onInteract); unsub(); unsubChatDoc(); if(unsubJobDoc) unsubJobDoc(); if(unsubC) unsubC(); ov.remove(); document.body.style.overflow=(modalRoot.innerHTML||LAYERS.length)?"hidden":""; if(S.tab==="chats") renderChats(); };
+  const cleanup=()=>{ _openChatId=""; if(loadTimer) clearTimeout(loadTimer); ov.removeEventListener("pointerdown",onInteract); ov.removeEventListener("keydown",onInteract); unsub(); unsubChatDoc(); if(unsubJobDoc) unsubJobDoc(); if(unsubC) unsubC(); ov.remove(); document.body.style.overflow=(modalRoot.innerHTML||LAYERS.length)?"hidden":""; if(S.tab==="chats") renderChats(); };
   const CL=pushLayer(cleanup);
   $("#cX",ov).onclick=()=>CL.close();
   const form=$("#cF",ov);
