@@ -1826,7 +1826,7 @@ function startJobs(){
   if(_unsubJobs) return;
   const run=(q,client)=>onSnapshot(q,snap=>onJobs(snap,client),err=>{
     console.error(err);   // في حال طلب Firestore إنشاء فهرس، يظهر رابطه هنا
-    if(!client){ _unsubJobs=run(query(collection(db,"jobs"),limit(300)),true); }
+    if(!client){ _unsubJobs=run(query(collection(db,"jobs"),where("status","==","active"),limit(300)),true); } /* jobs-index-fallback-v1: keep status filter (rules are not filters); sort client-side in onJobs */
     else{ _jobsBroken=true; if(!S.jobs.length) toast(fireErr(err)); S.loaded=true; if(S.tab==="home") renderHome(); if(_firstJobs){ _firstJobs(); _firstJobs=null; } }
   });
   _unsubJobs=run(query(collection(db,"jobs"),where("status","==","active"),orderBy("createdAt","desc"),limit(300)),false);
