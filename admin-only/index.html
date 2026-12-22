@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<!-- splash-card-visible-v1 -->
 <title>لوحة إدارة وظائف السودان</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 
@@ -1761,11 +1762,11 @@ function settings(){
       <div class="rowact" style="margin-top:14px"><button class="btn" id="iconSave">💾 حفظ الأيقونة وتطبيقها على المستخدمين</button></div>
     </div>
 
-    <div class="card"><h3>🌅 شاشة البداية (Splash)</h3>
+    <div class="card"><h3>🌅 صورة شاشة البدء (صورة الفتح)</h3>
       <p style="color:var(--muted)">صورة تظهر عند فتح التطبيق ثم تختفي ويفتح التطبيق، مع كتابة أسفل الصورة. ارفع الصورة من هاتفك واختر المدة 3 أو 5 ثوانٍ.</p>
-      <label>تفعيل شاشة البداية</label>
+      <label>تفعيل صورة شاشة البدء</label>
       <select id="splashEnabled"><option value="true">مفعّلة</option><option value="false">متوقفة</option></select>
-      <label style="margin-top:12px">رفع صورة شاشة البداية من الهاتف</label>
+      <label style="margin-top:12px">رفع صورة الفتح من الهاتف</label>
       <input type="file" id="splashFile" accept="image/*">
       <label style="margin-top:12px">الكتابة أسفل الصورة (تعليق)</label>
       <textarea id="splashCaption" maxlength="200" placeholder="مثال: وظائف السودان — فرصتك تبدأ من هنا" style="min-height:64px">${esc(D.splashSettings?.caption||"")}</textarea>
@@ -1776,7 +1777,7 @@ function settings(){
           <img id="splashPreviewImg" alt="" style="width:100%;height:100%;object-fit:cover;display:${D.splashSettings?.imageData?"block":"none"}" ${D.splashSettings?.imageData?`src="${D.splashSettings.imageData}"`:""}>
           <div id="splashPreviewCap" style="position:absolute;left:0;right:0;bottom:0;padding:22px 14px;text-align:center;color:#fff;font-weight:700;background:linear-gradient(transparent,rgba(0,0,0,.72));white-space:pre-line">${esc(D.splashSettings?.caption||"")}</div>
         </div></div>
-      <div class="rowact" style="margin-top:14px"><button class="btn alt" id="splashTest" type="button">▶ تجربة المعاينة</button><button class="btn" id="splashSave">💾 حفظ شاشة البداية</button></div>
+      <div class="rowact" style="margin-top:14px"><button class="btn alt" id="splashTest" type="button">▶ تجربة المعاينة</button><button class="btn" id="splashSave">💾 حفظ صورة شاشة البدء</button></div>
     </div>
     <div class="card"><h3>📄 السير الذاتية</h3>
       <p style="color:var(--muted)">تُرفع وتُفتح عبر Cloudflare Worker الآمن والمستودع الخاص، دون أي توكن في المتصفح. عدد الإعلانات ذات السيرة: <b>${cvCount}</b></p>
@@ -1847,12 +1848,12 @@ function settings(){
     const pv=$("#splashPreview"); pv.style.transition="opacity .6s"; pv.style.opacity="1"; pv.scrollIntoView({behavior:"smooth",block:"center"});
     setTimeout(()=>{pv.style.opacity="0";setTimeout(()=>pv.style.opacity="1",700)},(Number(spDur.value)===5?5:3)*1000); };
   const spSave=$("#splashSave");
-  if(spSave) spSave.onclick=async()=>{ if(spEn.value==="true"&&!splashData)return toast("ارفع صورة شاشة البداية أولاً");
+  if(spSave) spSave.onclick=async()=>{ if(spEn.value==="true"&&!splashData)return toast("ارفع صورة شاشة البدء أولاً");
     spSave.disabled=true;
     try{ const data={enabled:spEn.value==="true",imageData:splashData,caption:(spCap.value||"").trim().slice(0,200),
         durationSec:Number(spDur.value)===5?5:3,updatedAtMs:Date.now(),updatedAt:serverTimestamp()};
       await setDoc(doc(db,"settings","splash"),data,{merge:true}); D.splashSettings=data;
-      toast("تم حفظ شاشة البداية ✅ أغلق التطبيق وافتحه لتظهر"); }
+      toast("تم حفظ صورة شاشة البدء ✅ أغلق التطبيق وافتحه لتظهر"); }
     catch(x){ toast(errTxt(x)); } spSave.disabled=false; };
   bindCtl();
 }
