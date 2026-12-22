@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v2 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 2026-12-23 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v3 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -682,7 +682,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 .pro-btn.sub-on{background:linear-gradient(135deg,#ffe27a,#f5a524);color:#3a2500;box-shadow:0 4px 14px rgba(245,165,36,.6)}
 .settings-top{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:6px 0 12px}
 .settings-top .icon-btn{background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:var(--shadow)}
-.bell-badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#e02424;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}.bell-badge.hidden{display:none}.notif-item{padding:12px;border:1px solid var(--line,#e5e7eb);border-radius:14px;margin:10px 0}.notif-item.unread{background:rgba(245,165,36,.12)}
+/* bell-badge-center-v1: الرقم في وسط الدائرة الحمراء تماماً */
+.bell-badge{position:absolute;top:-4px;inset-inline-end:-4px;box-sizing:border-box;min-width:20px;height:20px;padding:0 4px;border-radius:999px;background:#e02424;color:#fff;font-size:11px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;text-align:center;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums;border:2px solid #fff}.bell-badge.hidden{display:none}.notif-item{padding:12px;border:1px solid var(--line,#e5e7eb);border-radius:14px;margin:10px 0}.notif-item.unread{background:rgba(245,165,36,.12)}
 </style>
 
 <style id="safe-area-v2">
@@ -1039,7 +1040,7 @@ function watchIconCfg(){ if(_iconLive) return; _iconLive=true;
   try{ onSnapshot(doc(db,"settings","icon"),d=>applyIconCfg(d.exists()?d.data():null),e=>{_iconLive=false;console.warn("icon live",e)}); }catch(e){_iconLive=false;} }
 watchIconCfg();
 /* ===== شاشة البداية من الإدارة (settings/splash) ===== */
-/* realtime-all-v2: شاشة البدء من الإدارة لحظياً (تُحفظ للفتحة التالية دون مقاطعة الحالية) */
+/* realtime-all-v3: شاشة البدء من الإدارة لحظياً (تُحفظ للفتحة التالية دون مقاطعة الحالية) */
 (()=>{let first=true;try{onSnapshot(doc(db,"settings","splash"),d=>{const c=d.exists()?d.data():null;
  if(c){try{localStorage.setItem("splashCfg",JSON.stringify({enabled:c.enabled!==false,imageData:c.imageData||"",caption:c.caption||"",durationSec:Number(c.durationSec)===5?5:3}))}catch(e){}
   if(first&&!window.__splashFromCache) window.__showSplash(c);}
@@ -1242,23 +1243,33 @@ function bindStars(box){
   box.querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>{
     try{ SudanJobsAndroid.buyStars(b.dataset.buy,S.user?S.user.uid:""); }
     catch(e){ toast("تعذّر فتح شراء Google Play"); } });
-  box.querySelectorAll("[data-noads]").forEach(b=>b.onclick=async()=>{
+  box.querySelectorAll("[data-noads]").forEach(b=>b.onclick=()=>{
     const pack=(_stars.cfg.adFreePackages||[]).find(x=>x.id===b.dataset.noads); if(!pack) return;
-    b.disabled=true; b.textContent="جارٍ التفعيل…";
-    try{ const d=await starsApi("/stars/ad-free",{packageId:pack.id});
-      _stars.balance=d.balance; _stars.adFreeUntil=d.adFreeUntil; _stars.adFreePackageId=pack.id; updStarsPill(); refreshProModal(); checkProExpiryNotice();
-      await pushAdFreeToAndroid();
-      toast("توقفت الإعلانات عندك مباشرة 🚫 حتى "+new Date(d.adFreeUntil).toLocaleDateString("ar",{dateStyle:"medium"})+" — رصيدك: "+d.balance);
-      loadStars();
-    }catch(e){ toast(e.message); b.disabled=false; b.textContent=Number(pack.stars)+" ⭐ تفعيل"; } });
+    /* pro-confirm-v1: تأكيد مثل تسجيل الخروج قبل التفعيل والخصم */
+    const from=box.id==="proBox"?"pro":box.id==="starsBoxModal"?"stars":"settings";
+    const back=()=>{ if(from==="pro") openProModal(); else if(from==="stars") openStarsModal(); else closeModal(); };
+    const dur=Number(pack.days)>=365?"سنة كاملة (365 يوماً)":Number(pack.days)+" يوماً";
+    openModal(`<div class="sheet-head"><h2>👑 اشتراك برو</h2><button class="x" id="proCancelX">✕</button></div>
+      <p style="text-align:center;line-height:1.9">هل أنت متأكد أنك تريد الاشتراك في برو (${dur} بلا إعلانات) مقابل <b>${Number(pack.stars)} ⭐</b>؟<br>سيُخصم من رصيد نجومك${_stars.balance==null?"":" (رصيدك الآن: "+_stars.balance+" ⭐)"} ويُفعَّل الاشتراك مباشرة.</p>
+      <div class="actions"><button class="btn" id="proYes">نعم، اشترك واخصم</button><button class="btn ghost" id="proNo">إلغاء</button></div>`,
+    sh=>{ const ov=sh.closest(".overlay"); if(ov) ov.dataset.confirm="1";
+      $("#proNo",sh).onclick=back; $("#proCancelX",sh).onclick=back;
+      $("#proYes",sh).onclick=async e=>{ const y=e.target; y.disabled=true; y.textContent="جارٍ التفعيل…";
+        try{ const d=await starsApi("/stars/ad-free",{packageId:pack.id});
+          _stars.balance=d.balance; _stars.adFreeUntil=d.adFreeUntil; _stars.adFreePackageId=pack.id; updStarsPill(); checkProExpiryNotice();
+          await pushAdFreeToAndroid();
+          toast("توقفت الإعلانات عندك مباشرة 🚫 حتى "+new Date(d.adFreeUntil).toLocaleDateString("ar",{dateStyle:"medium"})+" — رصيدك: "+d.balance);
+          back(); loadStars();
+        }catch(err){ toast(err.message); y.disabled=false; y.textContent="نعم، اشترك واخصم"; } }; });
+  });
   const r=box.querySelector(".stars-refresh"); if(r) r.onclick=()=>{ _stars.loaded=false; loadStars(); };
 }
 
 
 function updStarsPill(){ document.querySelectorAll("#starsCount").forEach(el=>el.textContent=_stars.balance==null?"…":_stars.balance);
   document.querySelectorAll("#proBtn").forEach(b=>{b.classList.toggle("sub-on",adFreeActive());b.textContent=adFreeActive()?"👑 برو":"برو";b.title=adFreeActive()?"اشتراك برو مفعّل حتى "+adFreeUntilTxt():"اشتراك برو لإيقاف الإعلانات";}); }
-function refreshStarsModal(){ const m=$("#starsBoxModal"); if(m){ const sc=m.closest(".sheet")?.scrollTop||0; const t=document.createElement("div"); t.innerHTML=starsBox("starsBoxModal"); const nb=t.firstElementChild; m.replaceWith(nb); bindStars(nb); const sh=nb.closest(".sheet"); if(sh) sh.scrollTop=sc; } }
-function refreshProModal(){ const m=$("#proBox"); if(m&&S.user){ const sc=m.closest(".sheet")?.scrollTop||0; openProModal(); const sh=$(".sheet",modalRoot); if(sh) sh.scrollTop=sc; } }
+function refreshStarsModal(){ if(document.querySelector(".overlay[data-confirm]")) return; const m=$("#starsBoxModal"); if(m){ const sc=m.closest(".sheet")?.scrollTop||0; const t=document.createElement("div"); t.innerHTML=starsBox("starsBoxModal"); const nb=t.firstElementChild; m.replaceWith(nb); bindStars(nb); const sh=nb.closest(".sheet"); if(sh) sh.scrollTop=sc; } }
+function refreshProModal(){ if(document.querySelector(".overlay[data-confirm]")) return; const m=$("#proBox"); if(m&&S.user){ const sc=m.closest(".sheet")?.scrollTop||0; openProModal(); const sh=$(".sheet",modalRoot); if(sh) sh.scrollTop=sc; } }
 function refreshGiftBalance(){ const el=$("#giftBalance"); if(el) el.textContent=_stars.balance==null?"…":_stars.balance; }
 function refreshFeatureModal(){ if(_featureJobId&&document.querySelector("[data-fpack]")&&!document.querySelector(".overlay[data-confirm]")){ const sc=$(".sheet",modalRoot)?.scrollTop||0; featureWithStars(_featureJobId); const sh=$(".sheet",modalRoot); if(sh) sh.scrollTop=sc; } }
 function needLoginModal(title){ openModal(`<div class="sheet-head"><h2>${title}</h2><button class="x" onclick="closeModal()">✕</button></div>
@@ -1595,7 +1606,7 @@ let _resumed=false, _chatBack=false;
 /* ===== جرس الإشعارات: رسائل الإدارة للكل + قرارات المراجعة + تنبيهات المراجعة للمشرفين ===== */
 let _notifs=[],_unsubNotifs=[],_notifsBroken=false;
 function _notifUnread(x){return !!S.user&&!(Array.isArray(x.readBy)&&x.readBy.includes(S.user.uid))}
-function updBell(){const b=$("#bellBadge");if(!b)return;const n=S.user?_notifs.filter(_notifUnread).length:0;b.textContent=n>9?"9+":String(n);b.classList.toggle("hidden",!n);b.style.display=n?"grid":"none";const btn=$("#bellBtn");if(btn)btn.title=n?("الإشعارات ("+n+" غير مقروء)"):"الإشعارات"}
+function updBell(){const b=$("#bellBadge");if(!b)return;const n=S.user?_notifs.filter(_notifUnread).length:0;b.textContent=n>9?"9+":String(n);b.classList.toggle("hidden",!n);b.style.display=n?"flex":"none";const btn=$("#bellBtn");if(btn)btn.title=n?("الإشعارات ("+n+" غير مقروء)"):"الإشعارات"}
 function stopNotifs(){_unsubNotifs.forEach(f=>{try{f()}catch{}});_unsubNotifs=[];_notifs=[];_notifsBroken=false;updBell()}
 function notifsHtml(){ const unread=S.user?_notifs.filter(_notifUnread):[]; return _notifs.length?_notifs.map(x=>`<div class="notif-item ${unread.includes(x)?"unread":""}">${x.senderName&&!_genericName(x.senderName)?`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="avatar" style="width:32px;height:32px;font-size:14px;flex:none">${avInner(x.senderThumb||"",x.senderName)}</span><b>${esc(x.senderName)}</b></div>`:""}<b>${esc(x.title||"إشعار")}</b><div style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(x.body||"")}</div><small>${esc(ago(x.createdAt))}</small></div>`).join(""):`<div class="empty"><b>🔔</b>لا توجد إشعارات بعد</div>`; }
 function paintNotifs(){ const el=$("#notifList"); if(el) el.innerHTML=notifsHtml(); }
@@ -1753,7 +1764,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) softRefr
 addEventListener("focus",softRefresh);
 addEventListener("pageshow",softRefresh);
 addEventListener("online",softRefresh);
-/* realtime-all-v2: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
+/* realtime-all-v3: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
 (async()=>{ try{
   const cur=(document.documentElement.innerHTML.match(/realtime-all-v\d+/g)||[]).pop()||"";
   const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
