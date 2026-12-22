@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 2026-12-23 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v2 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 2026-12-23 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1039,7 +1039,7 @@ function watchIconCfg(){ if(_iconLive) return; _iconLive=true;
   try{ onSnapshot(doc(db,"settings","icon"),d=>applyIconCfg(d.exists()?d.data():null),e=>{_iconLive=false;console.warn("icon live",e)}); }catch(e){_iconLive=false;} }
 watchIconCfg();
 /* ===== شاشة البداية من الإدارة (settings/splash) ===== */
-/* realtime-all-v1: شاشة البدء من الإدارة لحظياً (تُحفظ للفتحة التالية دون مقاطعة الحالية) */
+/* realtime-all-v2: شاشة البدء من الإدارة لحظياً (تُحفظ للفتحة التالية دون مقاطعة الحالية) */
 (()=>{let first=true;try{onSnapshot(doc(db,"settings","splash"),d=>{const c=d.exists()?d.data():null;
  if(c){try{localStorage.setItem("splashCfg",JSON.stringify({enabled:c.enabled!==false,imageData:c.imageData||"",caption:c.caption||"",durationSec:Number(c.durationSec)===5?5:3}))}catch(e){}
   if(first&&!window.__splashFromCache) window.__showSplash(c);}
@@ -1594,18 +1594,19 @@ let _resumed=false, _chatBack=false;
 
 /* ===== جرس الإشعارات: رسائل الإدارة للكل + قرارات المراجعة + تنبيهات المراجعة للمشرفين ===== */
 let _notifs=[],_unsubNotifs=[],_notifsBroken=false;
-function updBell(){const b=$("#bellBadge");if(!b)return;const n=S.user?_notifs.filter(x=>!(x.readBy||[]).includes(S.user.uid)).length:0;b.textContent=n>9?"9+":String(n);b.classList.toggle("hidden",!n)}
+function _notifUnread(x){return !!S.user&&!(Array.isArray(x.readBy)&&x.readBy.includes(S.user.uid))}
+function updBell(){const b=$("#bellBadge");if(!b)return;const n=S.user?_notifs.filter(_notifUnread).length:0;b.textContent=n>9?"9+":String(n);b.classList.toggle("hidden",!n);b.style.display=n?"grid":"none";const btn=$("#bellBtn");if(btn)btn.title=n?("الإشعارات ("+n+" غير مقروء)"):"الإشعارات"}
 function stopNotifs(){_unsubNotifs.forEach(f=>{try{f()}catch{}});_unsubNotifs=[];_notifs=[];_notifsBroken=false;updBell()}
-function notifsHtml(){ const unread=S.user?_notifs.filter(x=>!(x.readBy||[]).includes(S.user.uid)):[]; return _notifs.length?_notifs.map(x=>`<div class="notif-item ${unread.includes(x)?"unread":""}">${x.senderName&&!_genericName(x.senderName)?`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="avatar" style="width:32px;height:32px;font-size:14px;flex:none">${avInner(x.senderThumb||"",x.senderName)}</span><b>${esc(x.senderName)}</b></div>`:""}<b>${esc(x.title||"إشعار")}</b><div style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(x.body||"")}</div><small>${esc(ago(x.createdAt))}</small></div>`).join(""):`<div class="empty"><b>🔔</b>لا توجد إشعارات بعد</div>`; }
+function notifsHtml(){ const unread=S.user?_notifs.filter(_notifUnread):[]; return _notifs.length?_notifs.map(x=>`<div class="notif-item ${unread.includes(x)?"unread":""}">${x.senderName&&!_genericName(x.senderName)?`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="avatar" style="width:32px;height:32px;font-size:14px;flex:none">${avInner(x.senderThumb||"",x.senderName)}</span><b>${esc(x.senderName)}</b></div>`:""}<b>${esc(x.title||"إشعار")}</b><div style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(x.body||"")}</div><small>${esc(ago(x.createdAt))}</small></div>`).join(""):`<div class="empty"><b>🔔</b>لا توجد إشعارات بعد</div>`; }
 function paintNotifs(){ const el=$("#notifList"); if(el) el.innerHTML=notifsHtml(); }
 function startNotifs(){
   stopNotifs(); if(!S.user) return;
   const parts=new Map();
   const merge=()=>{const m=new Map();parts.forEach(a=>a.forEach(x=>m.set(x.id,x)));_notifs=[...m.values()].sort((a,b)=>tms(b.createdAt)-tms(a.createdAt)).slice(0,60);updBell();paintNotifs()};
   const watch=(key,q)=>_unsubNotifs.push(onSnapshot(q,s=>{parts.set(key,s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}))).merge()},e=>{_notifsBroken=true;console.warn("notifs",e)}));
-  watch("all",query(collection(db,"notifications"),where("audience","==","all"),limit(40)));
-  watch("me",query(collection(db,"notifications"),where("recipientUid","==",S.user.uid),limit(40)));
-  if(S.isAdmin) watch("admins",query(collection(db,"notifications"),where("audience","==","admins"),limit(40)));
+  watch("all",query(collection(db,"notifications"),where("audience","==","all"),limit(200)));
+  watch("me",query(collection(db,"notifications"),where("recipientUid","==",S.user.uid),limit(200)));
+  if(S.isAdmin) watch("admins",query(collection(db,"notifications"),where("audience","==","admins"),limit(200)));
 }
 let _notifFetchSeq=0;
 function openNotifs(){
@@ -1618,9 +1619,9 @@ function openNotifs(){
 async function refreshNotifs(){
   const uid=S.user&&S.user.uid; if(!uid) return;
   const seq=++_notifFetchSeq;
-  const qs=[getDocs(query(collection(db,"notifications"),where("audience","==","all"),limit(40))),
-            getDocs(query(collection(db,"notifications"),where("recipientUid","==",uid),limit(40)))];
-  if(S.isAdmin) qs.push(getDocs(query(collection(db,"notifications"),where("audience","==","admins"),limit(40))));
+  const qs=[getDocs(query(collection(db,"notifications"),where("audience","==","all"),limit(200))),
+            getDocs(query(collection(db,"notifications"),where("recipientUid","==",uid),limit(200)))];
+  if(S.isAdmin) qs.push(getDocs(query(collection(db,"notifications"),where("audience","==","admins"),limit(200))));
   try{
     /* مهلة 5 ثوانٍ: إن بطأت Firestore نبقي ما عند المستمعات ولا نعلّق الواجهة */
     const snaps=await Promise.race([Promise.all(qs),
@@ -1632,7 +1633,7 @@ async function refreshNotifs(){
   }catch(e){ console.warn("notifs fetch",e); if(seq!==_notifFetchSeq) return; }
   paintNotifs(); updBell();
   if(!document.querySelector("#notifList")) return; /* أُغلقت النافذة: لا تعليم كمقروء */
-  const unread=_notifs.filter(x=>!(x.readBy||[]).includes(uid));
+  const unread=_notifs.filter(x=>!(Array.isArray(x.readBy)&&x.readBy.includes(uid)));
   await Promise.allSettled(unread.map(async x=>{
     await updateDoc(doc(db,"notifications",x.id),{readBy:arrayUnion(uid)});
     x.readBy=[...(x.readBy||[]),uid];
@@ -1640,6 +1641,25 @@ async function refreshNotifs(){
   if(S.user&&S.user.uid===uid) updBell();
 }
 $("#bellBtn").onclick=openNotifs;
+/* bell-broadcast-badge-v1: إن مات المستمع صامتاً في WebView، حدّث الشارة دورياً دون تعليم كمقروء */
+let _bellPollBusy=false;
+async function pollBell(){
+  if(_bellPollBusy||!S.user||document.hidden) return; _bellPollBusy=true;
+  const uid=S.user.uid;
+  try{
+    const qs=[getDocs(query(collection(db,"notifications"),where("audience","==","all"),limit(200))),
+              getDocs(query(collection(db,"notifications"),where("recipientUid","==",uid),limit(200)))];
+    if(S.isAdmin) qs.push(getDocs(query(collection(db,"notifications"),where("audience","==","admins"),limit(200))));
+    const snaps=await Promise.race([Promise.all(qs),new Promise((_,rej)=>setTimeout(()=>rej(new Error("bell-timeout")),6000))]);
+    if(!S.user||S.user.uid!==uid) return;
+    const m=new Map(_notifs.map(x=>[x.id,x]));
+    snaps.forEach(sn=>sn.docs.forEach(d=>m.set(d.id,{id:d.id,...d.data({serverTimestamps:"estimate"})})));
+    _notifs=[...m.values()].sort((a,b)=>tms(b.createdAt)-tms(a.createdAt)).slice(0,60);
+    updBell(); paintNotifs();
+  }catch(e){ console.warn("bell poll",e); }
+  finally{ _bellPollBusy=false; }
+}
+setInterval(pollBell,20000);
 
 
 /* ===== تحديث لحظي شامل: كل بيانات المستخدم تُستمع ولا تحتاج خروجاً وعودة ===== */
@@ -1717,7 +1737,7 @@ function softRefresh(){
   if(S.user){
     if(_chatsBroken){ stopChats(); }
     startChats();
-    if(_notifsBroken||!_unsubNotifs.length) startNotifs();
+    if(_notifsBroken||!_unsubNotifs.length) startNotifs(); pollBell();
     startLiveUser(S.user);
     S.user.reload&&S.user.reload().then(()=>softRenderMe()).catch(()=>{});
   }
@@ -1733,7 +1753,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) softRefr
 addEventListener("focus",softRefresh);
 addEventListener("pageshow",softRefresh);
 addEventListener("online",softRefresh);
-/* realtime-all-v1: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
+/* realtime-all-v2: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
 (async()=>{ try{
   const cur=(document.documentElement.innerHTML.match(/realtime-all-v\d+/g)||[]).pop()||"";
   const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
