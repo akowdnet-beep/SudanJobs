@@ -1516,7 +1516,7 @@ function backupJSON(){
   a.download=`wazaef-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();toast("تم تنزيل النسخة الاحتياطية");
 }
 /* ---------- التحكم في إعدادات التطبيق + صلاحيات المشرفين ---------- */
-const PERMS=[["panel","إظهار لوحة المشرف في التطبيق"],["reports","عرض البلاغات"],["chats","مراقبة المحادثات"],["edit","تعديل إعلانات الآخرين"],["feature","تمييز الإعلانات ⭐"],["delete","حذف إعلانات الآخرين"]];
+const PERMS=[["panel","إظهار لوحة المشرف في التطبيق"],["reports","عرض البلاغات"],["chats","مراقبة المحادثات"],["complaints","الرد على الشكاوى والتعامل معها 🎧"],["edit","تعديل إعلانات الآخرين"],["feature","تمييز الإعلانات ⭐"],["delete","حذف إعلانات الآخرين"]];
 function ctlCards(){
   const A=D.cfg.appCtl||{}, P=D.cfg.adminPerms||{};
   const yn=(n,v,on="مفعّل",off="متوقف")=>`<select name="${n}"><option value="true" ${v!==false?"selected":""}>${on}</option><option value="false" ${v===false?"selected":""}>${off}</option></select>`;
