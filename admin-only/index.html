@@ -942,10 +942,10 @@ function reports(){
 }
 
 
-/* ===== complaints-v2: استقبال الشكاوى — رد وحالة لحظياً ===== */
+/* ===== complaints-v3: استقبال الشكاوى — محادثة مفتوحة ومرفقات حتى الإغلاق ===== */
 const CMP_ST_A={new:"🆕 جديدة",in_progress:"⏳ قيد المعالجة",replied:"✅ تم الرد",closed:"🔒 مغلقة"};
 let _cmpUnsub=null,_cmpFilter="open";
-function updCmpBadgeA(){ const n=(D.complaints||[]).filter(c=>c.status==="new").length;
+function updCmpBadgeA(){ const n=(D.complaints||[]).filter(c=>c.status!=="closed"&&(c.status==="new"||(c.lastMsgFrom==="user"&&c.adminRead===false))).length;
   const b=$("#bCmp"); if(b){b.textContent=n;b.classList.toggle("hidden",!n)} }
 function watchComplaintsA(){
   if(_cmpUnsub) return;
@@ -962,7 +962,7 @@ async function cmpPush(path,payload){try{const t=await auth.currentUser.getIdTok
 function complaints(){
   watchComplaintsA();
   const all=D.complaints||[];
-  const list=all.filter(c=>_cmpFilter==="all"?true:_cmpFilter==="open"?["new","in_progress"].includes(c.status||"new"):c.status===_cmpFilter);
+  const list=all.filter(c=>_cmpFilter==="all"?true:_cmpFilter==="open"?(c.status||"new")!=="closed":c.status===_cmpFilter);
   const cnt=s=>all.filter(c=>(c.status||"new")===s).length;
   $("#view").innerHTML=`
   <div class="stats">
@@ -977,9 +977,11 @@ function complaints(){
     <p style="color:var(--muted);margin:6px 0">${esc(c.category||"")} • ${esc(c.name||"")} • <span dir="ltr">${esc(c.email||"")}</span>${c.contact?` • 📞 ${esc(c.contact)}`:""} • ${fdate(c.createdAt)} • رقم: <span dir="ltr">${esc(String(c.id).slice(0,8))}</span></p>
     <p style="line-height:1.9;white-space:pre-line">${esc(c.details||"")}</p>
     ${c.reason?`<p style="background:rgba(245,165,36,.12);border-inline-start:4px solid #f5a524;border-radius:10px;padding:10px;line-height:1.8"><b>✍️ السبب كما كتبه المستخدم:</b><br><span style="white-space:pre-line">${esc(c.reason)}</span></p>`:""}
-    ${c.adminReply?`<p style="background:rgba(14,138,101,.09);border-inline-start:4px solid var(--brand);border-radius:10px;padding:10px;line-height:1.8"><b>ردّك:</b><br><span style="white-space:pre-line">${esc(c.adminReply)}</span></p>`:""}
+    ${c.adminReply?`<p style="background:rgba(14,138,101,.09);border-inline-start:4px solid var(--brand);border-radius:10px;padding:10px;line-height:1.8"><b>آخر ردّ منك:</b><br><span style="white-space:pre-line">${esc(c.adminReply)}</span></p>`:""}
+    ${c.lastMsg?`<p style="color:var(--muted);margin:6px 0">${c.lastMsgFrom==="user"&&c.adminRead===false?"🔴 ":""}آخر رسالة (${c.lastMsgFrom==="admin"?"الإدارة":"المشتكي"}): ${esc(c.lastMsg)}</p>`:""}
+    ${(c.hasImg||c.pdfPath)?`<p style="margin:6px 0">${c.hasImg?"🖼 صورة مرفقة (في المحادثة) ":""}${c.pdfPath?`<button class="btn alt sm" data-cmp-pdf="${esc(c.pdfPath)}" data-cmp-pdfname="${esc(c.pdfName||"مرفق.pdf")}">📄 ${esc(c.pdfName||"فتح PDF")}</button>`:""}</p>`:""}
     <div class="rowact">
-      <button class="btn sm" data-cmp-reply="${c.id}">💬 ${c.adminReply?"تعديل الرد":"الرد على الشكوى"}</button>
+      <button class="btn sm" data-cmp-reply="${c.id}">💬 فتح المحادثة</button>
       ${c.status!=="in_progress"?`<button class="btn alt sm" data-cmp-st="${c.id}" data-v="in_progress">⏳ قيد المعالجة</button>`:""}
       ${c.status!=="closed"?`<button class="btn ghost sm" data-cmp-st="${c.id}" data-v="closed">🔒 إغلاق</button>`:`<button class="btn alt sm" data-cmp-st="${c.id}" data-v="in_progress">↩ إعادة فتح</button>`}
       <button class="btn danger sm" data-cmp-del="${c.id}">🗑 حذف</button>
@@ -997,29 +999,105 @@ function complaints(){
     catch(e){ toast(errTxt(e)); } });
   v.querySelectorAll("[data-cmp-del]").forEach(b=>b.onclick=()=>confirmM("حذف هذه الشكوى نهائياً؟",async()=>{
     await deleteDoc(doc(db,"complaints",b.dataset.cmpDel)); toast("تم الحذف"); },"حذف"));
+  v.querySelectorAll("[data-cmp-pdf]").forEach(b=>b.onclick=()=>openCvWorker(b.dataset.cmpPdf,b.dataset.cmpPdfname));
   v.querySelectorAll("[data-cmp-reply]").forEach(b=>b.onclick=()=>{
     const c=all.find(x=>x.id===b.dataset.cmpReply); if(!c) return;
-    modal(`<h3>💬 الرد على: ${esc(c.subject||"")}</h3>
-      <p style="color:var(--muted)">${esc(c.name||"")} • <span dir="ltr">${esc(c.email||"")}</span></p>
-      <p style="line-height:1.9;white-space:pre-line">${esc(c.details||"")}</p>
-      ${c.reason?`<p style="line-height:1.8"><b>✍️ السبب كما كتبه المستخدم:</b> <span style="white-space:pre-line">${esc(c.reason)}</span></p>`:""}
-      <label>رد الإدارة (يصل المستخدم فوراً: جرس + إشعار هاتف + قسم الشكاوى)</label> (يصل المستخدم فوراً في قسم الشكاوى مع إشعار)</label>
-      <textarea id="cmpReplyTxt" maxlength="1500" style="min-height:110px" placeholder="مثال: تمت مراجعة عملية الشراء وإضافة النجوم إلى حسابك…">${esc(c.adminReply||"")}</textarea>
-      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="cmpReplySend">📩 إرسال الرد</button><button class="btn ghost" onclick="closeM()">إلغاء</button></div>`,
-    m=>{ $("#cmpReplySend",m).onclick=async e=>{
-      const txt=$("#cmpReplyTxt",m).value.trim();
-      if(txt.length<2) return toast("اكتب الرد أولاً");
-      e.target.disabled=true;
-      try{
-        await updateDoc(doc(db,"complaints",c.id),{adminReply:txt,status:"replied",replyRead:false,
-          repliedAt:serverTimestamp(),updatedAt:serverTimestamp()});
-        if(c.uid) await addDoc(collection(db,"notifications"),{audience:"user",recipientUid:c.uid,
-          senderUid:auth.currentUser.uid,type:"complaint_reply",jobId:"",complaintId:c.id,
-          title:"🎧 ردّت الإدارة على شكواك",body:txt.slice(0,500),readBy:[],createdAt:serverTimestamp()}).catch(()=>{});
-        cmpPush("/notify-complaint-reply",{complaintId:c.id});
-        toast("أُرسل الرد للمستخدم ✅"); closeM();
-      }catch(x){ toast(errTxt(x)); e.target.disabled=false; }
-    }; });
+    openCmpThreadA(c);
+  });
+}
+/* complaints-v3: محادثة الإدارة مع المشتكي — مفتوحة حتى تغلقها الإدارة */
+let _cmpThreadUnsubA=null;
+function openCmpThreadA(c){
+  if(_cmpThreadUnsubA){_cmpThreadUnsubA();_cmpThreadUnsubA=null}
+  let imgB64="", pdfFile=null, footStatus=null;
+  modal(`<h3>💬 ${esc(c.subject||"شكوى")}</h3>
+    <p style="color:var(--muted)">${esc(c.category||"")} • ${esc(c.name||"")} • <span dir="ltr">${esc(c.email||"")}</span>${c.contact?` • 📞 ${esc(c.contact)}`:""} • رقم: <span dir="ltr">${esc(String(c.id).slice(0,8))}</span></p>
+    <div class="card" style="line-height:1.9;white-space:pre-line">${esc(c.details||"")}${c.reason?`<p style="margin:8px 0 0"><b>✍️ الشكوى كما كتبها المستخدم:</b> ${esc(c.reason)}</p>`:""}</div>
+    <div id="cmpThreadA" style="display:flex;flex-direction:column;gap:8px;max-height:44vh;overflow:auto;padding:6px 2px"><p style="color:var(--muted);text-align:center">جارٍ تحميل المحادثة…</p></div>
+    <div id="cmpThreadFootA"></div>`,
+  m=>{
+    const box=$("#cmpThreadA",m), foot=$("#cmpThreadFootA",m);
+    const cur=()=> (D.complaints||[]).find(x=>x.id===c.id)||c;
+    const drawFoot=(force)=>{
+      const st=cur().status||"new";
+      if(!force&&footStatus===st) return; footStatus=st;
+      if(st==="closed"){
+        foot.innerHTML=`<p style="text-align:center;color:var(--muted);padding:10px">🔒 هذه المحادثة مغلقة.</p>
+        <div style="display:flex;gap:8px"><button class="btn alt" id="cmpReopen">↩ إعادة فتح المحادثة</button><button class="btn ghost" onclick="closeM()">إغلاق النافذة</button></div>`;
+        $("#cmpReopen",m).onclick=async()=>{ try{
+          await updateDoc(doc(db,"complaints",c.id),{status:"in_progress",updatedAt:serverTimestamp()});
+          if(c.uid){ addDoc(collection(db,"notifications"),{audience:"user",recipientUid:c.uid,senderUid:auth.currentUser.uid,
+            type:"complaint_reply",jobId:"",complaintId:c.id,title:"🎧 أُعيد فتح محادثة شكواك",body:(c.subject||""),readBy:[],createdAt:serverTimestamp()}).catch(()=>{});
+            cmpPush("/notify-complaint-reply",{complaintId:c.id,status:"in_progress"}); }
+          footStatus=null; drawFoot(true); toast("أُعيد فتح المحادثة ✅");
+        }catch(e){ toast(errTxt(e)); } };
+        return;
+      }
+      foot.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+          <label class="btn alt sm" for="cmpMsgImgA">🖼 إرفاق صورة</label>
+          <input type="file" id="cmpMsgImgA" accept="image/*" style="display:none">
+          <label class="btn alt sm" for="cmpMsgPdfA">📄 إرفاق PDF</label>
+          <input type="file" id="cmpMsgPdfA" accept="application/pdf,.pdf" style="display:none">
+          <span id="cmpMsgAttA" style="color:var(--muted);align-self:center"></span></div>
+        <textarea id="cmpMsgTxtA" maxlength="1500" style="min-height:80px" placeholder="اكتب ردّك للمشتكي… يصله فوراً جرساً وإشعار هاتف وفي قسم الشكاوى"></textarea>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn" id="cmpMsgSendA">📩 إرسال</button>
+          <button class="btn ghost" id="cmpCloseThread">🔒 إغلاق المحادثة (تم الحل)</button>
+          <button class="btn ghost" onclick="closeM()">إغلاق النافذة</button></div>`;
+      const att=$("#cmpMsgAttA",m);
+      $("#cmpMsgImgA",m).onchange=async ev=>{ const f=ev.target.files[0]; if(!f)return;
+        try{ imgB64=await compressImg(f); att.textContent="🖼 صورة جاهزة"; }catch(x){ ev.target.value=""; toast(x.message||"تعذّرت معالجة الصورة"); } };
+      $("#cmpMsgPdfA",m).onchange=ev=>{ const f=ev.target.files[0]; if(!f)return;
+        if(!(f.type==="application/pdf"||/\.pdf$/i.test(f.name))){ ev.target.value=""; return toast("الملف يجب أن يكون PDF"); }
+        if(f.size>5*1024*1024){ ev.target.value=""; return toast("حجم PDF أكبر من 5 ميغابايت"); }
+        pdfFile=f; att.textContent="📄 "+f.name; };
+      $("#cmpCloseThread",m).onclick=()=>confirmM("إغلاق المحادثة نهائياً بعد الحل؟ لن يستطيع المشتكي المراسلة بعدها.",async()=>{
+        await updateDoc(doc(db,"complaints",c.id),{status:"closed",updatedAt:serverTimestamp()});
+        if(c.uid){ addDoc(collection(db,"notifications"),{audience:"user",recipientUid:c.uid,senderUid:auth.currentUser.uid,
+          type:"complaint_reply",jobId:"",complaintId:c.id,title:"🔒 أُغلقت محادثة شكواك",body:(c.subject||""),readBy:[],createdAt:serverTimestamp()}).catch(()=>{});
+          cmpPush("/notify-complaint-reply",{complaintId:c.id,status:"closed"}); }
+        footStatus=null; drawFoot(true); toast("أُغلقت المحادثة 🔒");
+      },"إغلاق المحادثة");
+      $("#cmpMsgSendA",m).onclick=async e=>{
+        const txt=$("#cmpMsgTxtA",m).value.trim();
+        if(!txt&&!imgB64&&!pdfFile) return toast("اكتب الرد أو أرفق صورة/PDF");
+        e.target.disabled=true;
+        try{
+          let pdf={};
+          if(pdfFile) pdf=await cvUploadWorker(pdfFile);
+          await addDoc(collection(db,"complaints",c.id,"messages"),{uid:auth.currentUser.uid,from:"admin",
+            name:"الإدارة",text:txt,image:imgB64||"",pdfName:pdf.cvName||"",pdfPath:pdf.cvPath||"",
+            createdAt:serverTimestamp()});
+          await updateDoc(doc(db,"complaints",c.id),{adminReply:txt||(imgB64?"🖼 صورة مرفقة":"📄 ملف PDF مرفق"),
+            status:"replied",replyRead:false,adminRead:true,repliedAt:serverTimestamp(),
+            lastMsg:txt.slice(0,200)||(imgB64?"🖼 صورة":"📄 PDF"),lastMsgFrom:"admin",updatedAt:serverTimestamp()});
+          if(c.uid) addDoc(collection(db,"notifications"),{audience:"user",recipientUid:c.uid,
+            senderUid:auth.currentUser.uid,type:"complaint_reply",jobId:"",complaintId:c.id,
+            title:"🎧 ردّت الإدارة على شكواك",body:(txt||"أرفقت الإدارة ملفاً").slice(0,500),readBy:[],createdAt:serverTimestamp()}).catch(()=>{});
+          cmpPush("/notify-complaint-reply",{complaintId:c.id});
+          imgB64=""; pdfFile=null; drawFoot(true); toast("أُرسل الرد ✅");
+        }catch(x){ toast(errTxt(x)); e.target.disabled=false; }
+      };
+    };
+    drawFoot(true);
+    updateDoc(doc(db,"complaints",c.id),{adminRead:true}).catch(()=>{});
+    _cmpThreadUnsubA=onSnapshot(query(collection(db,"complaints",c.id,"messages"),orderBy("createdAt","asc"),limit(300)),
+      snap=>{
+        const msgs=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}));
+        box.innerHTML=msgs.length?msgs.map(x=>{
+          const mine=x.from==="admin";
+          return `<div style="max-width:88%;padding:9px 12px;border-radius:14px;line-height:1.8;white-space:pre-line;align-self:${mine?"flex-end":"flex-start"};background:${mine?"rgba(14,138,101,.14)":"var(--card)"};border:1px solid var(--line)">
+            <b>${mine?"🎧 الإدارة (أنت)":esc(x.name||"المشتكي")}</b>
+            ${x.text?`<div>${esc(x.text)}</div>`:""}
+            ${x.image?`<img src="${imgSrc(x.image)}" alt="صورة مرفقة" style="max-width:100%;border-radius:10px;display:block;margin:6px 0;cursor:pointer" data-cmp-img="1">`:""}
+            ${x.pdfPath?`<button class="btn alt sm" data-cmp-pdf="${esc(x.pdfPath)}" data-cmp-pdfname="${esc(x.pdfName||"مرفق.pdf")}">📄 ${esc(x.pdfName||"فتح PDF")}</button>`:""}
+            <small style="display:block;color:var(--muted)">${fdate(x.createdAt)}</small></div>`;
+        }).join(""):`<p style="color:var(--muted);text-align:center">لا رسائل بعد — ردّ على المشتكي بالأسفل.</p>`;
+        box.scrollTop=box.scrollHeight;
+        box.querySelectorAll("[data-cmp-pdf]").forEach(b=>b.onclick=()=>openCvWorker(b.dataset.cmpPdf,b.dataset.cmpPdfname));
+        box.querySelectorAll("[data-cmp-img]").forEach(im=>im.onclick=()=>window.open(im.src,"_blank"));
+        drawFoot();
+      },e=>{ box.innerHTML=`<p style="color:var(--muted);text-align:center">تعذّر تحميل المحادثة: ${esc(errTxt(e))}</p>`; });
   });
 }
 
