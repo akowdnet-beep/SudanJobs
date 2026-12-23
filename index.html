@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v9 purchase-retry-v1 complaints-v3 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v10 purchase-retry-v1 complaints-v3 complaints-more-btn-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -686,6 +686,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 .cmp-status{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800}
 .cmp-new{background:rgba(224,36,36,.14);color:#c81e1e}.cmp-in_progress{background:rgba(245,165,36,.2);color:#9a6200}.cmp-replied{background:rgba(14,138,101,.16);color:#0b6b4f}.cmp-closed{background:rgba(100,116,139,.18);color:#64748b}
 .cmp-qs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.cmp-q{border:1.5px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer}.cmp-q.on{border-color:var(--brand,#0e8a65);background:rgba(14,138,101,.14);color:var(--brand,#0b6b4f)}
+/* complaints-more-btn-v1: زر «المزيد» مستطيل ممتد بعرض الحاوية في سطر مستقل بلون مختلف */
+.cmp-more-btn{flex:1 1 100%;width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:2px;padding:13px 16px;border:0;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font:inherit;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 6px 16px rgba(99,102,241,.35);transition:filter .15s,transform .1s}
+.cmp-more-btn:hover{filter:brightness(1.08)}.cmp-more-btn:active{transform:scale(.99)}
+.cmp-more-btn .chev{font-size:13px;line-height:1}
 .cmp-thread{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:6px 2px}
 .cmp-msg{max-width:88%;padding:9px 12px;border-radius:14px;line-height:1.8;white-space:pre-line;background:var(--card);border:1px solid var(--line);align-self:flex-start}
 .cmp-msg.me{align-self:flex-end;background:rgba(14,138,101,.14);border-color:rgba(14,138,101,.35)}
@@ -1517,7 +1521,7 @@ function openComplaintsModal(){
   <div class="box">
     <p class="hint" style="line-height:1.9">واجهتك مشكلة — مثل شراء نجوم لم تُشحن — أو لديك ملاحظة؟ اكتبها هنا وتصل الإدارة مباشرة، وسيظهر ردّها وحالة شكواك هنا لحظياً.</p>
     <label>❓ أسئلة جاهزة — اضغط سؤالك وسيُعبَّأ النموذج</label>
-    <div class="cmp-qs" id="cmpQs">${CMP_QS.slice(0,5).map((x,i)=>`<button type="button" class="cmp-q" data-cq="${i}">${esc(x.q)}</button>`).join("")}<span id="cmpQsMore" class="hidden" style="display:contents">${CMP_QS.slice(5).map((x,i)=>`<button type="button" class="cmp-q hidden" data-cq="${i+5}">${esc(x.q)}</button>`).join("")}</span><button type="button" class="cmp-q" id="cmpQsBtn">المزيد ▾</button></div>
+    <div class="cmp-qs" id="cmpQs">${CMP_QS.slice(0,5).map((x,i)=>`<button type="button" class="cmp-q" data-cq="${i}">${esc(x.q)}</button>`).join("")}<button type="button" class="cmp-more-btn" id="cmpQsBtn" aria-expanded="false">المزيد من الأسئلة <span class="chev">▾</span></button><span id="cmpQsMore" class="hidden" style="display:contents">${CMP_QS.slice(5).map((x,i)=>`<button type="button" class="cmp-q hidden" data-cq="${i+5}">${esc(x.q)}</button>`).join("")}</span></div>
     <label>نوع الشكوى *</label>
     <select id="cmpCat">${CMP_CATS.map(c=>`<option>${esc(c)}</option>`).join("")}</select>
     <label style="margin-top:10px">عنوان مختصر *</label>
@@ -1980,7 +1984,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) softRefr
 addEventListener("focus",softRefresh);
 addEventListener("pageshow",softRefresh);
 addEventListener("online",softRefresh);
-/* realtime-all-v9 purchase-retry-v1: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
+/* realtime-all-v10 purchase-retry-v1: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
 (async()=>{ try{
   const cur=(document.documentElement.innerHTML.match(/realtime-all-v\d+/g)||[]).pop()||"";
   const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
