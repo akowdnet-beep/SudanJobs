@@ -1705,10 +1705,10 @@ function stars(){
   apply();
   bindStarsAdmin();
 }
-/* admin-notifications-manage-v1: تعديل/حذف/إعادة إرسال + قوالب جاهزة */
+/* admin-notifications-manage-v2 app-update-template-pro-v1: تعديل/حذف/إعادة إرسال + قوالب جاهزة */
 const BC_TEMPLATES=[
- ["📲 تحديث التطبيق","تحديث جديد متوفر 📲","تم نشر تحديث جديد لتطبيق وظائف السودان، حدّث التطبيق الآن من متجر قوقل بلاي للاستفادة من أحدث المزايا والإصلاحات.","https://play.google.com/store/apps/details?id=akwdnet.jobs"],
- ["🌐 زيارة الموقع","وظائف السودان على الويب 🌐","تصفح أحدث الوظائف والإعلانات من موقع وظائف السودان مباشرة.","https://akowdnet-beep.github.io/SudanJobs/"],
+ ["📲 تحديث التطبيق","🚀 تحديث جديد متاح الآن","يسعدنا إعلامكم بتوفر تحديث جديد لتطبيق «وظائف السودان»، يتضمن تحسينات في الأداء والاستقرار وإصلاحات لعدد من الملاحظات، لتجربة استخدام أفضل.\n\nننصح بتحديث التطبيق الآن للاستفادة من أحدث المزايا وضمان أفضل أداء.","https://play.google.com/store/apps/details?id=akwdnet.jobs","حدث التطبيق الآن"],
+ ["🌐 زيارة الموقع","وظائف السودان على الويب 🌐","تصفح أحدث الوظائف والإعلانات من موقع وظائف السودان مباشرة.","https://akowdnet-beep.github.io/SudanJobs/","زيارة الموقع الآن"],
  ["🌙 رمضان","رمضان مبارك 🌙","تتقدم إدارة وظائف السودان إليكم بأطيب التهاني بمناسبة شهر رمضان المبارك، تقبل الله منا ومنكم صالح الأعمال.",""],
  ["🎉 عيد الفطر","عيد فطر مبارك 🎉","كل عام وأنتم بخير، عيد فطر مبارك عليكم وعلى أسركم، تقبل الله طاعتكم.",""],
  ["🐑 عيد الأضحى","عيد أضحى مبارك 🐑","كل عام وأنتم بخير، عيد أضحى مبارك، أعاده الله عليكم باليمن والبركات.",""],
@@ -1729,20 +1729,21 @@ function notifications(){
       <form id="bcF"><label>العنوان</label><input name="title" required maxlength="80" placeholder="مثال: تنبيه من إدارة وظائف السودان">
       <label>نص الرسالة</label><textarea name="body" required maxlength="500" style="min-height:80px"></textarea>
       <label>رابط عند الضغط (اختياري)</label><input name="link" dir="ltr" placeholder="https://play.google.com/store/apps/details?id=akwdnet.jobs">
+      <label>نص زر الرابط (يظهر ممتداً بعرض البطاقة)</label><input name="linkLabel" maxlength="40" placeholder="مثال: حدث التطبيق الآن">
       <div class="rowact" style="margin-top:12px"><button class="btn" id="bcSend">🔔 إرسال للكل</button><button class="btn ghost sm" type="button" id="bcCancelEdit" style="display:none">إلغاء التعديل</button></div></form></div>
     <div class="card"><h3>📣 آخر الإشعارات المرسلة</h3><div id="bcList">جارٍ التحميل…</div></div>`;
   const bf=$("#bcF");
-  document.querySelectorAll("[data-bctpl]").forEach(b=>b.onclick=()=>{const t=BC_TEMPLATES[Number(b.dataset.bctpl)];bf.title.value=t[1];bf.body.value=t[2];bf.link.value=t[3]||"";bf.title.focus();window.scrollTo({top:0,behavior:"smooth"})});
+  document.querySelectorAll("[data-bctpl]").forEach(b=>b.onclick=()=>{const t=BC_TEMPLATES[Number(b.dataset.bctpl)];bf.title.value=t[1];bf.body.value=t[2];bf.link.value=t[3]||"";bf.linkLabel.value=t[4]||"";bf.title.focus();window.scrollTo({top:0,behavior:"smooth"})});
   $("#bcCancelEdit").onclick=()=>{_bcEditId="";bf.reset();$("#bcSend").textContent="🔔 إرسال للكل";$("#bcCancelEdit").style.display="none"};
-  bf.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(bf));const title=String(d.title||"").trim(),body=String(d.body||"").trim(),link=String(d.link||"").trim();
+  bf.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(bf));const title=String(d.title||"").trim(),body=String(d.body||"").trim(),link=String(d.link||"").trim(),linkLabel=String(d.linkLabel||"").trim().slice(0,40);
     if(!title||!body)return;
     if(link&&!/^https:\/\//i.test(link)){toast("الرابط يجب أن يبدأ بـ https://");return}
     const editing=_bcEditId;
     if(!await askConfirm(editing?"✏️ حفظ التعديل":"🔔 إرسال للكل",editing?"حفظ تعديل هذا الإشعار؟ سيظهر معدّلاً عند المستخدمين.":"إرسال هذه الرسالة لكل المستخدمين؟",editing?"نعم، حفظ":"نعم، إرسال",false))return;
     const btn=$("#bcSend");btn.disabled=true;
     try{
-      if(editing){await updateDoc(doc(db,"notifications",editing),{title,body,link,editedAt:serverTimestamp()});toast("حُفظ التعديل ✅");_bcEditId="";btn.textContent="🔔 إرسال للكل";$("#bcCancelEdit").style.display="none";}
-      else{await addDoc(collection(db,"notifications"),{audience:"all",recipientUid:"",senderUid:auth.currentUser.uid,type:"broadcast",jobId:"",title,body,link,readBy:[],createdAt:serverTimestamp()});
+      if(editing){await updateDoc(doc(db,"notifications",editing),{title,body,link,linkLabel,editedAt:serverTimestamp()});toast("حُفظ التعديل ✅");_bcEditId="";btn.textContent="🔔 إرسال للكل";$("#bcCancelEdit").style.display="none";}
+      else{await addDoc(collection(db,"notifications"),{audience:"all",recipientUid:"",senderUid:auth.currentUser.uid,type:"broadcast",jobId:"",title,body,link,linkLabel,readBy:[],createdAt:serverTimestamp()});
         const r=await workerCall("/notify-broadcast",{title,body});
         toast("أُرسلت الرسالة للكل 🔔"+(r&&r.sent!=null?` (إشعارات هاتف: ${r.sent})`:""));}
       bf.reset();loadBroadcasts();
@@ -1754,14 +1755,14 @@ async function loadBroadcasts(){
   try{ const snap=await getDocs(query(collection(db,"notifications"),limit(200)));
     const rows=snap.docs.map(d=>({id:d.id,...d.data()})).filter(n=>n.type==="broadcast"||n.audience==="all")
       .sort((a,b)=>(ms(b.createdAt)||0)-(ms(a.createdAt)||0)).slice(0,20);
-    box.innerHTML=rows.length?rows.map(n=>`<div class="trow" style="cursor:default;align-items:flex-start"><div style="flex:1"><b>${esc(n.title||"")}</b><br><small>${esc(n.body||"")}</small>${n.link?`<br><small dir="ltr">${esc(n.link)}</small>`:""}<br><small>${fdate(n.createdAt)}${n.editedAt?" — معدّل":""}</small></div>
+    box.innerHTML=rows.length?rows.map(n=>`<div class="trow" style="cursor:default;align-items:flex-start"><div style="flex:1"><b>${esc(n.title||"")}</b><br><small>${esc(n.body||"")}</small>${n.link?`<br><small>🔗 ${esc(n.linkLabel||"فتح الرابط")} — <span dir="ltr">${esc(n.link)}</span></small>`:""}<br><small>${fdate(n.createdAt)}${n.editedAt?" — معدّل":""}</small></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn alt sm" data-bcedit="${n.id}">✏️ تعديل</button><button class="btn alt sm" data-bcresend="${n.id}">🔁 إرسال مرة أخرى</button><button class="btn danger sm" data-bcdel="${n.id}">🗑 حذف</button></div></div>`).join("")
       :`<div class="empty">لا إشعارات مرسلة بعد</div>`;
     const byId=id=>rows.find(r=>r.id===id);
-    box.querySelectorAll("[data-bcedit]").forEach(b=>b.onclick=()=>{const n=byId(b.dataset.bcedit);if(!n)return;const bf=$("#bcF");_bcEditId=n.id;bf.title.value=n.title||"";bf.body.value=n.body||"";bf.link.value=n.link||"";$("#bcSend").textContent="💾 حفظ التعديل";$("#bcCancelEdit").style.display="";window.scrollTo({top:0,behavior:"smooth"});bf.title.focus()});
+    box.querySelectorAll("[data-bcedit]").forEach(b=>b.onclick=()=>{const n=byId(b.dataset.bcedit);if(!n)return;const bf=$("#bcF");_bcEditId=n.id;bf.title.value=n.title||"";bf.body.value=n.body||"";bf.link.value=n.link||"";bf.linkLabel.value=n.linkLabel||"";$("#bcSend").textContent="💾 حفظ التعديل";$("#bcCancelEdit").style.display="";window.scrollTo({top:0,behavior:"smooth"});bf.title.focus()});
     box.querySelectorAll("[data-bcresend]").forEach(b=>b.onclick=async()=>{const n=byId(b.dataset.bcresend);if(!n)return;
       if(!await askConfirm("🔁 إرسال مرة أخرى","إعادة إرسال «"+(n.title||"")+"» لكل المستخدمين كإشعار جديد؟","نعم، أعد الإرسال",false))return;
-      b.disabled=true;try{await addDoc(collection(db,"notifications"),{audience:"all",recipientUid:"",senderUid:auth.currentUser.uid,type:"broadcast",jobId:"",title:n.title||"",body:n.body||"",link:n.link||"",readBy:[],createdAt:serverTimestamp()});
+      b.disabled=true;try{await addDoc(collection(db,"notifications"),{audience:"all",recipientUid:"",senderUid:auth.currentUser.uid,type:"broadcast",jobId:"",title:n.title||"",body:n.body||"",link:n.link||"",linkLabel:n.linkLabel||"",readBy:[],createdAt:serverTimestamp()});
         const r=await workerCall("/notify-broadcast",{title:n.title||"",body:n.body||""});
         toast("أُعيد الإرسال 🔔"+(r&&r.sent!=null?` (إشعارات هاتف: ${r.sent})`:""));loadBroadcasts();
       }catch(x){toast(errTxt(x));b.disabled=false}});
