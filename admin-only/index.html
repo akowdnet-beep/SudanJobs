@@ -302,6 +302,7 @@ body.locked nav.bottom,body.locked #refB{display:none!important}
   <button class="nav on" data-t="dash"><span class="ic">📊</span><span>الرئيسية</span></button>
   <button class="nav" data-t="jobs"><span class="ic">📋</span><span>الإعلانات</span></button>
   <button class="nav" data-t="reports"><span class="ic">🚩</span><span>البلاغات</span><span class="badge hidden" id="bRep">0</span></button>
+  <button class="nav" data-t="complaints"><span class="ic">🎧</span><span>الشكاوى</span><span class="badge hidden" id="bCmp">0</span></button>
   <button class="nav" data-t="users"><span class="ic">👥</span><span>المستخدمون</span></button>
   <button class="nav" data-t="stars"><span class="ic">⭐</span><span>النجوم</span></button>
   <button class="nav" data-t="notifications"><span class="ic">🔔</span><span>الإشعارات</span></button>
@@ -400,7 +401,7 @@ const mapHref=j=>{const u=String(j.mapUrl||"").trim();if(/^https?:\/\//i.test(u)
   const la=Number(j.lat),ln=Number(j.lng);return(j.lat!=null&&j.lng!=null&&j.lat!==""&&isFinite(la)&&isFinite(ln))?`https://www.google.com/maps?q=${la},${ln}`:""};
 
 let ADMIN_OK=false;
-const D={jobs:[],reports:[],favs:[],blocked:[],adsSettings:null,starsSettings:null,cfg:JSON.parse(JSON.stringify(DEF))};
+const D={jobs:[],reports:[],complaints:[],favs:[],blocked:[],adsSettings:null,starsSettings:null,cfg:JSON.parse(JSON.stringify(DEF))};
 const S={tab:"dash",page:1,f:{q:"",state:"",cat:"",type:"",status:"",kind:"",sort:"new"},sel:new Set(),me:null,ct:"lists",open:"",stab:"system"};
 
 function mergeCfg(st){
@@ -427,9 +428,10 @@ async function loadAll(){
   if(!ADMIN_OK) return;
   $("#view").innerHTML=`<div class="sk"></div>`.repeat(3);
   const get=async(name,q)=>{try{return (await getDocs(q||collection(db,name))).docs.map(d=>({id:d.id,...d.data()}))}catch(e){console.error(name,e);toast(`تعذّر تحميل ${name}: ${errTxt(e)}`);return []}};
-  [D.jobs,D.reports,D.favs,D.blocked]=await Promise.all([
+  [D.jobs,D.reports,D.complaints,D.favs,D.blocked]=await Promise.all([
     get("jobs",query(collection(db,"jobs"),orderBy("createdAt","desc"),limit(2000))),
     get("reports",query(collection(db,"reports"),orderBy("createdAt","desc"),limit(500))),
+    get("complaints",query(collection(db,"complaints"),orderBy("createdAt","desc"),limit(500))),
     get("favorites",query(collection(db,"favorites"),limit(5000))),
     get("blocked")]);
   D.jobs.forEach(j=>{j.views=Number(j.views)||0;if(j.imgIds&&!Array.isArray(j.imgIds))j.imgIds=[]});
@@ -439,8 +441,9 @@ async function loadAll(){
   try{ const st=await getDoc(doc(db,"settings","stars")); D.starsSettings=st.exists()?st.data():null; }catch(e){ D.starsSettings=null; }
   try{ const cd=await getDoc(doc(db,"settings","config")); D.cfg=mergeCfg(cd.exists()?cd.data():null); }catch(e){ D.cfg=mergeCfg(null); }
   const n=D.reports.length; const b=$("#bRep"); b.textContent=n; b.classList.toggle("hidden",!n);
+  updCmpBadgeA();
 }
-$("#refB").onclick=async()=>{const b=$("#refB");b.classList.add("spinning");b.disabled=true;try{await loadAll();nav(S.tab);toast("تم التحديث")}finally{b.classList.remove("spinning");b.disabled=false}};
+$("#refB").onclick=async()=>{const b=$("#refB");b.classList.add("spinning");b.disabled=true;try{await loadAll();watchComplaintsA();nav(S.tab);toast("تم التحديث")}finally{b.classList.remove("spinning");b.disabled=false}};
 
 /* ===== زر الرجوع في الهاتف: كل صفحة أو نافذة تُسجَّل في History مثل تطبيق وظائف السودان =====
    الرجوع يغلق النافذة المنبثقة أولاً، ثم يرجع للتبويب/التبويب الداخلي السابق،
@@ -479,11 +482,11 @@ window.addEventListener("popstate",e=>{
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&MODAL_L)closeM()});
 
 /* ---------- Nav ---------- */
-const TITLES={dash:"📊 نظرة عامة",jobs:"📋 إدارة الإعلانات",reports:"🚩 البلاغات",users:"👥 المستخدمون",stars:"⭐ النجوم",notifications:"🔔 الإشعارات",content:"🧩 المحتوى والقوائم",settings:"⚙️ الإعدادات"};
+const TITLES={dash:"📊 نظرة عامة",jobs:"📋 إدارة الإعلانات",reports:"🚩 البلاغات",complaints:"🎧 استقبال الشكاوى",users:"👥 المستخدمون",stars:"⭐ النجوم",notifications:"🔔 الإشعارات",content:"🧩 المحتوى والقوائم",settings:"⚙️ الإعدادات"};
 document.querySelectorAll("nav.bottom button[data-t]").forEach(b=>b.onclick=()=>{S.page=1;S.sel.clear();nav(b.dataset.t)});
 function nav(t,push=true){if(!ADMIN_OK){showGate();return}const changed=t!==S.tab;S.tab=t;
   document.querySelectorAll("nav.bottom button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
-  $("#title").textContent=TITLES[t];({dash,jobs,reports,users,stars,notifications,content,settings})[t]();window.scrollTo(0,0);
+  $("#title").textContent=TITLES[t];({dash,jobs,reports,complaints,users,stars,notifications,content,settings})[t]();window.scrollTo(0,0);
   if(push){if(!_rootReady)_ensureRoot();else if(changed)_histPush(_pageState())}}
 const refresh=async()=>{await loadAll();nav(S.tab)};
 
@@ -936,6 +939,88 @@ function reports(){
   v.querySelectorAll("[data-c]").forEach(b=>b.onclick=async()=>{try{await updateDoc(doc(db,"jobs",b.dataset.c),{status:"closed"});await deleteDoc(doc(db,"reports",b.dataset.r));toast("تم");done()}catch(e){toast(errTxt(e))}});
   v.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>confirmM("حذف الإعلان نهائياً؟",async()=>{await delJobs([b.dataset.x]);await deleteDoc(doc(db,"reports",b.dataset.r));toast("تم");done()},"حذف"));
   v.querySelectorAll("[data-bl]").forEach(b=>b.onclick=()=>blockForm(b.dataset.bl));
+}
+
+
+/* ===== complaints-v2: استقبال الشكاوى — رد وحالة لحظياً ===== */
+const CMP_ST_A={new:"🆕 جديدة",in_progress:"⏳ قيد المعالجة",replied:"✅ تم الرد",closed:"🔒 مغلقة"};
+let _cmpUnsub=null,_cmpFilter="open";
+function updCmpBadgeA(){ const n=(D.complaints||[]).filter(c=>c.status==="new").length;
+  const b=$("#bCmp"); if(b){b.textContent=n;b.classList.toggle("hidden",!n)} }
+function watchComplaintsA(){
+  if(_cmpUnsub) return;
+  _cmpUnsub=onSnapshot(query(collection(db,"complaints"),orderBy("createdAt","desc"),limit(500)),snap=>{
+    const prev=new Set((D.complaints||[]).map(c=>c.id));
+    D.complaints=snap.docs.map(x=>({id:x.id,...x.data({serverTimestamps:"estimate"})}));
+    if(prev.size&&D.complaints.some(c=>!prev.has(c.id)&&c.status==="new")) toast("🎧 شكوى جديدة وصلت");
+    updCmpBadgeA();
+    if(S.tab==="complaints"&&ADMIN_OK&&!document.querySelector(".overlay")) complaints();
+  },e=>console.warn("complaints live",e));
+}
+async function cmpPush(path,payload){try{const t=await auth.currentUser.getIdToken();
+  await fetch(CV_WORKER+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},body:JSON.stringify(payload)});}catch(e){}}
+function complaints(){
+  watchComplaintsA();
+  const all=D.complaints||[];
+  const list=all.filter(c=>_cmpFilter==="all"?true:_cmpFilter==="open"?["new","in_progress"].includes(c.status||"new"):c.status===_cmpFilter);
+  const cnt=s=>all.filter(c=>(c.status||"new")===s).length;
+  $("#view").innerHTML=`
+  <div class="stats">
+    <div class="stat red"><small>شكاوى جديدة</small><b>${cnt("new")}</b></div>
+    <div class="stat amb"><small>قيد المعالجة</small><b>${cnt("in_progress")}</b></div>
+    <div class="stat"><small>تم الرد</small><b>${cnt("replied")}</b></div>
+    <div class="stat blue"><small>الإجمالي</small><b>${all.length}</b></div>
+  </div>
+  <div class="toptabs">${[["open","المفتوحة"],["new","الجديدة"],["in_progress","قيد المعالجة"],["replied","تم الرد"],["closed","المغلقة"],["all","الكل"]].map(([k,n])=>`<button type="button" data-cf="${k}" class="${_cmpFilter===k?"on":""}" style="flex:1;border:0;border-radius:9px;padding:9px;background:${_cmpFilter===k?"var(--card)":"transparent"};font-weight:800;cursor:pointer;color:inherit">${n}</button>`).join("")}</div>
+  ${list.length?list.map(c=>`<div class="card">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>🎧 ${esc(c.subject||"بدون عنوان")}</b><span class="pill ${c.status==="new"?"r":c.status==="replied"?"g":"y"}">${esc(CMP_ST_A[c.status]||CMP_ST_A.new)}</span></div>
+    <p style="color:var(--muted);margin:6px 0">${esc(c.category||"")} • ${esc(c.name||"")} • <span dir="ltr">${esc(c.email||"")}</span>${c.contact?` • 📞 ${esc(c.contact)}`:""} • ${fdate(c.createdAt)} • رقم: <span dir="ltr">${esc(String(c.id).slice(0,8))}</span></p>
+    <p style="line-height:1.9;white-space:pre-line">${esc(c.details||"")}</p>
+    ${c.reason?`<p style="background:rgba(245,165,36,.12);border-inline-start:4px solid #f5a524;border-radius:10px;padding:10px;line-height:1.8"><b>✍️ السبب كما كتبه المستخدم:</b><br><span style="white-space:pre-line">${esc(c.reason)}</span></p>`:""}
+    ${c.adminReply?`<p style="background:rgba(14,138,101,.09);border-inline-start:4px solid var(--brand);border-radius:10px;padding:10px;line-height:1.8"><b>ردّك:</b><br><span style="white-space:pre-line">${esc(c.adminReply)}</span></p>`:""}
+    <div class="rowact">
+      <button class="btn sm" data-cmp-reply="${c.id}">💬 ${c.adminReply?"تعديل الرد":"الرد على الشكوى"}</button>
+      ${c.status!=="in_progress"?`<button class="btn alt sm" data-cmp-st="${c.id}" data-v="in_progress">⏳ قيد المعالجة</button>`:""}
+      ${c.status!=="closed"?`<button class="btn ghost sm" data-cmp-st="${c.id}" data-v="closed">🔒 إغلاق</button>`:`<button class="btn alt sm" data-cmp-st="${c.id}" data-v="in_progress">↩ إعادة فتح</button>`}
+      <button class="btn danger sm" data-cmp-del="${c.id}">🗑 حذف</button>
+    </div></div>`).join(""):`<div class="empty card">✅ لا توجد شكاوى في هذا القسم</div>`}`;
+  const v=$("#view");
+  v.querySelectorAll("[data-cf]").forEach(b=>b.onclick=()=>{_cmpFilter=b.dataset.cf;complaints()});
+  v.querySelectorAll("[data-cmp-st]").forEach(b=>b.onclick=async()=>{
+    try{ await updateDoc(doc(db,"complaints",b.dataset.cmpSt),{status:b.dataset.v,updatedAt:serverTimestamp()});
+      const c=all.find(x=>x.id===b.dataset.cmpSt);
+      if(c&&c.uid){ addDoc(collection(db,"notifications"),{audience:"user",recipientUid:c.uid,senderUid:auth.currentUser.uid,
+        type:"complaint_reply",jobId:"",complaintId:c.id,title:"🎧 تحديث حالة شكواك",
+        body:(CMP_ST_A[b.dataset.v]||b.dataset.v)+" — "+(c.subject||""),readBy:[],createdAt:serverTimestamp()}).catch(()=>{});
+        cmpPush("/notify-complaint-reply",{complaintId:c.id,status:b.dataset.v}); }
+      toast("تم تحديث الحالة ✅"); }
+    catch(e){ toast(errTxt(e)); } });
+  v.querySelectorAll("[data-cmp-del]").forEach(b=>b.onclick=()=>confirmM("حذف هذه الشكوى نهائياً؟",async()=>{
+    await deleteDoc(doc(db,"complaints",b.dataset.cmpDel)); toast("تم الحذف"); },"حذف"));
+  v.querySelectorAll("[data-cmp-reply]").forEach(b=>b.onclick=()=>{
+    const c=all.find(x=>x.id===b.dataset.cmpReply); if(!c) return;
+    modal(`<h3>💬 الرد على: ${esc(c.subject||"")}</h3>
+      <p style="color:var(--muted)">${esc(c.name||"")} • <span dir="ltr">${esc(c.email||"")}</span></p>
+      <p style="line-height:1.9;white-space:pre-line">${esc(c.details||"")}</p>
+      ${c.reason?`<p style="line-height:1.8"><b>✍️ السبب كما كتبه المستخدم:</b> <span style="white-space:pre-line">${esc(c.reason)}</span></p>`:""}
+      <label>رد الإدارة (يصل المستخدم فوراً: جرس + إشعار هاتف + قسم الشكاوى)</label> (يصل المستخدم فوراً في قسم الشكاوى مع إشعار)</label>
+      <textarea id="cmpReplyTxt" maxlength="1500" style="min-height:110px" placeholder="مثال: تمت مراجعة عملية الشراء وإضافة النجوم إلى حسابك…">${esc(c.adminReply||"")}</textarea>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="cmpReplySend">📩 إرسال الرد</button><button class="btn ghost" onclick="closeM()">إلغاء</button></div>`,
+    m=>{ $("#cmpReplySend",m).onclick=async e=>{
+      const txt=$("#cmpReplyTxt",m).value.trim();
+      if(txt.length<2) return toast("اكتب الرد أولاً");
+      e.target.disabled=true;
+      try{
+        await updateDoc(doc(db,"complaints",c.id),{adminReply:txt,status:"replied",replyRead:false,
+          repliedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+        if(c.uid) await addDoc(collection(db,"notifications"),{audience:"user",recipientUid:c.uid,
+          senderUid:auth.currentUser.uid,type:"complaint_reply",jobId:"",complaintId:c.id,
+          title:"🎧 ردّت الإدارة على شكواك",body:txt.slice(0,500),readBy:[],createdAt:serverTimestamp()}).catch(()=>{});
+        cmpPush("/notify-complaint-reply",{complaintId:c.id});
+        toast("أُرسل الرد للمستخدم ✅"); closeM();
+      }catch(x){ toast(errTxt(x)); e.target.disabled=false; }
+    }; });
+  });
 }
 
 /* ============ Users ============ */
