@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v8 purchase-retry-v1 complaints-v2 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v9 purchase-retry-v1 complaints-v3 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -686,6 +686,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 .cmp-status{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800}
 .cmp-new{background:rgba(224,36,36,.14);color:#c81e1e}.cmp-in_progress{background:rgba(245,165,36,.2);color:#9a6200}.cmp-replied{background:rgba(14,138,101,.16);color:#0b6b4f}.cmp-closed{background:rgba(100,116,139,.18);color:#64748b}
 .cmp-qs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.cmp-q{border:1.5px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer}.cmp-q.on{border-color:var(--brand,#0e8a65);background:rgba(14,138,101,.14);color:var(--brand,#0b6b4f)}
+.cmp-thread{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:6px 2px}
+.cmp-msg{max-width:88%;padding:9px 12px;border-radius:14px;line-height:1.8;white-space:pre-line;background:var(--card);border:1px solid var(--line);align-self:flex-start}
+.cmp-msg.me{align-self:flex-end;background:rgba(14,138,101,.14);border-color:rgba(14,138,101,.35)}
+.cmp-msg small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.cmp-msg img{max-width:100%;border-radius:10px;display:block;margin:6px 0;cursor:pointer}
+.cmp-attach{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.cmp-attach .btn{padding:9px 14px}
 .cmp-reply{background:rgba(14,138,101,.09);border-inline-start:4px solid var(--brand);border-radius:10px;padding:10px;margin-top:10px;line-height:1.8}
 .settings-top{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:6px 0 12px}
 .settings-top .icon-btn{background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:var(--shadow)}
@@ -1414,10 +1421,10 @@ const CMP_QS=[
 ];
 const CMP_ST={new:"🆕 جديدة — بانتظار الإدارة",in_progress:"⏳ قيد المعالجة",replied:"✅ ردّت الإدارة",closed:"🔒 مغلقة"};
 let _complaints=[];
-function updCmpBadge(){ const n=_complaints.filter(c=>c.adminReply&&!c.replyRead).length;
+function updCmpBadge(){ const n=_complaints.filter(c=>!c.replyRead&&(c.adminReply||c.lastMsgFrom==="admin")).length;
   document.querySelectorAll("#cmpBadge").forEach(b=>{b.textContent=n>9?"9+":n;b.classList.toggle("hidden",!n)}); }
 function applyComplaints(list){ _complaints=list.slice().sort((x,y)=>tms(y.createdAt)-tms(x.createdAt)); updCmpBadge();
-  const box=$("#cmpMine"); if(box) box.innerHTML=cmpMineHtml(); }
+  const box=$("#cmpMine"); if(box) box.innerHTML=cmpMineHtml(); if(window._cmpFootRefresh) window._cmpFootRefresh(); }
 function cmpMineHtml(){
   if(!_complaints.length) return `<div class="hint" style="text-align:center;padding:14px">لا توجد شكاوى سابقة — أرسل أول شكوى من النموذج بالأعلى.</div>`;
   return _complaints.map(c=>`<div class="cmp-card">
@@ -1425,8 +1432,84 @@ function cmpMineHtml(){
     <div class="hint" style="margin:4px 0">${esc(c.category||"")} • ${ago(c.createdAt)} • رقم الشكوى: <span dir="ltr">${esc(String(c.id).slice(0,8))}</span></div>
     <div style="line-height:1.8;white-space:pre-line">${esc(c.details||"")}</div>
     ${c.reason?`<div class="hint" style="margin-top:6px;line-height:1.8"><b>السبب كما كتبته:</b> <span style="white-space:pre-line">${esc(c.reason)}</span></div>`:""}
-    ${c.adminReply?`<div class="cmp-reply"><b>رد الإدارة:</b><br><span style="white-space:pre-line">${esc(c.adminReply)}</span>${c.repliedAt?`<div class="hint">${ago(c.repliedAt)}</div>`:""}</div>`:""}
+    ${c.adminReply?`<div class="cmp-reply"><b>آخر رد من الإدارة:</b><br><span style="white-space:pre-line">${esc(c.adminReply)}</span>${c.repliedAt?`<div class="hint">${ago(c.repliedAt)}</div>`:""}</div>`:""}
+    ${(c.hasImg||c.pdfPath)?`<div class="hint" style="margin-top:6px">${c.hasImg?"🖼 صورة مرفقة ":""}${c.pdfPath?"📄 "+esc(c.pdfName||"ملف PDF"):""}</div>`:""}
+    <button type="button" class="btn full" style="margin-top:10px" data-cmp-open="${c.id}">💬 ${c.status==="closed"?"عرض المحادثة (مغلقة)":"فتح المحادثة مع الإدارة"}</button>
   </div>`).join("");
+}
+
+/* complaints-v3: محادثة مفتوحة بين المشتكي والإدارة حتى تُغلقها الإدارة + مرفقات */
+let _cmpThreadUnsub=null;
+function cmpMsgHtml(m){
+  const mine=m.from==="user";
+  return `<div class="cmp-msg ${mine?"me":""}"><b>${mine?"أنت":"🎧 الإدارة"}</b>
+    ${m.text?`<div>${esc(m.text)}</div>`:""}
+    ${m.image?`<img src="${imgSrc(m.image)}" alt="صورة مرفقة" data-cmp-img="1">`:""}
+    ${m.pdfPath?`<button type="button" class="btn alt" data-cmp-pdf="${esc(m.pdfPath)}" data-cmp-pdfname="${esc(m.pdfName||"مرفق.pdf")}">📄 ${esc(m.pdfName||"فتح ملف PDF")}</button>`:""}
+    <small>${ago(m.createdAt)}</small></div>`;
+}
+function openCmpThread(c){
+  if(_cmpThreadUnsub){_cmpThreadUnsub();_cmpThreadUnsub=null}
+  let imgB64="", pdfFile=null;
+  openModal(`<div class="sheet-head"><h2>💬 ${esc(c.subject||"شكوى")}</h2><button class="x" onclick="closeModal()">✕</button></div>
+  <div class="hint">${esc(c.category||"")} • <span class="cmp-status cmp-${esc(c.status||"new")}">${esc(CMP_ST[c.status]||CMP_ST.new)}</span> • رقم: <span dir="ltr">${esc(String(c.id).slice(0,8))}</span></div>
+  <div class="cmp-card" style="line-height:1.9;white-space:pre-line">${esc(c.details||"")}${c.reason?`<div class="hint" style="margin-top:6px"><b>السبب كما كتبته:</b> ${esc(c.reason)}</div>`:""}</div>
+  <div class="cmp-thread" id="cmpThread"><div class="hint" style="text-align:center;padding:12px">جارٍ تحميل المحادثة…</div></div>
+  <div id="cmpThreadFoot"></div>`,
+  sh=>{
+    const foot=$("#cmpThreadFoot",sh), box=$("#cmpThread",sh); let _footStatus=null;
+    const drawFoot=(force)=>{
+      const cur=_complaints.find(x=>x.id===c.id)||c;
+      if(!force&&_footStatus===(cur.status||"new")) return; _footStatus=cur.status||"new";
+      if(cur.status==="closed"){ foot.innerHTML=`<div class="hint" style="text-align:center;padding:12px">🔒 أغلقت الإدارة هذه المحادثة بعد حلّها. إن عادت المشكلة أرسل شكوى جديدة.</div>`; return; }
+      foot.innerHTML=`<div class="cmp-attach">
+        <label class="btn alt" for="cmpMsgImg">🖼 إرفاق صورة</label>
+        <input type="file" id="cmpMsgImg" accept="image/*" class="fpick" style="display:none">
+        <label class="btn alt" for="cmpMsgPdf">📄 إرفاق PDF</label>
+        <input type="file" id="cmpMsgPdf" accept="application/pdf,.pdf" class="fpick" style="display:none">
+        <span class="hint" id="cmpMsgAtt" style="align-self:center"></span></div>
+      <textarea id="cmpMsgTxt" maxlength="1500" style="min-height:70px" placeholder="اكتب رسالتك للإدارة…"></textarea>
+      <div class="hint" id="cmpMsgErr" style="color:#c0392b;min-height:18px"></div>
+      <button class="btn full" id="cmpMsgSend">📩 إرسال</button>`;
+      const att=$("#cmpMsgAtt",sh);
+      $("#cmpMsgImg",sh).onchange=async ev=>{ const f=ev.target.files[0]; if(!f)return;
+        try{ imgB64=await compressImg(f); att.textContent="🖼 صورة جاهزة للإرفاق"; }catch(x){ ev.target.value=""; toast(x.message||"تعذّرت معالجة الصورة"); } };
+      $("#cmpMsgPdf",sh).onchange=ev=>{ const f=ev.target.files[0]; if(!f)return;
+        if(!(f.type==="application/pdf"||/\.pdf$/i.test(f.name))){ ev.target.value=""; return toast("الملف يجب أن يكون PDF"); }
+        if(f.size>5*1024*1024){ ev.target.value=""; return toast("حجم PDF أكبر من 5 ميغابايت"); }
+        pdfFile=f; att.textContent="📄 "+f.name; };
+      $("#cmpMsgSend",sh).onclick=async e=>{
+        const b=e.currentTarget, txt=$("#cmpMsgTxt",sh).value.trim(), err=$("#cmpMsgErr",sh);
+        if(!txt&&!imgB64&&!pdfFile) return err.textContent="اكتب رسالة أو أرفق صورة/PDF";
+        b.disabled=true; b.textContent="جارٍ الإرسال…";
+        try{
+          let pdf={};
+          if(pdfFile) pdf=await uploadCv(pdfFile);
+          await addDoc(collection(db,"complaints",c.id,"messages"),{uid:S.user.uid,from:"user",
+            name:(S.name||"").slice(0,80),text:txt,image:imgB64||"",pdfName:pdf.cvName||"",pdfPath:pdf.cvPath||"",
+            createdAt:serverTimestamp()});
+          updateDoc(doc(db,"complaints",c.id),{lastMsg:txt.slice(0,200)||(imgB64?"🖼 صورة":"📄 PDF"),
+            lastMsgFrom:"user",adminRead:false,updatedAt:serverTimestamp()}).catch(()=>{});
+          addDoc(collection(db,"notifications"),{audience:"admins",recipientUid:"",senderUid:S.user.uid,
+            type:"complaint",jobId:"",complaintId:c.id,title:"💬 رسالة جديدة في شكوى: "+(c.subject||"").slice(0,50),
+            body:txt.slice(0,500)||"أرفق المشتكي ملفاً",readBy:[],createdAt:serverTimestamp()}).catch(()=>{});
+          notifyPush("/notify-complaint",{complaintId:c.id});
+          imgB64=""; pdfFile=null; drawFoot(true);
+        }catch(x){ err.textContent=fireErr(x); b.disabled=false; b.textContent="📩 إرسال"; }
+      };
+    };
+    drawFoot(); window._cmpFootRefresh=()=>drawFoot();
+    updateDoc(doc(db,"complaints",c.id),{replyRead:true}).catch(()=>{});
+    _cmpThreadUnsub=onSnapshot(query(collection(db,"complaints",c.id,"messages"),orderBy("createdAt","asc"),limit(300)),
+      snap=>{
+        const msgs=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}));
+        box.innerHTML=msgs.length?msgs.map(cmpMsgHtml).join(""):`<div class="hint" style="text-align:center;padding:12px">لا رسائل بعد — اكتب أول رسالة للإدارة بالأسفل.</div>`;
+        box.scrollTop=box.scrollHeight;
+        box.querySelectorAll("[data-cmp-pdf]").forEach(b=>b.onclick=()=>openPdf({name:b.dataset.cmpPdfname,path:b.dataset.cmpPdf}));
+        box.querySelectorAll("[data-cmp-img]").forEach(im=>im.onclick=()=>window.open(im.src,"_blank"));
+        drawFoot();
+      },e=>{ box.innerHTML=`<div class="hint" style="text-align:center;padding:12px">تعذّر تحميل المحادثة: ${esc(fireErr(e))}</div>`; });
+  });
 }
 function openComplaintsModal(){
   if(!S.user) return needLoginModal("🎧 الشكاوى والتواصل مع الإدارة");
@@ -1434,15 +1517,23 @@ function openComplaintsModal(){
   <div class="box">
     <p class="hint" style="line-height:1.9">واجهتك مشكلة — مثل شراء نجوم لم تُشحن — أو لديك ملاحظة؟ اكتبها هنا وتصل الإدارة مباشرة، وسيظهر ردّها وحالة شكواك هنا لحظياً.</p>
     <label>❓ أسئلة جاهزة — اضغط سؤالك وسيُعبَّأ النموذج</label>
-    <div class="cmp-qs" id="cmpQs">${CMP_QS.map((x,i)=>`<button type="button" class="cmp-q" data-cq="${i}">${esc(x.q)}</button>`).join("")}</div>
+    <div class="cmp-qs" id="cmpQs">${CMP_QS.slice(0,5).map((x,i)=>`<button type="button" class="cmp-q" data-cq="${i}">${esc(x.q)}</button>`).join("")}<span id="cmpQsMore" class="hidden" style="display:contents">${CMP_QS.slice(5).map((x,i)=>`<button type="button" class="cmp-q hidden" data-cq="${i+5}">${esc(x.q)}</button>`).join("")}</span><button type="button" class="cmp-q" id="cmpQsBtn">المزيد ▾</button></div>
     <label>نوع الشكوى *</label>
     <select id="cmpCat">${CMP_CATS.map(c=>`<option>${esc(c)}</option>`).join("")}</select>
     <label style="margin-top:10px">عنوان مختصر *</label>
     <input id="cmpSubj" maxlength="90" placeholder="مثال: اشتريت نجوماً ولم تُشحن">
     <label style="margin-top:10px">تفاصيل الشكوى *</label>
     <textarea id="cmpDet" maxlength="1500" style="min-height:110px" placeholder="اشرح المشكلة بالتفصيل: ماذا حدث؟ متى؟ والمبلغ أو الباقة إن كانت عن الشراء…"></textarea>
-    <label style="margin-top:10px">✍️ اكتب السبب بنفسك *</label>
+    <label style="margin-top:10px">✍️ اكتب الشكوى بنفسك (اختياري)</label>
     <textarea id="cmpReason" maxlength="1000" style="min-height:80px" placeholder="اكتب هنا سبب المشكلة بكلماتك أنت: ماذا حدث معك بالضبط؟"></textarea>
+    <label style="margin-top:10px">📎 إرفاق صورة أو ملف PDF (اختياري)</label>
+    <div class="cmp-attach">
+      <label class="btn alt" for="cmpImg">🖼 إرفاق صورة</label>
+      <input type="file" id="cmpImg" accept="image/*" class="fpick" style="display:none">
+      <label class="btn alt" for="cmpPdf">📄 إرفاق PDF</label>
+      <input type="file" id="cmpPdf" accept="application/pdf,.pdf" class="fpick" style="display:none">
+      <span class="hint" id="cmpAtt" style="align-self:center"></span>
+    </div>
     <label style="margin-top:10px">وسيلة تواصل إضافية (اختياري)</label>
     <input id="cmpContact" maxlength="80" placeholder="رقم هاتف أو واتساب">
     <div class="hint" id="cmpErr" style="color:#c0392b;min-height:18px"></div>
@@ -1454,29 +1545,49 @@ function openComplaintsModal(){
     // تعليم الردود كمقروءة عند فتح القسم
     _complaints.filter(c=>c.adminReply&&!c.replyRead).forEach(c=>{
       updateDoc(doc(db,"complaints",c.id),{replyRead:true}).catch(()=>{}); });
+    let cmpImgB64="", cmpPdfFile=null;
+    const moreBtn=$("#cmpQsBtn",sh);
+    if(moreBtn) moreBtn.onclick=()=>{ sh.querySelectorAll("#cmpQsMore .cmp-q").forEach(b=>b.classList.remove("hidden"));
+      const wrap=$("#cmpQsMore",sh); if(wrap) wrap.classList.remove("hidden"); moreBtn.remove(); };
+    const att=$("#cmpAtt",sh);
+    $("#cmpImg",sh).onchange=async ev=>{ const f=ev.target.files[0]; if(!f)return;
+      try{ cmpImgB64=await compressImg(f); att.textContent="🖼 صورة جاهزة للإرفاق"; }catch(x){ ev.target.value=""; toast(x.message||"تعذّرت معالجة الصورة"); } };
+    $("#cmpPdf",sh).onchange=ev=>{ const f=ev.target.files[0]; if(!f)return;
+      if(!(f.type==="application/pdf"||/\.pdf$/i.test(f.name))){ ev.target.value=""; return toast("الملف يجب أن يكون PDF"); }
+      if(f.size>5*1024*1024){ ev.target.value=""; return toast("حجم PDF أكبر من 5 ميغابايت"); }
+      cmpPdfFile=f; att.textContent="📄 "+f.name; };
+    const mine=$("#cmpMine",sh);
+    if(mine) mine.onclick=e=>{ const b=e.target.closest("[data-cmp-open]"); if(!b)return;
+      const c=_complaints.find(x=>x.id===b.dataset.cmpOpen); if(c) openCmpThread(c); };
     sh.querySelectorAll("[data-cq]").forEach(b=>b.onclick=()=>{ const x=CMP_QS[+b.dataset.cq]; if(!x) return;
       sh.querySelectorAll("[data-cq]").forEach(y=>y.classList.toggle("on",y===b));
       $("#cmpCat",sh).value=x.cat; $("#cmpSubj",sh).value=x.subj; $("#cmpDet",sh).value=x.det;
-      $("#cmpErr",sh).textContent=""; $("#cmpReason",sh).focus(); toast("تم تعبئة النموذج ✅ اكتب السبب بنفسك ثم أرسل"); });
+      $("#cmpErr",sh).textContent=""; toast("تم تعبئة النموذج ✅ راجع ثم أرسل — وكتابة الشكوى بنفسك اختيارية"); });
     $("#cmpSend",sh).onclick=async e=>{
       const b=e.currentTarget, err=$("#cmpErr",sh);
       const category=$("#cmpCat",sh).value, subject=$("#cmpSubj",sh).value.trim(),
             details=$("#cmpDet",sh).value.trim(), reason=$("#cmpReason",sh).value.trim(), contact=$("#cmpContact",sh).value.trim();
       if(subject.length<3) return err.textContent="اكتب عنواناً مختصراً للشكوى";
       if(details.length<10) return err.textContent="اكتب تفاصيل الشكوى (10 أحرف على الأقل) حتى تستطيع الإدارة مساعدتك";
-      if(reason.length<5) return err.textContent="اكتب السبب بنفسك في خانة «اكتب السبب بنفسك» حتى تفهم الإدارة مشكلتك";
       b.disabled=true; b.textContent="جارٍ الإرسال…";
       try{
+        let pdf={};
+        if(cmpPdfFile) pdf=await uploadCv(cmpPdfFile);
         const ref=await addDoc(collection(db,"complaints"),{uid:S.user.uid,
           name:(S.name||S.user.displayName||"").slice(0,80), email:S.user.email||"",
           category, subject, details, reason, contact, status:"new", adminReply:"", replyRead:true,
+          hasImg:!!cmpImgB64, pdfName:pdf.cvName||"", pdfPath:pdf.cvPath||"",
+          lastMsg:(reason||details).slice(0,200), lastMsgFrom:"user", adminRead:false,
           createdAt:serverTimestamp(), updatedAt:serverTimestamp()});
+        if(cmpImgB64||pdf.cvPath) addDoc(collection(db,"complaints",ref.id,"messages"),{uid:S.user.uid,from:"user",
+          name:(S.name||"").slice(0,80),text:"📎 مرفقات الشكوى",image:cmpImgB64||"",
+          pdfName:pdf.cvName||"",pdfPath:pdf.cvPath||"",createdAt:serverTimestamp()}).catch(()=>{});
         addDoc(collection(db,"notifications"),{audience:"admins",recipientUid:"",senderUid:S.user.uid,
           type:"complaint",jobId:"",complaintId:ref.id,title:"🎧 شكوى جديدة: "+subject.slice(0,60),
-          body:(category+" — "+reason+" — "+details).slice(0,500),readBy:[],createdAt:serverTimestamp()}).catch(()=>{});
+          body:(category+" — "+(reason?reason+" — ":"")+details).slice(0,500),readBy:[],createdAt:serverTimestamp()}).catch(()=>{});
         notifyPush("/notify-complaint",{complaintId:ref.id});
         toast("وصلت شكواك للإدارة ✅ تابع حالتها وردّها هنا");
-        $("#cmpSubj",sh).value=""; $("#cmpDet",sh).value=""; $("#cmpReason",sh).value=""; sh.querySelectorAll("[data-cq]").forEach(y=>y.classList.remove("on")); err.textContent="";
+        $("#cmpSubj",sh).value=""; $("#cmpDet",sh).value=""; $("#cmpReason",sh).value=""; cmpImgB64=""; cmpPdfFile=null; att.textContent=""; sh.querySelectorAll("[data-cq]").forEach(y=>y.classList.remove("on")); err.textContent="";
       }catch(x){ err.textContent=fireErr(x); }
       b.disabled=false; b.textContent="📩 إرسال الشكوى للإدارة";
     };
@@ -1869,7 +1980,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) softRefr
 addEventListener("focus",softRefresh);
 addEventListener("pageshow",softRefresh);
 addEventListener("online",softRefresh);
-/* realtime-all-v8 purchase-retry-v1: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
+/* realtime-all-v9 purchase-retry-v1: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
 (async()=>{ try{
   const cur=(document.documentElement.innerHTML.match(/realtime-all-v\d+/g)||[]).pop()||"";
   const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
@@ -3424,20 +3535,41 @@ service cloud.firestore {
     }
 
     match /complaints/{id} {
-      // المستخدم ينشئ شكواه ويراها؛ الإدارة ترى الكل وترد وتغيّر الحالة
+      // complaints-v3: المستخدم ينشئ شكواه ويراها ويراسل الإدارة؛ الإدارة ترى الكل وترد وتغلق
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'new'
         && request.resource.data.subject is string && request.resource.data.subject.size() <= 90
         && request.resource.data.details is string && request.resource.data.details.size() <= 1500
         && request.resource.data.category is string && request.resource.data.category.size() <= 60
         && request.resource.data.get('reason', '') is string && request.resource.data.get('reason', '').size() <= 1000
+        && request.resource.data.get('pdfPath', '') is string && request.resource.data.get('pdfPath', '').size() <= 300
+        && request.resource.data.get('pdfName', '') is string && request.resource.data.get('pdfName', '').size() <= 120
         && request.resource.data.get('adminReply', '') == '';
       allow get, list: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow update: if isAdmin()
         || (signedIn() && resource.data.uid == request.auth.uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replyRead'])
-            && request.resource.data.replyRead == true);
+            && resource.data.get('status', 'new') != 'closed'
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['replyRead','lastMsg','lastMsgFrom','adminRead','updatedAt'])
+            && request.resource.data.get('lastMsgFrom', 'user') == 'user'
+            && request.resource.data.get('adminRead', false) == false);
       allow delete: if isAdmin();
+
+      match /messages/{mid} {
+        allow get, list: if signedIn() && (isAdmin()
+          || get(/databases/$(database)/documents/complaints/$(id)).data.uid == request.auth.uid);
+        allow create: if signedIn()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 1500
+          && request.resource.data.get('image', '') is string && request.resource.data.get('image', '').size() <= 460000
+          && request.resource.data.get('pdfPath', '') is string && request.resource.data.get('pdfPath', '').size() <= 300
+          && (isAdmin()
+              ? request.resource.data.from == 'admin'
+              : (request.resource.data.from == 'user'
+                 && get(/databases/$(database)/documents/complaints/$(id)).data.uid == request.auth.uid
+                 && get(/databases/$(database)/documents/complaints/$(id)).data.get('status', 'new') != 'closed'));
+        allow update, delete: if isAdmin();
+      }
     }
 
     match /reports/{id} {
