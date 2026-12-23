@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v4 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v5 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1040,7 +1040,7 @@ function watchIconCfg(){ if(_iconLive) return; _iconLive=true;
   try{ onSnapshot(doc(db,"settings","icon"),d=>applyIconCfg(d.exists()?d.data():null),e=>{_iconLive=false;console.warn("icon live",e)}); }catch(e){_iconLive=false;} }
 watchIconCfg();
 /* ===== شاشة البداية من الإدارة (settings/splash) ===== */
-/* realtime-all-v4: شاشة البدء من الإدارة لحظياً (تُحفظ للفتحة التالية دون مقاطعة الحالية) */
+/* realtime-all-v5: شاشة البدء من الإدارة لحظياً (تُحفظ للفتحة التالية دون مقاطعة الحالية) */
 (()=>{let first=true;try{onSnapshot(doc(db,"settings","splash"),d=>{const c=d.exists()?d.data():null;
  if(c){try{localStorage.setItem("splashCfg",JSON.stringify({enabled:c.enabled!==false,imageData:c.imageData||"",caption:c.caption||"",durationSec:Number(c.durationSec)===5?5:3}))}catch(e){}
   if(first&&!window.__splashFromCache) window.__showSplash(c);}
@@ -1608,7 +1608,7 @@ let _notifs=[],_unsubNotifs=[],_notifsBroken=false;
 function _notifUnread(x){return !!S.user&&!(Array.isArray(x.readBy)&&x.readBy.includes(S.user.uid))}
 function updBell(){const b=$("#bellBadge");if(!b)return;const n=S.user?_notifs.filter(_notifUnread).length:0;b.textContent=n>9?"9+":String(n);b.classList.toggle("hidden",!n);b.style.display=n?"flex":"none";const btn=$("#bellBtn");if(btn)btn.title=n?("الإشعارات ("+n+" غير مقروء)"):"الإشعارات"}
 function stopNotifs(){_unsubNotifs.forEach(f=>{try{f()}catch{}});_unsubNotifs=[];_notifs=[];_notifsBroken=false;updBell()}
-function notifsHtml(){ const unread=S.user?_notifs.filter(_notifUnread):[]; return _notifs.length?_notifs.map(x=>`<div class="notif-item ${unread.includes(x)?"unread":""}">${x.senderName&&!_genericName(x.senderName)?`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="avatar" style="width:32px;height:32px;font-size:14px;flex:none">${avInner(x.senderThumb||"",x.senderName)}</span><b>${esc(x.senderName)}</b></div>`:""}<b>${esc(x.title||"إشعار")}</b><div style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(x.body||"")}</div><small>${esc(ago(x.createdAt))}</small>${x.link&&/^https:\/\//i.test(x.link)?`<div style="margin-top:8px"><a class="btn sm" href="${esc(x.link)}" target="_blank" rel="noopener">فتح الرابط ↗</a></div>`:""}</div>`).join(""):`<div class="empty"><b>🔔</b>لا توجد إشعارات بعد</div>`; }
+function notifsHtml(){ const unread=S.user?_notifs.filter(_notifUnread):[]; return _notifs.length?_notifs.map(x=>`<div class="notif-item ${unread.includes(x)?"unread":""}">${x.senderName&&!_genericName(x.senderName)?`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="avatar" style="width:32px;height:32px;font-size:14px;flex:none">${avInner(x.senderThumb||"",x.senderName)}</span><b>${esc(x.senderName)}</b></div>`:""}<b>${esc(x.title||"إشعار")}</b><div style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(x.body||"")}</div><small>${esc(ago(x.createdAt))}</small>${x.link&&/^https:\/\//i.test(x.link)?`<div style="margin-top:10px"><a class="btn" style="display:flex;width:100%;box-sizing:border-box;justify-content:center;align-items:center;text-align:center;padding:13px 16px;font-size:16px;font-weight:800;border-radius:12px" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(String(x.linkLabel||"").trim().slice(0,40)||(/play\.google\.com/i.test(x.link)?"حدث التطبيق الآن":"فتح الرابط"))} ↗</a></div>`:""}</div>`).join(""):`<div class="empty"><b>🔔</b>لا توجد إشعارات بعد</div>`; }
 function paintNotifs(){ const el=$("#notifList"); if(el) el.innerHTML=notifsHtml(); }
 function startNotifs(){
   stopNotifs(); if(!S.user) return;
@@ -1652,7 +1652,7 @@ async function refreshNotifs(){
   if(S.user&&S.user.uid===uid) updBell();
 }
 $("#bellBtn").onclick=openNotifs;
-/* notif-link-v1 bell-broadcast-badge-v1: إن مات المستمع صامتاً في WebView، حدّث الشارة دورياً دون تعليم كمقروء */
+/* notif-link-v2 bell-broadcast-badge-v1: إن مات المستمع صامتاً في WebView، حدّث الشارة دورياً دون تعليم كمقروء */
 let _bellPollBusy=false;
 async function pollBell(){
   if(_bellPollBusy||!S.user||document.hidden) return; _bellPollBusy=true;
@@ -1764,7 +1764,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) softRefr
 addEventListener("focus",softRefresh);
 addEventListener("pageshow",softRefresh);
 addEventListener("online",softRefresh);
-/* realtime-all-v4: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
+/* realtime-all-v5: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
 (async()=>{ try{
   const cur=(document.documentElement.innerHTML.match(/realtime-all-v\d+/g)||[]).pop()||"";
   const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
