@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v10 purchase-retry-v1 complaints-v3 complaints-more-btn-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v11 purchase-retry-v1 purchase-toast-fix-v1 complaints-v3 complaints-more-btn-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -854,8 +854,13 @@ const view = $("#view"), modalRoot = $("#modalRoot");
 /* ============== Helpers ============== */
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const opts = (arr,ph) => (ph?`<option value="">${ph}</option>`:"")+arr.map(a=>`<option>${esc(a)}</option>`).join("");
-function toast(m){ const t=document.createElement("div"); t.className="toast"; t.textContent=m;
-  document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
+function toast(m,ms=4000){ /* purchase-toast-fix-v1: تنبيه واحد فقط، يختفي تلقائياً أو بالضغط، ولا يتراكم */
+  document.querySelectorAll(".toast").forEach(x=>x.remove());
+  const t=document.createElement("div"); t.className="toast"; t.textContent=m; t.title="اضغط للإغلاق";
+  t.onclick=()=>t.remove(); document.body.appendChild(t);
+  setTimeout(()=>{ if(t.isConnected) t.remove(); },Math.max(1500,Math.min(Number(ms)||4000,8000))); }
+function clearPurchaseToast(){ document.querySelectorAll(".toast").forEach(x=>{
+  if(/تعذّر التحقق من الشراء|توقفنا عن إعادة التحقق/.test(x.textContent||"")) x.remove(); }); }
 function ago(ts){
   /* gift-chat-time-badge-v2: وقت الإهداء قد يصل Timestamp أو {__ts} أو ISO أو رقم —
      الصيغة غير المعروفة كانت تجعل الوقت عالقاً على «الآن» ولا يتغير أبداً */
@@ -1091,9 +1096,9 @@ async function starsApi(path,payload){
     unknown_product:"هذه الباقة غير متاحة حالياً",unknown_feature_package:"باقة التفعيل هذه غير متاحة حالياً، حدّث الصفحة واختر غيرها",
     adfree_disabled:"إيقاف الإعلانات بالنجوم متوقف حالياً من الإدارة",unknown_adfree_package:"باقة إيقاف الإعلانات هذه غير متاحة حالياً، حدّث الصفحة واختر غيرها",purchase_pending:"عملية الشراء قيد المعالجة في Google Play، ستُضاف النجوم بعد تأكيدها",
     purchase_canceled:"أُلغيت عملية الشراء",purchase_not_found:"لم يتم العثور على عملية الشراء في Google Play",
-    play_verify_unavailable:"تعذّر التحقق من الشراء الآن، سنعيد المحاولة تلقائياً ولن تُخصم مرتين",play_verify_failed:"تعذّر التحقق من الشراء الآن، سنعيد المحاولة تلقائياً ولن تُخصم مرتين",
+    play_verify_unavailable:"تعذّر التحقق من الشراء الآن، سنعيد المحاولة مرات محدودة ولن تُخصم مرتين",play_verify_failed:"تعذّر التحقق من الشراء الآن، سنعيد المحاولة مرات محدودة ولن تُخصم مرتين",
     conflict_retry:"حدث تعارض لحظي، حاول مرة أخرى",recipient_not_found:"لم نجد مستخدماً بهذا البريد أو المعرّف — تأكد منه وحاول مجدداً",self_gift:"لا يمكنك إهداء النجوم لنفسك",bad_amount:"أدخل عدد نجوم صحيحاً أكبر من صفر",stars_disabled:"نظام النجوم متوقف حالياً من الإدارة",not_active:"الإعلان غير منشور حالياً",forbidden:"لا يمكنك تمييز إعلان غيرك"};
-    throw new Error(m[d.error]||"تعذّر إتمام العملية ("+(d.error||r.status)+")"); }
+    const err=new Error(m[d.error]||"تعذّر إتمام العملية ("+(d.error||r.status)+")"); err.code=d.error||String(r.status); throw err; }
   return d;
 }
 function applyStarsCfg(x){
@@ -1109,6 +1114,7 @@ function applyWallet(w){
   _stars.loaded=true; updStarsPill(); refreshStarsModal(); refreshProModal(); refreshGiftBalance(); refreshFeatureModal(); checkProExpiryNotice(); pushAdFreeToAndroid();
 }
 function applyLedger(list){
+  try{ _purDataReady.ledger=true; clearResolvedPurchases(list); _purFlush(); }catch(e){}
   _stars.ledger=(list||[]).slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).slice(0,15);
   refreshStarsModal();
 }
@@ -1173,16 +1179,77 @@ window.onSudanJobsBillingPrices=function(json){
 };
 window.onSudanJobsBillingError=function(msg){ toast(String(msg||"تعذّر فتح شراء Google Play")); };
 const _verifyingTokens=new Set(),_pendingPurchases=new Map();
-async function verifyStarPurchase(p,attempt=0){
+/* purchase-toast-fix-v1: محاولات محدودة محفوظة عبر الجلسات (لا إعادة لا نهائية عند كل فتح/تركيز)،
+   ومسح الشراء المعلّق واستهلاكه عند تعويض الإدارة أو إغلاق شكوى شراء النجوم حتى لا يعود التنبيه. */
+const _purDataReady={cmp:false,ledger:false},_purWait=new Map();
+function _purFlush(){ if(_purDataReady.cmp&&_purDataReady.ledger)
+  [..._pendingPurchases.values()].forEach(p=>verifyStarPurchase(p)); }
+const _PUR_MAX=6,_PUR_KEY="wz_purchase_retry_v2",_PUR_USED_KEY="wz_purchase_resolved_used_v1";
+const _purHash=t=>{ let h=5381; const x=String(t||""); for(let i=0;i<x.length;i++) h=((h<<5)+h+x.charCodeAt(i))>>>0; return h.toString(36)+"_"+x.length; };
+const _purState=()=>{ try{ return JSON.parse(localStorage.getItem(_PUR_KEY)||"{}")||{}; }catch(e){ return {}; } };
+const _purSave=st=>{ try{ const ks=Object.keys(st); if(ks.length>20) ks.sort((a,b)=>(st[a].last||0)-(st[b].last||0)).slice(0,ks.length-20).forEach(k=>delete st[k]);
+  localStorage.setItem(_PUR_KEY,JSON.stringify(st)); }catch(e){} };
+const _purUsed=()=>{ try{ return JSON.parse(localStorage.getItem(_PUR_USED_KEY)||"[]")||[]; }catch(e){ return []; } };
+function _resolvedPurchaseKeys(ledgerList){
+  const now=Date.now(),out=[];
+  const fresh=t=>{ const m=tms(t); return m&&now-m<14*864e5&&m-now<864e5?m:0; };
+  try{ (_complaints||[]).forEach(c=>{ if(c&&c.status==="closed"&&
+      /شراء النجوم|اشتريت نجوم|لم تُشحن|لم تشحن/.test(String(c.category||"")+" "+String(c.subject||"")+" "+String(c.details||""))){
+      const m=fresh(c.updatedAt||c.repliedAt||c.createdAt); if(m) out.push({key:"cmp:"+c.id,at:m}); } }); }catch(e){}
+  try{ (ledgerList||_stars.ledger||[]).forEach(l=>{ if(l&&l.type==="gift"&&Number(l.delta)>0&&
+      /تعويض|شراء|لم تُشحن|لم تشحن/.test(String(l.note||""))){
+      const m=fresh(l.createdAt); if(m) out.push({key:"led:"+l.id,at:m}); } }); }catch(e){}
+  return out.sort((a,b)=>b.at-a.at);
+}
+function _consumePurchase(p){ try{ window.SudanJobsAndroid&&SudanJobsAndroid.consumePurchase&&SudanJobsAndroid.consumePurchase(p.purchaseToken); }catch(e){} }
+function _markPurchaseDone(p,why){ const st=_purState(),h=_purHash(p.purchaseToken);
+  st[h]={...(st[h]||{}),done:true,why:why||"done",last:Date.now(),productId:p.productId||""}; _purSave(st);
+  _pendingPurchases.delete(p.purchaseToken); }
+function clearResolvedPurchases(ledgerList){
+  const keys=_resolvedPurchaseKeys(ledgerList); if(!keys.length) return false;
+  const used=_purUsed(); let cleared=false;
+  [..._pendingPurchases.values()].forEach(p=>{
+    const pt=Number(p.purchaseTime||p.purchaseTimeMillis||0)||tms(p.purchaseDate||"");
+    const hit=keys.find(k=>!used.includes(k.key)&&(!pt||pt<=k.at+5*60e3)&&
+      (Date.now()-k.at<48*3600e3||(_purState()[_purHash(p.purchaseToken)]||{}).first<=k.at+5*60e3));
+    if(hit){ used.push(hit.key); _markPurchaseDone(p,"resolved"); _consumePurchase(p); cleared=true; }
+  });
+  if(cleared){ try{ localStorage.setItem(_PUR_USED_KEY,JSON.stringify(used.slice(-30))); }catch(e){}
+    clearPurchaseToast(); }
+  return cleared;
+}
+async function verifyStarPurchase(p){
   if(!p||!p.productId||!p.purchaseToken||_verifyingTokens.has(p.purchaseToken)) return;
-  _pendingPurchases.set(p.purchaseToken,p); _verifyingTokens.add(p.purchaseToken);
+  _pendingPurchases.set(p.purchaseToken,p);
+  if(clearResolvedPurchases()) return;
+  /* انتظر بيانات الشكاوى/السجل وتسجيل الدخول قبل أي تحقق أو تنبيه، حتى يُمسح الشراء
+     المعوَّض/المغلق صامتاً عند فتح التطبيق بدل ظهور التنبيه ثم اختفائه */
+  if(!S.user||!_purDataReady.cmp||!_purDataReady.ledger){
+    const w=(_purWait.get(p.purchaseToken)||0)+1; _purWait.set(p.purchaseToken,w);
+    if(w<=10){ setTimeout(()=>verifyStarPurchase(p),3000); return; }
+    if(!S.user) return; /* بلا حساب: لا محاولة محسوبة ولا تنبيه */
+  }
+  _purWait.delete(p.purchaseToken); /* عُوّض/أُغلقت الشكوى: لا تحقق ولا تنبيه بعد الآن */
+  const h=_purHash(p.purchaseToken),st=_purState(),rec=st[h]||{n:0,first:Date.now()};
+  if(rec.done){ _pendingPurchases.delete(p.purchaseToken); return; }
+  if(rec.n>=_PUR_MAX){ _markPurchaseDone(p,"exhausted");
+    if(!rec.notified){ rec.notified=true; st[h]=rec; _purSave(st);
+      toast("توقفنا عن إعادة التحقق من هذا الشراء حتى لا يتكرر التنبيه — إن لم تصلك النجوم راجع قسم الشكاوى 🎧",6000); }
+    return; }
+  if(rec.n>0&&Date.now()-(rec.last||0)<45e3) return; /* التركيز/العودة لا يعيدان المحاولة فوراً */
+  rec.n=(rec.n||0)+1; rec.last=Date.now(); rec.productId=p.productId; st[h]=rec; _purSave(st);
+  _verifyingTokens.add(p.purchaseToken);
   try{ const d=await starsApi("/stars/verify-purchase",{productId:p.productId,purchaseToken:p.purchaseToken,orderId:p.orderId||""});
-    _pendingPurchases.delete(p.purchaseToken); _stars.balance=d.balance;
+    _markPurchaseDone(p,"credited"); _stars.balance=d.balance; clearPurchaseToast();
     toast(d.alreadyCredited?"نجوم هذه العملية مضافة مسبقاً ⭐":"تمت إضافة "+d.credited+" نجمة ⭐ رصيدك: "+d.balance);
-    try{ window.SudanJobsAndroid&&SudanJobsAndroid.consumePurchase&&SudanJobsAndroid.consumePurchase(p.purchaseToken); }catch(e){}
-    loadStars();
-  }catch(e){ if(attempt<5) setTimeout(()=>verifyStarPurchase(p,attempt+1),[5,15,30,60,120][attempt]*1000);
-    if(attempt===0) toast(e.message); }
+    _consumePurchase(p); loadStars();
+  }catch(e){
+    if(["purchase_canceled","purchase_not_found"].includes(e.code)){ _markPurchaseDone(p,e.code); toast(e.message); return; }
+    if(rec.n>=_PUR_MAX){ _markPurchaseDone(p,"exhausted");
+      toast("توقفنا عن إعادة التحقق من هذا الشراء حتى لا يتكرر التنبيه — إن لم تصلك النجوم راجع قسم الشكاوى 🎧",6000); return; }
+    setTimeout(()=>verifyStarPurchase(p),[60,120,300,600,900][Math.min(rec.n-1,4)]*1000);
+    if(rec.n===1) toast(e.message,5000); /* مرة واحدة فقط لهذا الشراء */
+  }
   finally{ _verifyingTokens.delete(p.purchaseToken); }
 }
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ _pendingPurchases.forEach(p=>verifyStarPurchase(p)); requestBillingPrices(); }});
@@ -1428,6 +1495,7 @@ let _complaints=[];
 function updCmpBadge(){ const n=_complaints.filter(c=>!c.replyRead&&(c.adminReply||c.lastMsgFrom==="admin")).length;
   document.querySelectorAll("#cmpBadge").forEach(b=>{b.textContent=n>9?"9+":n;b.classList.toggle("hidden",!n)}); }
 function applyComplaints(list){ _complaints=list.slice().sort((x,y)=>tms(y.createdAt)-tms(x.createdAt)); updCmpBadge();
+  try{ _purDataReady.cmp=true; clearResolvedPurchases(); _purFlush(); }catch(e){}
   const box=$("#cmpMine"); if(box) box.innerHTML=cmpMineHtml(); if(window._cmpFootRefresh) window._cmpFootRefresh(); }
 function cmpMineHtml(){
   if(!_complaints.length) return `<div class="hint" style="text-align:center;padding:14px">لا توجد شكاوى سابقة — أرسل أول شكوى من النموذج بالأعلى.</div>`;
@@ -1984,7 +2052,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) softRefr
 addEventListener("focus",softRefresh);
 addEventListener("pageshow",softRefresh);
 addEventListener("online",softRefresh);
-/* realtime-all-v10 purchase-retry-v1: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
+/* realtime-all-v11 purchase-toast-fix-v1: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
 (async()=>{ try{
   const cur=(document.documentElement.innerHTML.match(/realtime-all-v\d+/g)||[]).pop()||"";
   const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
