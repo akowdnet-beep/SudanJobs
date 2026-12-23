@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v11 purchase-retry-v1 purchase-toast-fix-v1 complaints-v3 complaints-more-btn-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v12 views-realtime-v2 notif-arrow-remove-v1 purchase-retry-v1 purchase-toast-fix-v1 complaints-v3 complaints-more-btn-v1 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1892,7 +1892,7 @@ let _notifs=[],_unsubNotifs=[],_notifsBroken=false;
 function _notifUnread(x){return !!S.user&&!(Array.isArray(x.readBy)&&x.readBy.includes(S.user.uid))}
 function updBell(){const b=$("#bellBadge");if(!b)return;const n=S.user?_notifs.filter(_notifUnread).length:0;b.textContent=n>9?"9+":String(n);b.classList.toggle("hidden",!n);b.style.display=n?"flex":"none";const btn=$("#bellBtn");if(btn)btn.title=n?("الإشعارات ("+n+" غير مقروء)"):"الإشعارات"}
 function stopNotifs(){_unsubNotifs.forEach(f=>{try{f()}catch{}});_unsubNotifs=[];_notifs=[];_notifsBroken=false;updBell()}
-function notifsHtml(){ const unread=S.user?_notifs.filter(_notifUnread):[]; return _notifs.length?_notifs.map(x=>`<div class="notif-item ${unread.includes(x)?"unread":""}">${x.senderName&&!_genericName(x.senderName)?`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="avatar" style="width:32px;height:32px;font-size:14px;flex:none">${avInner(x.senderThumb||"",x.senderName)}</span><b>${esc(x.senderName)}</b></div>`:""}<b>${esc(x.title||"إشعار")}</b><div style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(x.body||"")}</div><small>${esc(ago(x.createdAt))}</small>${x.link&&/^https:\/\//i.test(x.link)?`<div style="margin-top:10px"><a class="btn" style="display:flex;width:100%;box-sizing:border-box;justify-content:center;align-items:center;text-align:center;padding:13px 16px;font-size:16px;font-weight:800;border-radius:12px" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(String(x.linkLabel||"").trim().slice(0,40)||(/play\.google\.com/i.test(x.link)?"حدث التطبيق الآن":"فتح الرابط"))} ↗</a></div>`:""}</div>`).join(""):`<div class="empty"><b>🔔</b>لا توجد إشعارات بعد</div>`; }
+function notifsHtml(){ const unread=S.user?_notifs.filter(_notifUnread):[]; return _notifs.length?_notifs.map(x=>`<div class="notif-item ${unread.includes(x)?"unread":""}">${x.senderName&&!_genericName(x.senderName)?`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span class="avatar" style="width:32px;height:32px;font-size:14px;flex:none">${avInner(x.senderThumb||"",x.senderName)}</span><b>${esc(x.senderName)}</b></div>`:""}<b>${esc(x.title||"إشعار")}</b><div style="white-space:pre-wrap;line-height:1.8;margin-top:4px">${esc(x.body||"")}</div><small>${esc(ago(x.createdAt))}</small>${x.link&&/^https:\/\//i.test(x.link)?`<div style="margin-top:10px"><a class="btn" style="display:flex;width:100%;box-sizing:border-box;justify-content:center;align-items:center;text-align:center;padding:13px 16px;font-size:16px;font-weight:800;border-radius:12px" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(String(x.linkLabel||"").trim().slice(0,40)||(/play\.google\.com/i.test(x.link)?"حدث التطبيق الآن":"فتح الرابط"))}</a></div>`:""}</div>`).join(""):`<div class="empty"><b>🔔</b>لا توجد إشعارات بعد</div>`; }
 function paintNotifs(){ const el=$("#notifList"); if(el) el.innerHTML=notifsHtml(); }
 function startNotifs(){
   stopNotifs(); if(!S.user) return;
@@ -2735,16 +2735,16 @@ function refreshOpenJob(oldJob){
   if(!j){ closeModal(); toast("لم يعد هذا الإعلان متاحاً"); return; }
   if(oldJob&&jobSig(oldJob)===jobSig(j)) return;
   (j.imgIds||[]).forEach(x=>IMGC.delete(x));
-  const sc=$(".sheet",modalRoot)?.scrollTop||0; openJob(j.id);
+  const sc=$(".sheet",modalRoot)?.scrollTop||0; openJob(j.id,false);
   const sh=$(".sheet",modalRoot); if(sh) sh.scrollTop=sc;
 }
 /* ============== Job details ============== */
-async function openJob(id){
+async function openJob(id,countView=true){
   const j=S.jobs.find(x=>x.id===id); if(!j) return;
   _openJobId=id;
-  // عدّاد المشاهدات: مرة واحدة لكل جهاز
-  try{ const k="v_"+id; if(!localStorage.getItem(k)){ localStorage.setItem(k,1); j.views=(j.views||0)+1;
-    updateDoc(doc(db,"jobs",id),{views:increment(1)}).catch(()=>{}); } }catch{}
+  // عدّاد المشاهدات: يزيد مرة مع كل فتح حقيقي، ويظهر لحظياً للجميع (لا يزيد عند إعادة الرسم اللحظية)
+  if(countView){ j.views=(j.views||0)+1;
+    updateDoc(doc(db,"jobs",id),{views:increment(1)}).then(()=>bumpViews(j)).catch(()=>{ j.views=Math.max(0,(j.views||1)-1); bumpViews(j); }); }
   const ph=cleanPhone(j.phone), wa=cleanPhone(j.whatsapp||j.phone).replace("+","");
   const own=!!S.user&&S.user.uid===j.uid, admTools=!own&&S.isAdmin&&_adt, cEd=own||(admTools&&can("edit")), cFt=admTools&&can("feature"), cDl=own||(admTools&&can("delete")), canManage=cEd||cFt||cDl;
   const link=`${location.origin}${location.pathname}?job=${id}`;
@@ -2810,7 +2810,7 @@ async function openJob(id){
     const cm=$("#cm",sh); if(cm) cm.onclick=()=>startChat(j);
     const off=$("#cmOff",sh); if(off) off.onclick=()=>toast("أوقف المعلن المراسلة");
     const tc=$("#tc",sh); if(tc) tc.onclick=async()=>{ tc.disabled=true; const on=j.chatOn===false;
-      try{ await updateDoc(doc(db,"jobs",id),{chatOn:on}); j.chatOn=on; toast(on?"تم تفعيل المراسلة ✅":"تم إيقاف المراسلة"); openJob(id); }
+      try{ await updateDoc(doc(db,"jobs",id),{chatOn:on}); j.chatOn=on; toast(on?"تم تفعيل المراسلة ✅":"تم إيقاف المراسلة"); openJob(id,false); }
       catch(x){ toast(fireErr(x)); tc.disabled=false; } };
     const co=$("#cvOpen",sh); if(co) co.onclick=()=>requestCv(j,canManage||cvPub(j));
     $("#fv",sh).onclick=()=>toggleFav(id,$("#fv",sh));
