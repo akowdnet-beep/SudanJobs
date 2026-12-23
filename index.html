@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b4f">
 <meta http-equiv="Cache-Control" content="no-cache">
-<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v5 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
+<!-- build: stars-gift-transfer-v1 beautiful-dialogs-v1 gift-chat-v1 gift-send-fix-v1 gift-notify-v1 realtime-all-v8 purchase-retry-v1 complaints-v2 bell-gift-order-v1 bell-open-instant-v1 unread-until-viewed-v1 sender-identity-v1 safe-area-purchase-v1 safe-area-v3-wrapper-v26 splash-admin-v1 publish-featured-v1 hero-one-line-v1 icon-admin-only-v1 splash-fix-v1 chat-load-fix-v1 gift-chat-send-unread-fix-v1 gift-chat-time-badge-v2 bell-broadcast-badge-v1 bell-badge-center-v1 pro-confirm-v1 2026-12-23 -->
 <title>وظائف السودان | Sudan Jobs</title>
 <meta name="description" content="منصة وظائف السودان: ابحث عن وظيفة أو انشر إعلان توظيف مجاناً في كل ولايات السودان.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -680,6 +680,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 .gift-btn{height:42px;border:0;border-radius:99px;padding:0 16px;background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-weight:900;font-size:15px;box-shadow:0 4px 14px rgba(236,72,153,.45);cursor:pointer}
 .gift-btn:active{transform:scale(.94)}
 .pro-btn.sub-on{background:linear-gradient(135deg,#ffe27a,#f5a524);color:#3a2500;box-shadow:0 4px 14px rgba(245,165,36,.6)}
+.complaint-btn{position:relative;font-size:20px}
+.cmp-badge{position:absolute;top:-5px;inset-inline-end:-5px;box-sizing:border-box;min-width:20px;height:20px;padding:0 4px;border-radius:999px;background:#e02424;color:#fff;font-size:11px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;border:2px solid #fff}.cmp-badge.hidden{display:none}
+.cmp-card{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;background:var(--card)}
+.cmp-status{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800}
+.cmp-new{background:rgba(224,36,36,.14);color:#c81e1e}.cmp-in_progress{background:rgba(245,165,36,.2);color:#9a6200}.cmp-replied{background:rgba(14,138,101,.16);color:#0b6b4f}.cmp-closed{background:rgba(100,116,139,.18);color:#64748b}
+.cmp-qs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.cmp-q{border:1.5px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer}.cmp-q.on{border-color:var(--brand,#0e8a65);background:rgba(14,138,101,.14);color:var(--brand,#0b6b4f)}
+.cmp-reply{background:rgba(14,138,101,.09);border-inline-start:4px solid var(--brand);border-radius:10px;padding:10px;margin-top:10px;line-height:1.8}
 .settings-top{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:6px 0 12px}
 .settings-top .icon-btn{background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:var(--shadow)}
 /* bell-badge-center-v1: الرقم في وسط الدائرة الحمراء تماماً */
@@ -965,6 +972,7 @@ const settingsTopActions=()=>`<div class="settings-top">
   <button class="stars-pill" id="starsBtn" title="نجومي" aria-label="نجومي">⭐ <span id="starsCount">${_stars.balance==null?"…":_stars.balance}</span></button>
   <button class="pro-btn${adFreeActive()?" sub-on":""}" id="proBtn" title="${adFreeActive()?"اشتراك برو مفعّل حتى "+adFreeUntilTxt():"اشتراك برو لإيقاف الإعلانات"}" aria-label="اشتراك برو">${adFreeActive()?"👑 برو":"برو"}</button>
   <button class="gift-btn" id="giftStarsBtn" title="إهداء نجوم لشخص آخر" aria-label="إهداء نجوم">🎁 إهداء</button>
+  <button class="icon-btn complaint-btn" id="complaintsBtn" title="الشكاوى والتواصل مع الإدارة" aria-label="الشكاوى والتواصل مع الإدارة">🎧<span class="cmp-badge hidden" id="cmpBadge">0</span></button>
   <button class="icon-btn" id="themeBtn2" title="الوضع الليلي" aria-label="تبديل الوضع الليلي">${document.documentElement.dataset.theme==="dark"?ICON_SUN:ICON_MOON}</button>
   <button class="icon-btn" id="shareApp2" title="مشاركة" aria-label="مشاركة التطبيق"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg></button>
 </div>`;
@@ -1040,7 +1048,7 @@ function watchIconCfg(){ if(_iconLive) return; _iconLive=true;
   try{ onSnapshot(doc(db,"settings","icon"),d=>applyIconCfg(d.exists()?d.data():null),e=>{_iconLive=false;console.warn("icon live",e)}); }catch(e){_iconLive=false;} }
 watchIconCfg();
 /* ===== شاشة البداية من الإدارة (settings/splash) ===== */
-/* realtime-all-v5: شاشة البدء من الإدارة لحظياً (تُحفظ للفتحة التالية دون مقاطعة الحالية) */
+/* realtime-all-v7 purchase-retry-v1: شاشة البدء من الإدارة لحظياً (تُحفظ للفتحة التالية دون مقاطعة الحالية) */
 (()=>{let first=true;try{onSnapshot(doc(db,"settings","splash"),d=>{const c=d.exists()?d.data():null;
  if(c){try{localStorage.setItem("splashCfg",JSON.stringify({enabled:c.enabled!==false,imageData:c.imageData||"",caption:c.caption||"",durationSec:Number(c.durationSec)===5?5:3}))}catch(e){}
   if(first&&!window.__splashFromCache) window.__showSplash(c);}
@@ -1072,7 +1080,7 @@ async function starsApi(path,payload){
     unknown_product:"هذه الباقة غير متاحة حالياً",unknown_feature_package:"باقة التفعيل هذه غير متاحة حالياً، حدّث الصفحة واختر غيرها",
     adfree_disabled:"إيقاف الإعلانات بالنجوم متوقف حالياً من الإدارة",unknown_adfree_package:"باقة إيقاف الإعلانات هذه غير متاحة حالياً، حدّث الصفحة واختر غيرها",purchase_pending:"عملية الشراء قيد المعالجة في Google Play، ستُضاف النجوم بعد تأكيدها",
     purchase_canceled:"أُلغيت عملية الشراء",purchase_not_found:"لم يتم العثور على عملية الشراء في Google Play",
-    play_verify_unavailable:"تعذّر التحقق من الشراء الآن، حاول بعد قليل ولن تُخصم مرتين",
+    play_verify_unavailable:"تعذّر التحقق من الشراء الآن، سنعيد المحاولة تلقائياً ولن تُخصم مرتين",play_verify_failed:"تعذّر التحقق من الشراء الآن، سنعيد المحاولة تلقائياً ولن تُخصم مرتين",
     conflict_retry:"حدث تعارض لحظي، حاول مرة أخرى",recipient_not_found:"لم نجد مستخدماً بهذا البريد أو المعرّف — تأكد منه وحاول مجدداً",self_gift:"لا يمكنك إهداء النجوم لنفسك",bad_amount:"أدخل عدد نجوم صحيحاً أكبر من صفر",stars_disabled:"نظام النجوم متوقف حالياً من الإدارة",not_active:"الإعلان غير منشور حالياً",forbidden:"لا يمكنك تمييز إعلان غيرك"};
     throw new Error(m[d.error]||"تعذّر إتمام العملية ("+(d.error||r.status)+")"); }
   return d;
@@ -1153,18 +1161,21 @@ window.onSudanJobsBillingPrices=function(json){
     if(S.tab==="me") renderMe(); }catch(e){}
 };
 window.onSudanJobsBillingError=function(msg){ toast(String(msg||"تعذّر فتح شراء Google Play")); };
-const _verifyingTokens=new Set();
-async function verifyStarPurchase(p){
+const _verifyingTokens=new Set(),_pendingPurchases=new Map();
+async function verifyStarPurchase(p,attempt=0){
   if(!p||!p.productId||!p.purchaseToken||_verifyingTokens.has(p.purchaseToken)) return;
-  _verifyingTokens.add(p.purchaseToken);
+  _pendingPurchases.set(p.purchaseToken,p); _verifyingTokens.add(p.purchaseToken);
   try{ const d=await starsApi("/stars/verify-purchase",{productId:p.productId,purchaseToken:p.purchaseToken,orderId:p.orderId||""});
-    _stars.balance=d.balance;
+    _pendingPurchases.delete(p.purchaseToken); _stars.balance=d.balance;
     toast(d.alreadyCredited?"نجوم هذه العملية مضافة مسبقاً ⭐":"تمت إضافة "+d.credited+" نجمة ⭐ رصيدك: "+d.balance);
     try{ window.SudanJobsAndroid&&SudanJobsAndroid.consumePurchase&&SudanJobsAndroid.consumePurchase(p.purchaseToken); }catch(e){}
     loadStars();
-  }catch(e){ toast(e.message); }
+  }catch(e){ if(attempt<5) setTimeout(()=>verifyStarPurchase(p,attempt+1),[5,15,30,60,120][attempt]*1000);
+    if(attempt===0) toast(e.message); }
   finally{ _verifyingTokens.delete(p.purchaseToken); }
 }
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ _pendingPurchases.forEach(p=>verifyStarPurchase(p)); requestBillingPrices(); }});
+window.addEventListener("focus",()=>_pendingPurchases.forEach(p=>verifyStarPurchase(p)));
 window.onSudanJobsPurchase=function(json){ try{ verifyStarPurchase(JSON.parse(json)); }catch(e){} };
 window.onSudanJobsPendingPurchases=function(json){
   try{ (JSON.parse(json)||[]).forEach(p=>verifyStarPurchase(p)); }catch(e){}
@@ -1382,12 +1393,102 @@ const settingsBox=()=>{ const ds=LSget("defState")||"";
   <label style="margin-top:12px">حجم الخط</label>
   <div class="seg4" id="fsSeg">${[["sm","صغير"],["md","عادي"],["lg","كبير"],["xl","أكبر"]].map(([k,n])=>`<button type="button" data-f="${k}" class="${_fs===k?"on":""}">${n}</button>`).join("")}</div>
   <div class="actions" style="margin-top:12px"><button type="button" class="btn ghost" id="clrCache">🧹 مسح البيانات المحفوظة</button><button type="button" class="btn ghost" id="rstSet">↺ استعادة الافتراضي</button></div></div>`; };
+
+/* ===== complaints-v1: الشكاوى والتواصل مع الإدارة ===== */
+const CMP_CATS=["⭐ شراء النجوم والدفع","👑 برو وإيقاف الإعلانات","📋 إعلان / نشر","💬 الرسائل والمحادثات","👤 الحساب وتسجيل الدخول","🛠 مشكلة تقنية","💡 اقتراح","📌 أخرى"];
+const CMP_QS=[
+ {q:"⭐ اشتريت نجوماً ولم تُشحن",cat:CMP_CATS[0],subj:"اشتريت نجوماً ولم تُشحن في حسابي",det:"اشتريت باقة نجوم وتم خصم المبلغ من حسابي، لكن النجوم لم تصل إلى رصيدي.\nالباقة/المبلغ: …\nوقت الشراء: …"},
+ {q:"💳 خُصم المبلغ أكثر من مرة",cat:CMP_CATS[0],subj:"تم خصم مبلغ الشراء أكثر من مرة",det:"تم خصم مبلغ شراء النجوم من حسابي أكثر من مرة.\nالمبلغ: …\nعدد مرات الخصم ووقتها: …"},
+ {q:"🎁 أهديت/استلمت نجوماً ولم تصل",cat:CMP_CATS[0],subj:"مشكلة في إهداء النجوم",det:"حدثت مشكلة في إهداء النجوم (إرسال/استلام) ولم يصل الرصيد كما يجب.\nالطرف الآخر: …\nعدد النجوم والوقت: …"},
+ {q:"👑 فعّلت برو والإعلانات تظهر",cat:CMP_CATS[1],subj:"فعّلت برو وما زالت الإعلانات تظهر",det:"فعّلت اشتراك برو (إيقاف الإعلانات) لكن الإعلانات ما زالت تظهر عندي.\nالباقة (شهر/سنة) ووقت التفعيل: …"},
+ {q:"✨ ميّزت إعلاني ولم يظهر مميزاً",cat:CMP_CATS[2],subj:"ميّزت إعلاني ولم يظهر في الأعلى",det:"دفعت نجوماً لتمييز إعلاني لكنه لا يظهر مميزاً/في الأعلى.\nعنوان الإعلان: …\nالباقة والوقت: …"},
+ {q:"📋 لا أستطيع نشر إعلان",cat:CMP_CATS[2],subj:"لا أستطيع نشر إعلاني",det:"أحاول نشر إعلان ولا يكتمل النشر.\nرسالة الخطأ التي تظهر لي: …"},
+ {q:"🖼 الصور لا تُرفع",cat:CMP_CATS[2],subj:"صور الإعلان لا تُرفع",det:"عند إضافة صور للإعلان لا يتم رفعها.\nماذا يحدث بالضبط: …"},
+ {q:"💬 الرسائل لا تصلني/لا تصل",cat:CMP_CATS[3],subj:"مشكلة في الرسائل والمحادثات",det:"الرسائل لا تصلني أو رسائلي لا تصل الطرف الآخر.\nمتى بدأت المشكلة: …"},
+ {q:"🔔 لا تصلني الإشعارات",cat:CMP_CATS[5],subj:"لا تصلني إشعارات التطبيق",det:"لا تصلني إشعارات التطبيق على هاتفي (جرس/إشعار هاتف).\nنوع هاتفي: …"},
+ {q:"👤 لا أستطيع تسجيل الدخول",cat:CMP_CATS[4],subj:"مشكلة في تسجيل الدخول لحسابي",det:"لا أستطيع تسجيل الدخول إلى حسابي.\nرسالة الخطأ: …"},
+ {q:"📄 السيرة الذاتية لا تُرفع",cat:CMP_CATS[5],subj:"لا أستطيع رفع السيرة الذاتية",det:"عند رفع السيرة الذاتية (PDF) يفشل الرفع.\nرسالة الخطأ: …"},
+ {q:"🐢 التطبيق بطيء/يعلّق",cat:CMP_CATS[5],subj:"التطبيق بطيء أو يعلّق",det:"التطبيق بطيء/يعلّق عندي.\nأين يحدث ذلك (أي صفحة): …\nنوع هاتفي: …"},
+ {q:"🚩 إعلان مخالف/محتال",cat:CMP_CATS[2],subj:"بلاغ عن إعلان مخالف",det:"أبلغ عن إعلان مخالف/مشبوه.\nعنوان الإعلان أو اسم الناشر: …"},
+ {q:"💡 عندي اقتراح",cat:CMP_CATS[6],subj:"اقتراح لتحسين التطبيق",det:"اقتراحي لتحسين التطبيق: …"}
+];
+const CMP_ST={new:"🆕 جديدة — بانتظار الإدارة",in_progress:"⏳ قيد المعالجة",replied:"✅ ردّت الإدارة",closed:"🔒 مغلقة"};
+let _complaints=[];
+function updCmpBadge(){ const n=_complaints.filter(c=>c.adminReply&&!c.replyRead).length;
+  document.querySelectorAll("#cmpBadge").forEach(b=>{b.textContent=n>9?"9+":n;b.classList.toggle("hidden",!n)}); }
+function applyComplaints(list){ _complaints=list.slice().sort((x,y)=>tms(y.createdAt)-tms(x.createdAt)); updCmpBadge();
+  const box=$("#cmpMine"); if(box) box.innerHTML=cmpMineHtml(); }
+function cmpMineHtml(){
+  if(!_complaints.length) return `<div class="hint" style="text-align:center;padding:14px">لا توجد شكاوى سابقة — أرسل أول شكوى من النموذج بالأعلى.</div>`;
+  return _complaints.map(c=>`<div class="cmp-card">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(c.subject||"بدون عنوان")}</b><span class="cmp-status cmp-${esc(c.status||"new")}">${esc(CMP_ST[c.status]||CMP_ST.new)}</span></div>
+    <div class="hint" style="margin:4px 0">${esc(c.category||"")} • ${ago(c.createdAt)} • رقم الشكوى: <span dir="ltr">${esc(String(c.id).slice(0,8))}</span></div>
+    <div style="line-height:1.8;white-space:pre-line">${esc(c.details||"")}</div>
+    ${c.reason?`<div class="hint" style="margin-top:6px;line-height:1.8"><b>السبب كما كتبته:</b> <span style="white-space:pre-line">${esc(c.reason)}</span></div>`:""}
+    ${c.adminReply?`<div class="cmp-reply"><b>رد الإدارة:</b><br><span style="white-space:pre-line">${esc(c.adminReply)}</span>${c.repliedAt?`<div class="hint">${ago(c.repliedAt)}</div>`:""}</div>`:""}
+  </div>`).join("");
+}
+function openComplaintsModal(){
+  if(!S.user) return needLoginModal("🎧 الشكاوى والتواصل مع الإدارة");
+  openModal(`<div class="sheet-head"><h2>🎧 الشكاوى والتواصل مع الإدارة</h2><button class="x" onclick="closeModal()">✕</button></div>
+  <div class="box">
+    <p class="hint" style="line-height:1.9">واجهتك مشكلة — مثل شراء نجوم لم تُشحن — أو لديك ملاحظة؟ اكتبها هنا وتصل الإدارة مباشرة، وسيظهر ردّها وحالة شكواك هنا لحظياً.</p>
+    <label>❓ أسئلة جاهزة — اضغط سؤالك وسيُعبَّأ النموذج</label>
+    <div class="cmp-qs" id="cmpQs">${CMP_QS.map((x,i)=>`<button type="button" class="cmp-q" data-cq="${i}">${esc(x.q)}</button>`).join("")}</div>
+    <label>نوع الشكوى *</label>
+    <select id="cmpCat">${CMP_CATS.map(c=>`<option>${esc(c)}</option>`).join("")}</select>
+    <label style="margin-top:10px">عنوان مختصر *</label>
+    <input id="cmpSubj" maxlength="90" placeholder="مثال: اشتريت نجوماً ولم تُشحن">
+    <label style="margin-top:10px">تفاصيل الشكوى *</label>
+    <textarea id="cmpDet" maxlength="1500" style="min-height:110px" placeholder="اشرح المشكلة بالتفصيل: ماذا حدث؟ متى؟ والمبلغ أو الباقة إن كانت عن الشراء…"></textarea>
+    <label style="margin-top:10px">✍️ اكتب السبب بنفسك *</label>
+    <textarea id="cmpReason" maxlength="1000" style="min-height:80px" placeholder="اكتب هنا سبب المشكلة بكلماتك أنت: ماذا حدث معك بالضبط؟"></textarea>
+    <label style="margin-top:10px">وسيلة تواصل إضافية (اختياري)</label>
+    <input id="cmpContact" maxlength="80" placeholder="رقم هاتف أو واتساب">
+    <div class="hint" id="cmpErr" style="color:#c0392b;min-height:18px"></div>
+    <button class="btn full" id="cmpSend">📩 إرسال الشكوى للإدارة</button>
+  </div>
+  <h3 style="margin:16px 4px 4px">📂 شكاواي وحالتها</h3>
+  <div id="cmpMine">${cmpMineHtml()}</div>`,
+  sh=>{
+    // تعليم الردود كمقروءة عند فتح القسم
+    _complaints.filter(c=>c.adminReply&&!c.replyRead).forEach(c=>{
+      updateDoc(doc(db,"complaints",c.id),{replyRead:true}).catch(()=>{}); });
+    sh.querySelectorAll("[data-cq]").forEach(b=>b.onclick=()=>{ const x=CMP_QS[+b.dataset.cq]; if(!x) return;
+      sh.querySelectorAll("[data-cq]").forEach(y=>y.classList.toggle("on",y===b));
+      $("#cmpCat",sh).value=x.cat; $("#cmpSubj",sh).value=x.subj; $("#cmpDet",sh).value=x.det;
+      $("#cmpErr",sh).textContent=""; $("#cmpReason",sh).focus(); toast("تم تعبئة النموذج ✅ اكتب السبب بنفسك ثم أرسل"); });
+    $("#cmpSend",sh).onclick=async e=>{
+      const b=e.currentTarget, err=$("#cmpErr",sh);
+      const category=$("#cmpCat",sh).value, subject=$("#cmpSubj",sh).value.trim(),
+            details=$("#cmpDet",sh).value.trim(), reason=$("#cmpReason",sh).value.trim(), contact=$("#cmpContact",sh).value.trim();
+      if(subject.length<3) return err.textContent="اكتب عنواناً مختصراً للشكوى";
+      if(details.length<10) return err.textContent="اكتب تفاصيل الشكوى (10 أحرف على الأقل) حتى تستطيع الإدارة مساعدتك";
+      if(reason.length<5) return err.textContent="اكتب السبب بنفسك في خانة «اكتب السبب بنفسك» حتى تفهم الإدارة مشكلتك";
+      b.disabled=true; b.textContent="جارٍ الإرسال…";
+      try{
+        const ref=await addDoc(collection(db,"complaints"),{uid:S.user.uid,
+          name:(S.name||S.user.displayName||"").slice(0,80), email:S.user.email||"",
+          category, subject, details, reason, contact, status:"new", adminReply:"", replyRead:true,
+          createdAt:serverTimestamp(), updatedAt:serverTimestamp()});
+        addDoc(collection(db,"notifications"),{audience:"admins",recipientUid:"",senderUid:S.user.uid,
+          type:"complaint",jobId:"",complaintId:ref.id,title:"🎧 شكوى جديدة: "+subject.slice(0,60),
+          body:(category+" — "+reason+" — "+details).slice(0,500),readBy:[],createdAt:serverTimestamp()}).catch(()=>{});
+        notifyPush("/notify-complaint",{complaintId:ref.id});
+        toast("وصلت شكواك للإدارة ✅ تابع حالتها وردّها هنا");
+        $("#cmpSubj",sh).value=""; $("#cmpDet",sh).value=""; $("#cmpReason",sh).value=""; sh.querySelectorAll("[data-cq]").forEach(y=>y.classList.remove("on")); err.textContent="";
+      }catch(x){ err.textContent=fireErr(x); }
+      b.disabled=false; b.textContent="📩 إرسال الشكوى للإدارة";
+    };
+  });
+}
 function bindSettings(){
   const tb=$("#themeBtn2"); if(tb) tb.onclick=toggleTheme;
   const sa=$("#shareApp2"); if(sa) sa.onclick=shareApp;
   const sb=$("#starsBtn"); if(sb) sb.onclick=openStarsModal;
   const pb=$("#proBtn"); if(pb) pb.onclick=openProModal;
   const gb=$("#giftStarsBtn"); if(gb) gb.onclick=openGiftStarsModal;
+  const cb=$("#complaintsBtn"); if(cb) cb.onclick=openComplaintsModal; updCmpBadge();
   updStarsPill();
   const fs=$("#fsSeg"); if(!fs) return;
   fs.onclick=e=>{ const b=e.target.closest("[data-f]"); if(b){ setFs(b.dataset.f); renderMe(); } };
@@ -1731,6 +1832,10 @@ function startLiveUser(u){
     if(typeof d.name==="string"&&d.name&&S.name!==d.name){ S.name=d.name; changed=true; }
     if(changed) softRenderMe();
   });
+  // شكاواي: الحالة ورد الإدارة لحظياً + شارة الردود غير المقروءة
+  watch(query(collection(db,"complaints"),where("uid","==",uid),limit(100)),snap=>{
+    applyComplaints(snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})));
+  });
   // صلاحيات المشرف
   watch(doc(db,"admins",uid),snap=>{
     const was=S.isAdmin; S.isAdmin=snap.exists(); S.perms=(S.isAdmin&&snap.data().perms)||{};
@@ -1764,7 +1869,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) softRefr
 addEventListener("focus",softRefresh);
 addEventListener("pageshow",softRefresh);
 addEventListener("online",softRefresh);
-/* realtime-all-v5: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
+/* realtime-all-v8 purchase-retry-v1: كسر كاش الهاتف — إن نُشر إصدار أحدث أعد التحميل مرة واحدة */
 (async()=>{ try{
   const cur=(document.documentElement.innerHTML.match(/realtime-all-v\d+/g)||[]).pop()||"";
   const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
@@ -3316,6 +3421,23 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
         && request.resource.data.status in ['approved','rejected'];
       allow delete: if false;
+    }
+
+    match /complaints/{id} {
+      // المستخدم ينشئ شكواه ويراها؛ الإدارة ترى الكل وترد وتغيّر الحالة
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'new'
+        && request.resource.data.subject is string && request.resource.data.subject.size() <= 90
+        && request.resource.data.details is string && request.resource.data.details.size() <= 1500
+        && request.resource.data.category is string && request.resource.data.category.size() <= 60
+        && request.resource.data.get('reason', '') is string && request.resource.data.get('reason', '').size() <= 1000
+        && request.resource.data.get('adminReply', '') == '';
+      allow get, list: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replyRead'])
+            && request.resource.data.replyRead == true);
+      allow delete: if isAdmin();
     }
 
     match /reports/{id} {
